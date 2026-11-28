@@ -20,6 +20,9 @@ assert manifest["version"]=="1.7.0"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
+assert "\\n" not in readme, "README contains literal escaped newlines instead of Markdown line breaks"
+assert "\\n" not in notes, "DSP notes contain literal escaped newlines instead of Markdown line breaks"
+assert "\\n" not in (root.parents[1]/"docs"/"changelog.md").read_text(), "changelog contains literal escaped newlines"
 assert "the fixed, low-level ADAA valve stage remains active independently" in readme
 assert "the separate fixed ADAA valve-inspired stage and 3 Hz DC blocker remain active independently" in notes
 assert "complete nonlinear path is parallel-blended, so 0% is true clean bypass" not in notes
