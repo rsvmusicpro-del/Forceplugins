@@ -2,7 +2,10 @@
 
 Stratt SSL-style stereo channel strip for Akai MPC / Force external effect hosting.
 
-## 1.3.1 stability update\nThe permanent hybrid triode stage now fails closed on non-finite upstream samples, clears its per-channel ADAA/DC memory after a corrupted sample, and bounds its input to ±64 before evaluating the antiderivative; this prevents a single invalid or extreme sample from contaminating subsequent audio. The new independent numerical regression suite differentiates the hybrid antiderivative, compares ADAA divided differences against split Gauss–Legendre integration across both valve knees, and checks short-interval stability.\n\n## Real-time compressor gain reduction
+## 1.3.1 stability update
+The permanent hybrid triode stage now fails closed on non-finite upstream samples, clears its per-channel ADAA/DC memory after a corrupted sample, and bounds its input to ±64 before evaluating the antiderivative; this prevents a single invalid or extreme sample from contaminating subsequent audio. The new independent numerical regression suite differentiates the hybrid antiderivative, compares ADAA divided differences against split Gauss–Legendre integration across both valve knees, and checks short-interval stability.
+
+## Real-time compressor gain reduction
 
 The DYNAMICS page includes a live `Comp GR` numeric readout in dB, placed between Comp Release and Comp Makeup. It reports the positive magnitude of the linked compressor's gain reduction (0.0–60.0 dB), refreshed every 64 audio frames; 0.0 dB means no compression. It is a non-automatable, transient telemetry parameter (not stored as project state) and excludes gate attenuation and makeup gain, so it reports the compressor stage itself without changing the audio path or existing parameter identities.
 
