@@ -25,13 +25,12 @@ bool nearDb(double actual, double expected, double tolerance=0.02)
 {
     return std::isfinite(actual) && std::fabs(actual-expected) < tolerance;
 }
-void render(StrattTrack& plugin, float amplitude, int blocks, double& phase)
+void render(StrattTrack& plugin, float amplitude, int blocks, double& phase, double frequency=997.0)
 {
     float inL[kFrames], inR[kFrames], outL[kFrames], outR[kFrames];
     const float* inputs[2] = {inL, inR};
     float* outputs[2] = {outL, outR};
     constexpr double twoPi = 6.28318530717958647692;
-    constexpr double frequency = 997.0;
     for (int block = 0; block < blocks; ++block) {
         for (int i = 0; i < kFrames; ++i) {
             const float sample = amplitude * static_cast<float>(std::sin(phase));
@@ -185,7 +184,7 @@ void checkToneAutomation()
     plugin.set(kGateThresh,-80.0f);
     plugin.prepare(48000.0,128);
     double phase=0.0;
-    render(plugin,0.02f,75,phase);
+    render(plugin,0.02f,75,phase,40.0);
     plugin.set(kToneWarmth,100.0f);
 
     float inL[128],inR[128],outL[128],outR[128];
