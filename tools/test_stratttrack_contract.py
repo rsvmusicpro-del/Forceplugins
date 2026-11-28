@@ -676,3 +676,50 @@ for amount in (0.0,0.25,0.5,1.0):
     assert abs((-1.5*amount)-(-1.5*amount))<1e-12
     assert abs((1.75*amount)-(1.75*amount))<1e-12
 assert 10**(1.5/20)>1.0 and 10**(-1.25/20)<1.0
+
+
+# Readout controls must render both labels in the MPC skin. This specifically
+# exercises the Comp GR layout slot that previously raised a string-format error.
+import gen_ui
+import build as build_tool
+import tempfile
+
+readout_param = gen_ui.Param(68, "Comp GR", "float", None, 0.0, "0.0 dB")
+readout_page = gen_ui.Page(
+    "DYNAMICS",
+    [gen_ui.Control("empty") for _ in range(13)] +
+    [gen_ui.Control("readout", param=readout_param)]
+)
+readout_tui = gen_ui.build_tui(
+    [readout_page], [readout_param], dict(gen_ui.DEFAULT_STYLE),
+    None, 127, {}, groups="rows"
+)
+readout_tabs = dict(dict(readout_tui)["pageData"])["tabs"]
+readout_children = dict(dict(readout_tabs[0])["componentDefinition"])["componentsData"]
+readout_bounds = [
+    dict(dict(child)["bounds"])["bounds"]
+    for child in readout_children
+]
+assert readout_bounds == ["343 505 278 36", "343 542 278 54"], readout_bounds
+
+# A requested generated UI is part of a successful plugin build, not a best-effort
+# warning: make_skins must fail the build if gen_ui.py fails.
+with tempfile.TemporaryDirectory() as temp_dir:
+    project_dir = pathlib.Path(temp_dir) / "project"
+    output_dir = pathlib.Path(temp_dir) / "output"
+    project_dir.mkdir()
+    output_dir.mkdir()
+    params_path = pathlib.Path(temp_dir) / "params.json"
+    params_path.write_text('{"params": []}', encoding="utf-8")
+    original_run_tool = build_tool.run_tool
+    build_tool.run_tool = lambda _name, _argv: ("failed:1", "intentional UI generator failure")
+    try:
+        try:
+            build_tool.make_skins(str(project_dir), str(output_dir), str(params_path), False)
+        except build_tool.BuildError as error:
+            assert "gen_ui.py failed" in str(error), str(error)
+        else:
+            raise AssertionError("build silently accepted a failed requested UI generation")
+    finally:
+        build_tool.run_tool = original_run_tool
+print("StrattTrack MPC readout UI generation and fail-closed build checks OK")
