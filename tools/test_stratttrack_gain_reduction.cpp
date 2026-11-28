@@ -183,7 +183,7 @@ void checkToneAutomation()
     plugin.set(kToneClarity,0.0f);
     plugin.set(kGateThresh,-80.0f);
     plugin.prepare(48000.0,128);
-    double phase=0.0;
+    double phase=1.57079632679489661923;
     render(plugin,0.02f,75,phase,40.0);
     plugin.set(kToneWarmth,100.0f);
 
