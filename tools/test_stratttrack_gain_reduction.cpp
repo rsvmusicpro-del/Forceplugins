@@ -251,14 +251,19 @@ int main()
     zeroGain[2].bell(48000.0f,280.0f,0.75f,0.0f);
     zeroGain[3].bell(48000.0f,3200.0f,0.80f,0.0f);
     for(const Biquad& filter:zeroGain) {
-        if(!nearDb(responseDb(filter,48000.0,1000.0),0.0,1.0e-5) ||
-           std::fabs(filter.b0-1.0f)>1.0e-6f ||
-           std::fabs(filter.b1)>1.0e-6f ||
-           std::fabs(filter.b2)>1.0e-6f ||
-           std::fabs(filter.a1)>1.0e-6f ||
-           std::fabs(filter.a2)>1.0e-6f) {
-            std::fprintf(stderr,"zero-gain tone filter is not an identity section\n");
+        // RBJ's zero-gain form may retain identical pole/zero coefficients;
+        // test transfer-function identity rather than requiring canonical taps.
+        if(std::fabs(filter.b0-1.0f)>1.0e-6f ||
+           std::fabs(filter.b1-filter.a1)>1.0e-6f ||
+           std::fabs(filter.b2-filter.a2)>1.0e-6f) {
+            std::fprintf(stderr,"zero-gain tone filter numerator/denominator do not cancel\n");
             return 1;
+        }
+        for(double frequency : {20.0,100.0,1000.0,10000.0,20000.0}) {
+            if(!nearDb(responseDb(filter,48000.0,frequency),0.0,1.0e-5)) {
+                std::fprintf(stderr,"zero-gain tone filter is not unity at %.0f Hz\n",frequency);
+                return 1;
+            }
         }
     }
 
