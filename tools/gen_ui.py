@@ -690,10 +690,10 @@ def tab_component(page, style):
             # Bind two non-interactive labels to the transient telemetry parameter.
             # formatValue() supplies the compact numeric dB string.
             children.append(entry("readout name %d" % i, "Label", label_data("Name", style["muted"], 26.0),
-                                  "%d %d %d 36" % (SLOT_X[col], SLOT_Y[row] + 8, SLOT_W, 36),
+                                  "%d %d %d 36" % (SLOT_X[col], SLOT_Y[row] + 8, SLOT_W),
                                   "No", "Show", "Always", remap=[("Data", ctl.param.handle)], invalidating=invalidating))
             children.append(entry("readout value %d" % i, "Label", label_data("Value", style["text"], 40.0, "horizontallyCentred verticallyCentred"),
-                                  "%d %d %d 54" % (SLOT_X[col], SLOT_Y[row] + 45, SLOT_W, 54),
+                                  "%d %d %d 54" % (SLOT_X[col], SLOT_Y[row] + 45, SLOT_W),
                                   "No", "Show", "Always", remap=[("Data", ctl.param.handle)], invalidating=invalidating))
             continue
         children.append(entry(ctl.param.name, ctl.definition, obj(("version", 1), ("handleName", "Data")), bounds,
