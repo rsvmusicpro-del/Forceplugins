@@ -1,8 +1,10 @@
-// Runtime regression for StrattTrack's live compressor gain-reduction telemetry.
+// Runtime regressions for StrattTrack compressor telemetry and Warmth/Clarity audio behavior.
 // SPDX-License-Identifier: MIT
 #include "../plugins/StrattTrack/src/StrattTrack.cpp"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <utility>
 #include <cstdlib>
 
 namespace {
@@ -19,17 +21,16 @@ double responseDb(const Biquad& filter, double sampleRate, double frequency)
     const double magnitude = std::sqrt((nr*nr+ni*ni)/(dr*dr+di*di));
     return 20.0*std::log10(magnitude);
 }
-bool nearDb(double actual, double expected)
+bool nearDb(double actual, double expected, double tolerance=0.02)
 {
-    return std::isfinite(actual) && std::fabs(actual-expected) < 0.02;
+    return std::isfinite(actual) && std::fabs(actual-expected) < tolerance;
 }
-void render(StrattTrack& plugin, float amplitude, int blocks, double& phase)
+void render(StrattTrack& plugin, float amplitude, int blocks, double& phase, double frequency=997.0)
 {
     float inL[kFrames], inR[kFrames], outL[kFrames], outR[kFrames];
     const float* inputs[2] = {inL, inR};
     float* outputs[2] = {outL, outR};
     constexpr double twoPi = 6.28318530717958647692;
-    constexpr double frequency = 997.0;
     for (int block = 0; block < blocks; ++block) {
         for (int i = 0; i < kFrames; ++i) {
             const float sample = amplitude * static_cast<float>(std::sin(phase));
@@ -53,12 +54,180 @@ void render(StrattTrack& plugin, float amplitude, int blocks, double& phase)
         }
     }
 }
+
+struct ToneMeasurement {
+    double dbfs;
+    double maxStereoDifference;
+};
+ToneMeasurement measureTone(float warmth, float clarity, double sampleRate,
+                            double frequency, int blockFrames)
+{
+    StrattTrack plugin;
+    plugin.set(kToneWarmth, warmth);
+    plugin.set(kToneClarity, clarity);
+    plugin.set(kGateThresh, -80.0f);
+    plugin.set(kCompThresh, 0.0f);
+    plugin.set(kDrive, 0.0f);
+    plugin.set(kCircuitMix, 0.0f);
+    plugin.prepare(sampleRate, blockFrames);
+
+    const int totalFrames = static_cast<int>(sampleRate);
+    const int measureStart = totalFrames / 2;
+    int measuredFrames = 0;
+    double sumSquares = 0.0;
+    double maxStereoDifference = 0.0;
+    double phase = 0.0;
+    constexpr double twoPi = 6.28318530717958647692;
+    float inL[512], inR[512], outL[512], outR[512];
+    const float* inputs[2] = {inL, inR};
+    float* outputs[2] = {outL, outR};
+
+    for (int offset = 0; offset < totalFrames;) {
+        const int count = std::min(blockFrames, totalFrames-offset);
+        for (int i = 0; i < count; ++i) {
+            const float sample = 0.01f * static_cast<float>(std::sin(phase));
+            inL[i] = inR[i] = sample;
+            phase += twoPi * frequency / sampleRate;
+            if (phase >= twoPi) phase -= twoPi;
+        }
+        mpc::ProcessContext context;
+        context.inputs = inputs;
+        context.outputs = outputs;
+        context.numInputs = 2;
+        context.numOutputs = 2;
+        context.numFrames = count;
+        context.sampleRate = sampleRate;
+        plugin.process(context);
+
+        for (int i = 0; i < count; ++i) {
+            if (!std::isfinite(outL[i]) || !std::isfinite(outR[i]) ||
+                std::fabs(outL[i]) > 4.0f || std::fabs(outR[i]) > 4.0f) {
+                std::fprintf(stderr, "invalid tone render: sr=%.0f f=%.1f block=%d\n",
+                             sampleRate, frequency, blockFrames);
+                std::exit(1);
+            }
+            maxStereoDifference = std::max(maxStereoDifference,
+                static_cast<double>(std::fabs(outL[i]-outR[i])));
+            if (offset+i >= measureStart) {
+                sumSquares += static_cast<double>(outL[i])*outL[i]
+                            + static_cast<double>(outR[i])*outR[i];
+                ++measuredFrames;
+            }
+        }
+        offset += count;
+    }
+    const double meanSquare = sumSquares / (2.0*measuredFrames);
+    if (!(meanSquare > 1.0e-20) || !std::isfinite(meanSquare)) {
+        std::fprintf(stderr, "tone render has no usable energy: sr=%.0f f=%.1f\n",
+                     sampleRate, frequency);
+        std::exit(1);
+    }
+    return {10.0*std::log10(meanSquare), maxStereoDifference};
+}
+
+void checkToneResponse(const char* label, double sampleRate, double frequency,
+                       float warmth, float clarity, double expectedDb,
+                       int blockFrames)
+{
+    const ToneMeasurement neutral = measureTone(0.0f, 0.0f, sampleRate, frequency, blockFrames);
+    const ToneMeasurement shaped = measureTone(warmth, clarity, sampleRate, frequency, blockFrames);
+    const double measuredDelta = shaped.dbfs-neutral.dbfs;
+    if (!nearDb(measuredDelta, expectedDb, 0.22)) {
+        std::fprintf(stderr,
+            "%s audio response mismatch at %.0f Hz / %.0f Hz sample rate: expected %.3f dB, got %.3f dB\n",
+            label, frequency, sampleRate, expectedDb, measuredDelta);
+        std::exit(1);
+    }
+    if (shaped.maxStereoDifference > 1.0e-5) {
+        std::fprintf(stderr, "%s broke dual-mono symmetry: %.9f\n",
+                     label, shaped.maxStereoDifference);
+        std::exit(1);
+    }
+}
+
+void checkToneReset()
+{
+    StrattTrack plugin;
+    plugin.set(kToneWarmth, 100.0f);
+    plugin.set(kToneClarity, 100.0f);
+    plugin.set(kGateThresh, -80.0f);
+    plugin.prepare(48000.0, 128);
+    double phase = 0.0;
+    render(plugin, 0.02f, 120, phase);
+    plugin.reset();
+
+    float inL[128]={}, inR[128]={}, outL[128]={}, outR[128]={};
+    const float* inputs[2]={inL,inR};
+    float* outputs[2]={outL,outR};
+    double peak=0.0;
+    for(int block=0;block<8;++block) {
+        mpc::ProcessContext context;
+        context.inputs=inputs; context.outputs=outputs;
+        context.numInputs=2; context.numOutputs=2;
+        context.numFrames=128; context.sampleRate=48000.0;
+        plugin.process(context);
+        for(int i=0;i<128;++i) {
+            peak=std::max(peak,static_cast<double>(std::max(std::fabs(outL[i]),std::fabs(outR[i]))));
+        }
+    }
+    if(peak>1.0e-8) {
+        std::fprintf(stderr,"reset leaked tone-filter state into silence: peak %.9g\n",peak);
+        std::exit(1);
+    }
+}
+
+void checkToneAutomation()
+{
+    StrattTrack plugin;
+    plugin.set(kToneWarmth,0.0f);
+    plugin.set(kToneClarity,0.0f);
+    plugin.set(kGateThresh,-80.0f);
+    plugin.prepare(48000.0,128);
+    double phase=1.57079632679489661923;
+    render(plugin,0.02f,75,phase,40.0);
+    plugin.set(kToneWarmth,100.0f);
+
+    float inL[128],inR[128],outL[128],outR[128];
+    const float* inputs[2]={inL,inR};
+    float* outputs[2]={outL,outR};
+    constexpr double twoPi=6.28318530717958647692;
+    double previous=0.0;
+    bool hasPrevious=false;
+    double maxStep=0.0;
+    for(int block=0;block<40;++block) {
+        for(int i=0;i<128;++i) {
+            const float sample=0.02f*static_cast<float>(std::sin(phase));
+            inL[i]=inR[i]=sample;
+            phase+=twoPi*40.0/48000.0;
+            if(phase>=twoPi) phase-=twoPi;
+        }
+        mpc::ProcessContext context;
+        context.inputs=inputs; context.outputs=outputs;
+        context.numInputs=2; context.numOutputs=2;
+        context.numFrames=128; context.sampleRate=48000.0;
+        plugin.process(context);
+        for(int i=0;i<128;++i) {
+            if(!std::isfinite(outL[i])||!std::isfinite(outR[i])) {
+                std::fprintf(stderr,"non-finite output during Warmth automation\n");
+                std::exit(1);
+            }
+            if(hasPrevious) maxStep=std::max(maxStep,std::fabs(static_cast<double>(outL[i])-previous));
+            previous=outL[i];
+            hasPrevious=true;
+        }
+    }
+    // A hard coefficient jump at a waveform peak would be several times larger.
+    // The 10 ms control glide should keep the transition free of an audible step.
+    if(maxStep>0.0015) {
+        std::fprintf(stderr,"Warmth automation produced a discontinuity: %.9g\n",maxStep);
+        std::exit(1);
+    }
+}
 }
 
 int main()
 {
-    // Independently verify the four requested RBJ contours at their design
-    // frequencies / shelf plateaus before exercising the plugin as a whole.
+    // Independent RBJ coefficient-response checks.
     Biquad warmLow, warmHigh, clarityLow, clarityPresence, neutral;
     warmLow.shelf(48000.0f,180.0f,1.5f,false);
     warmHigh.shelf(48000.0f,10000.0f,-1.25f,true);
@@ -73,6 +242,55 @@ int main()
         std::fprintf(stderr, "Warmth/Clarity RBJ response does not match its specified contour\n");
         return 1;
     }
+
+    // Verify that zero-gain RBJ sections are an identity transfer, not merely
+    // "close enough" in the design equations.
+    Biquad zeroGain[4];
+    zeroGain[0].shelf(48000.0f,180.0f,0.0f,false);
+    zeroGain[1].shelf(48000.0f,10000.0f,0.0f,true);
+    zeroGain[2].bell(48000.0f,280.0f,0.75f,0.0f);
+    zeroGain[3].bell(48000.0f,3200.0f,0.80f,0.0f);
+    for(const Biquad& filter:zeroGain) {
+        // RBJ's zero-gain form may retain identical pole/zero coefficients;
+        // test transfer-function identity rather than requiring canonical taps.
+        if(std::fabs(filter.b0-1.0f)>1.0e-6f ||
+           std::fabs(filter.b1-filter.a1)>1.0e-6f ||
+           std::fabs(filter.b2-filter.a2)>1.0e-6f) {
+            std::fprintf(stderr,"zero-gain tone filter numerator/denominator do not cancel\n");
+            return 1;
+        }
+        for(double frequency : {20.0,100.0,1000.0,10000.0,20000.0}) {
+            if(!nearDb(responseDb(filter,48000.0,frequency),0.0,1.0e-5)) {
+                std::fprintf(stderr,"zero-gain tone filter is not unity at %.0f Hz\n",frequency);
+                return 1;
+            }
+        }
+    }
+
+    // Exercise the real plugin process() output, not just standalone filters.
+    // The measured delta must agree with the independently evaluated RBJ curve.
+    for(const auto& rateAndBlock : {std::pair<double,int>{44100.0,32},
+                                    std::pair<double,int>{48000.0,128},
+                                    std::pair<double,int>{96000.0,512}}) {
+        const double sr=rateAndBlock.first;
+        const int block=rateAndBlock.second;
+        Biquad wl,wh,cl,cp;
+        wl.shelf(static_cast<float>(sr),180.0f,1.5f,false);
+        wh.shelf(static_cast<float>(sr),10000.0f,-1.25f,true);
+        cl.bell(static_cast<float>(sr),280.0f,0.75f,-1.5f);
+        cp.bell(static_cast<float>(sr),3200.0f,0.80f,1.75f);
+        checkToneResponse("Warmth low shelf",sr,40.0,100.0f,0.0f,responseDb(wl,sr,40.0),block);
+        checkToneResponse("Warmth high shelf",sr,18000.0,100.0f,0.0f,responseDb(wh,sr,18000.0),block);
+        checkToneResponse("Clarity low-mid cut",sr,280.0,0.0f,100.0f,responseDb(cl,sr,280.0),block);
+        checkToneResponse("Clarity presence",sr,3200.0,0.0f,100.0f,responseDb(cp,sr,3200.0),block);
+        checkToneResponse("Combined tone at 280 Hz",sr,280.0,100.0f,100.0f,
+            responseDb(wl,sr,280.0)+responseDb(wh,sr,280.0)+responseDb(cl,sr,280.0)+responseDb(cp,sr,280.0),block);
+        checkToneResponse("Combined tone at 3.2 kHz",sr,3200.0,100.0f,100.0f,
+            responseDb(wl,sr,3200.0)+responseDb(wh,sr,3200.0)+responseDb(cl,sr,3200.0)+responseDb(cp,sr,3200.0),block);
+    }
+    checkToneReset();
+    checkToneAutomation();
+
     StrattTrack plugin;
     plugin.prepare(48000.0, kFrames);
     if (plugin.numParams() != 71 || plugin.param(kCompGR).automatable || !plugin.param(kCompGR).transient) {
@@ -120,6 +338,6 @@ int main()
         std::fprintf(stderr, "Comp GR reset must clear telemetry\n");
         return 1;
     }
-    std::puts("StrattTrack live compressor gain-reduction telemetry OK");
+    std::puts("StrattTrack live telemetry and full-path Warmth/Clarity audio regressions OK");
     return 0;
 }
