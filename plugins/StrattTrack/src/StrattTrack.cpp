@@ -513,46 +513,19 @@ public:
     void process(mpc::ProcessContext& ctx) override {
         const int n=mpc::clamp(ctx.numFrames,0,2048);
         if(ctx.outputs==nullptr||ctx.numOutputs<1||ctx.outputs[0]==nullptr) return;
-        // Smooth::next() is called once per sample below, so its coefficient must
-        // represent one sample of a 10 ms one-pole time constant. Using the whole
-        // host block here made the effective smoothing N times too fast (N=frames).
-        // Block-rate controls need a coefficient for the elapsed host block.
-        const float controlBlockSmooth=1.0f-std::exp(-static_cast<float>(n)/(0.010f*std::fmax(sr_,1.0f)));
-        // Per-sample controls use the same 10 ms time constant at every rate.
+        // Per-sample controls use a 10 ms one-pole time constant; block-rate
+        // controls are advanced in bounded 64-frame chunks below so their glide
+        // does not depend on the host's variable callback size.
         const float sampleSmooth=1.0f-std::exp(-1.0f/(0.010f*std::fmax(sr_,1.0f)));
         const float consoleTarget=finiteClamp(get(kConsoleFader),0,1,0.772f);
         const float consoleSmoothing=1.0f-std::exp(-1.0f/(0.0015f*std::fmax(sr_,1.0f)));
         const float preampGain=db(finiteClamp(get(kPreamp),-18,18,0));
         const float outGain=db(finiteClamp(get(kOutput),-24,24,0));
-        // Smooth dynamics thresholds in dB (log-amplitude domain), not in
-        // linear gain, so a knob move has a perceptually uniform trajectory.
-        const float gateThreshold=db(gateThreshDb_.next(finiteClamp(get(kGateThresh),-80,0,-80),controlBlockSmooth));
-        const float gateFloor=db(-gateRangeDb_.next(finiteClamp(get(kGateRange),0,80,60),controlBlockSmooth));
-        const float compThreshold=db(compThreshDb_.next(finiteClamp(get(kCompThresh),-40,0,0),controlBlockSmooth));
-        const float ratio=compRatio_.next(finiteClamp(get(kCompRatio),1,20,2),controlBlockSmooth);
         const float gateAtk=coeff(get(kGateAttack),sr_), gateRel=coeff(get(kGateRelease),sr_);
         const float compAtk=coeff(get(kCompAttack),sr_), compRel=coeff(get(kCompRelease),sr_);
         // Gate timing belongs to its own detector; a short fixed gain slew only
         // removes control discontinuities after the hysteretic state decision.
         const float gateSlew=coeff(2.0f,sr_);
-        const float makeup=db(compMakeupDb_.next(finiteClamp(get(kCompMakeup),0,24,0),controlBlockSmooth));
-        // Rebuild the static compressor curve only when its ratio changes.
-        // A fourth-power overdrive grid gives dense resolution around the knee
-        // while spanning >90 dB above threshold without per-sample log/pow work.
-        // The audio loop maps overdrive to this grid with two hardware square roots.
-        constexpr float kCompCurveMaxOver=8388608.0f;
-        constexpr int kCompCurveIntervals=1024;
-        if(ratio!=compRatioCached_) {
-            const float exponent=-(1.0f-1.0f/ratio);
-            for(int i=0;i<=kCompCurveIntervals;++i) {
-                const float position=static_cast<float>(i)*(1.0f/static_cast<float>(kCompCurveIntervals));
-                const float position2=position*position;
-                const float over=1.0f+(kCompCurveMaxOver-1.0f)*position2*position2;
-                compCurve_[i]=std::pow(over,exponent);
-            }
-            compRatioCached_=ratio;
-        }
-        const float drive=drive_.next(finiteClamp(get(kDrive)*0.01f,0,1,0),controlBlockSmooth);
         const float cmix=finiteClamp(get(kCircuitMix)*0.01f,0,1,0);
 
         const bool phaseTargetL=getBool(kPhaseL), phaseTargetR=getBool(kPhaseR);
@@ -562,29 +535,52 @@ public:
         const float csLpTarget=finiteClamp(get(kCsLpFreq),20,22000,22000);
         const int csHpOrder=mpc::clamp(getInt(kCsHpOrder)+1,1,6);
         const int csLpOrder=mpc::clamp(getInt(kCsLpOrder)+1,1,6);
-        const float ptLfF=smoothLog(ptLowFreq_.v,ptLowFrequency(getInt(kPtLowFreq)),controlBlockSmooth); ptLowFreq_.snap(ptLfF);
-        const float ptLfBoost=ptLowBoost_.next(finiteClamp(get(kPtLowBoost),0,13.5f,0),controlBlockSmooth), ptLfAtten=ptLowAtten_.next(finiteClamp(get(kPtLowAtten),0,17.5f,0),controlBlockSmooth);
-        const float ptHfF=smoothLog(ptHighFreq_.v,ptHighFrequency(getInt(kPtHighFreq)),controlBlockSmooth); ptHighFreq_.snap(ptHfF);
-        const float ptHfBoost=ptHighBoost_.next(finiteClamp(get(kPtHighBoost),0,18,0),controlBlockSmooth), ptBandwidth=ptBandwidth_.next(finiteClamp(get(kPtBandwidth),0,100,50),controlBlockSmooth);
-        const float ptHfAttF=smoothLog(ptHighAttenFreq_.v,ptHighAttenFrequency(getInt(kPtHighAttenFreq)),controlBlockSmooth); ptHighAttenFreq_.snap(ptHfAttF);
-        const float ptHfAtten=ptHighAtten_.next(finiteClamp(get(kPtHighAtten),0,16,0),controlBlockSmooth);
         const float correlationAlpha=1.0f-std::exp(-1.0f/(0.050f*sr_));
         const float monoCorrelationAlpha=correlationAlpha;
-        const float ptLowBoostAlpha=1.0f-std::exp(-2.0f*kPi*ptLfF/sr_);
-        const float ptLowAttenAlpha=1.0f-std::exp(-2.0f*kPi*ptLfF*1.41421356f/sr_);
-        const float ptHighAttenAlpha=1.0f-std::exp(-2.0f*kPi*std::fmin(ptHfAttF,0.45f*sr_)/sr_);
-        const float ptLowBoostGain=db(ptLfBoost), ptLowAttenGain=db(-ptLfAtten), ptHighAttenGain=db(-ptHfAtten);
-        const float ptInteractionDb=(ptLfBoost>0 && ptLfAtten>0)?5.0f*(1.0f-std::exp(-std::fmin(ptLfBoost,ptLfAtten)/5.0f)):0.0f;
-        const float ptHfQ=1.60f-1.15f*(ptBandwidth*0.01f);
-        for(int c=0;c<2;++c) {
-            ch_[c].ptHighBoost.resonantBoost(sr_,ptHfF,ptHfQ,ptHfBoost*(0.5f+0.5f*(1.0f-ptBandwidth*0.01f)));
-            ch_[c].ptLfInteraction.bell(sr_,finiteClamp(ptLfF*8.0f,100.0f,sr_*0.45f,800.0f),0.70f,-ptInteractionDb);
-        }
         // The shared HP/LP section uses the same 10 ms logarithmic glide and
         // 64-frame coefficient cadence in both Stratt plugins.
         for(int blockStart=0;blockStart<n;blockStart+=64) {
             const int blockFrames=mpc::clamp(n-blockStart,1,64);
             const float filterSmooth=1.0f-std::exp(-static_cast<float>(blockFrames)/(0.010f*std::fmax(sr_,1.0f)));
+            // Dynamics and Pultec controls advance on this same bounded cadence.
+            // A 512-frame host callback must not collapse a 10 ms glide into one
+            // near-instantaneous parameter jump.
+            const float gateThreshold=db(gateThreshDb_.next(finiteClamp(get(kGateThresh),-80,0,-80),filterSmooth));
+            const float gateFloor=db(-gateRangeDb_.next(finiteClamp(get(kGateRange),0,80,60),filterSmooth));
+            const float compThreshold=db(compThreshDb_.next(finiteClamp(get(kCompThresh),-40,0,0),filterSmooth));
+            const float ratio=compRatio_.next(finiteClamp(get(kCompRatio),1,20,2),filterSmooth);
+            const float makeup=db(compMakeupDb_.next(finiteClamp(get(kCompMakeup),0,24,0),filterSmooth));
+            const float drive=drive_.next(finiteClamp(get(kDrive)*0.01f,0,1,0),filterSmooth);
+            constexpr float kCompCurveMaxOver=8388608.0f;
+            constexpr int kCompCurveIntervals=1024;
+            if(ratio!=compRatioCached_) {
+                const float exponent=-(1.0f-1.0f/ratio);
+                for(int i=0;i<=kCompCurveIntervals;++i) {
+                    const float position=static_cast<float>(i)*(1.0f/static_cast<float>(kCompCurveIntervals));
+                    const float position2=position*position;
+                    const float over=1.0f+(kCompCurveMaxOver-1.0f)*position2*position2;
+                    compCurve_[i]=std::pow(over,exponent);
+                }
+                compRatioCached_=ratio;
+            }
+            const float ptLfF=smoothLog(ptLowFreq_.v,ptLowFrequency(getInt(kPtLowFreq)),filterSmooth); ptLowFreq_.snap(ptLfF);
+            const float ptLfBoost=ptLowBoost_.next(finiteClamp(get(kPtLowBoost),0,13.5f,0),filterSmooth);
+            const float ptLfAtten=ptLowAtten_.next(finiteClamp(get(kPtLowAtten),0,17.5f,0),filterSmooth);
+            const float ptHfF=smoothLog(ptHighFreq_.v,ptHighFrequency(getInt(kPtHighFreq)),filterSmooth); ptHighFreq_.snap(ptHfF);
+            const float ptHfBoost=ptHighBoost_.next(finiteClamp(get(kPtHighBoost),0,18,0),filterSmooth);
+            const float ptBandwidth=ptBandwidth_.next(finiteClamp(get(kPtBandwidth),0,100,50),filterSmooth);
+            const float ptHfAttF=smoothLog(ptHighAttenFreq_.v,ptHighAttenFrequency(getInt(kPtHighAttenFreq)),filterSmooth); ptHighAttenFreq_.snap(ptHfAttF);
+            const float ptHfAtten=ptHighAtten_.next(finiteClamp(get(kPtHighAtten),0,16,0),filterSmooth);
+            const float ptLowBoostAlpha=1.0f-std::exp(-2.0f*kPi*ptLfF/sr_);
+            const float ptLowAttenAlpha=1.0f-std::exp(-2.0f*kPi*ptLfF*1.41421356f/sr_);
+            const float ptHighAttenAlpha=1.0f-std::exp(-2.0f*kPi*std::fmin(ptHfAttF,0.45f*sr_)/sr_);
+            const float ptLowBoostGain=db(ptLfBoost), ptLowAttenGain=db(-ptLfAtten), ptHighAttenGain=db(-ptHfAtten);
+            const float ptInteractionDb=(ptLfBoost>0 && ptLfAtten>0)?5.0f*(1.0f-std::exp(-std::fmin(ptLfBoost,ptLfAtten)/5.0f)):0.0f;
+            const float ptHfQ=1.60f-1.15f*(ptBandwidth*0.01f);
+            for(int c=0;c<2;++c) {
+                ch_[c].ptHighBoost.resonantBoost(sr_,ptHfF,ptHfQ,ptHfBoost*(0.5f+0.5f*(1.0f-ptBandwidth*0.01f)));
+                ch_[c].ptLfInteraction.bell(sr_,finiteClamp(ptLfF*8.0f,100.0f,sr_*0.45f,800.0f),0.70f,-ptInteractionDb);
+            }
             // Refresh stereo-image controls every 64 frames, not once per host callback.
             // This keeps pan, width and M/S inversion automation smooth at large block sizes.
             const float inL=panL_.next(finiteClamp(get(kPanL)*0.01f,-1,1,-1),filterSmooth);
