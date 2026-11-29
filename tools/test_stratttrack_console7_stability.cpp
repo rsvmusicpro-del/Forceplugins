@@ -1,5 +1,6 @@
 // StrattTrack Console7 input-stage numerical and recovery regression.
 #include "dsp/airwindows_console7.h"
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <complex>
