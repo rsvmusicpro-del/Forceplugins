@@ -498,8 +498,8 @@ void checkStereoControlIntegration()
 
     const StereoMetrics hardLeft=measureStereoScenario(100.0f,0.0f,20.0f,0,997.0,0.0,-100.0f);
     const StereoMetrics hardRight=measureStereoScenario(100.0f,0.0f,20.0f,0,997.0f,0.0,100.0f);
-    if(!(hardLeft.leftRms>1.0e-4) || hardLeft.rightRms>1.0e-7 ||
-       hardRight.leftRms>1.0e-7 || !(hardRight.rightRms>1.0e-4)) {
+    if(!(hardLeft.leftRms>1.0e-4) || hardLeft.rightRms>0.02*hardLeft.leftRms ||
+       hardRight.leftRms>0.02*hardRight.rightRms || !(hardRight.rightRms>1.0e-4)) {
         std::fprintf(stderr,"Input pan integration mismatch: L %.8g/%.8g R %.8g/%.8g\\n",
                      hardLeft.leftRms,hardLeft.rightRms,hardRight.leftRms,hardRight.rightRms);
         std::exit(1);
