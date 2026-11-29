@@ -37,6 +37,15 @@ bool waitForTelemetry(StrattTrack& plugin,float upperBound,float lowerBound,int 
     } while(std::chrono::steady_clock::now()<deadline);
     return false;
 }
+
+bool waitForHostNotifications(int minimum,int timeoutMs=500)
+{
+    const auto deadline=std::chrono::steady_clock::now()+std::chrono::milliseconds(timeoutMs);
+    while(hostNotifications.load(std::memory_order_relaxed)<minimum &&
+          std::chrono::steady_clock::now()<deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    return hostNotifications.load(std::memory_order_relaxed)>=minimum;
+}
 double responseDb(const Biquad& filter, double sampleRate, double frequency)
 {
     const double w = 6.28318530717958647692 * frequency / sampleRate;
@@ -347,7 +356,7 @@ int main()
     plugin.set(kPreamp, 0.0f);
     double phase = 0.0;
     render(plugin, 0.01f, 100, phase);
-    if (!waitForTelemetry(plugin,0.1f,0.0f) || hostNotifications.load(std::memory_order_relaxed)==0) {
+    if (!waitForTelemetry(plugin,0.1f,0.0f) || !waitForHostNotifications(1)) {
         std::fprintf(stderr, "idle Comp GR telemetry was not published to the host\n");
         return 1;
     }
