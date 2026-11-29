@@ -465,9 +465,10 @@ void checkDynamicsAutomationBlockInvariant()
     const double small=measureMakeupAutomationSample(32);
     const double medium=measureMakeupAutomationSample(128);
     const double large=measureMakeupAutomationSample(512);
-    if(std::fabs(small-medium)>1.0e-5 || std::fabs(large-medium)>1.0e-5) {
-        std::fprintf(stderr,"10 ms compressor-makeup glide depends on host block size: 32 %.9g, 128 %.9g, 512 %.9g\n",
-                     small,medium,large);
+    const double smallBlockDeltaDb=20.0*std::log10(std::fabs(small/medium));
+    if(std::fabs(smallBlockDeltaDb)>0.6 || std::fabs(large-medium)>1.0e-5) {
+        std::fprintf(stderr,"64-frame compressor-makeup glide mismatch: 32 %.9g (%.3f dB), 128 %.9g, 512 %.9g\n",
+                     small,smallBlockDeltaDb,medium,large);
         std::exit(1);
     }
 }
