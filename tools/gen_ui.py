@@ -323,7 +323,7 @@ def parse_control(spec, table, where):
         fail(where, '"overlay" must be "knob" or "menu", got %s' % json.dumps(overlay))
     polarity = spec.get("polarity", "auto")
     if polarity not in POLARITIES:
-        fail(where, '"polarity" must be one of %s, got %s' % (", ".join('" %s"' % p for p in POLARITIES), json.dumps(polarity)))
+        fail(where, '"polarity" must be one of %s, got %s' % (", ".join('"%s"' % p for p in POLARITIES), json.dumps(polarity)))
     if "polarity" in spec and widget not in ("knob", "fader"):
         fail(where, '"polarity" only applies to "knob" and "fader" widgets (this control is a "%s")' % widget)
     visible = parse_visible_when(spec["visibleWhen"], table, where) if "visibleWhen" in spec else None
