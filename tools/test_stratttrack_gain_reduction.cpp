@@ -473,6 +473,65 @@ void checkDynamicsAutomationBlockInvariant()
     }
 }
 
+
+struct StereoMetrics { double leftRms=0.0, rightRms=0.0, differenceRms=0.0; };
+
+StereoMetrics measureStereoScenario(float width,float correlation,float bassMono,
+                                    int monoMode,double frequency,double rightPolarity,
+                                    float panLeft=-100.0f,int frames=24000)
+{
+    StrattTrack plugin;
+    plugin.set(kGateThresh,-80.0f);
+    plugin.set(kCompThresh,0.0f);
+    plugin.set(kDrive,0.0f);
+    plugin.set(kCircuitMix,0.0f);
+    plugin.set(kWidth,width);
+    plugin.set(kCorrelation,correlation);
+    plugin.set(kBassMono,bassMono);
+    plugin.set(kMonoCompatibility,static_cast<float>(monoMode));
+    plugin.set(kPanL,panLeft);
+    plugin.set(kPanR,100.0f);
+    plugin.prepare(48000.0,128);
+    float inL[128],inR[128],outL[128],outR[128];
+    const float* inputs[2]={inL,inR};
+    float* outputs[2]={outL,outR};
+    const double twoPi=6.28318530717958647692;
+    double phase=0.0,left=0.0,right=0.0,difference=0.0;
+    int measured=0;
+    for(int offset=0;offset<frames;offset+=128) {
+        const int count=std::min(128,frames-offset);
+        for(int i=0;i<count;++i) {
+            const float sample=0.005f*static_cast<float>(std::sin(phase));
+            inL[i]=sample;
+            inR[i]=static_cast<float>(rightPolarity)*sample;
+            phase+=twoPi*frequency/48000.0;
+            if(phase>=twoPi) phase-=twoPi;
+        }
+        mpc::ProcessContext context;
+        context.inputs=inputs; context.outputs=outputs;
+        context.numInputs=2; context.numOutputs=2;
+        context.numFrames=count; context.sampleRate=48000.0;
+        plugin.process(context);
+        if(offset>=frames/2) for(int i=0;i<count;++i) {
+            if(!std::isfinite(outL[i])||!std::isfinite(outR[i])) {
+                std::fprintf(stderr,"stereo-control scenario produced non-finite output\\n");
+                std::exit(1);
+            }
+            left+=static_cast<double>(outL[i])*outL[i];
+            right+=static_cast<double>(outR[i])*outR[i];
+            const double delta=static_cast<double>(outL[i])-outR[i];
+            difference+=delta*delta;
+            ++measured;
+        }
+    }
+    const double scale=1.0/static_cast<double>(measured);
+    StereoMetrics result;
+    result.leftRms=std::sqrt(left*scale);
+    result.rightRms=std::sqrt(right*scale);
+    result.differenceRms=std::sqrt(difference*scale);
+    return result;
+}
+
 void checkStereoControlIntegration()
 {
     const StereoMetrics mono=measureStereoScenario(0.0f,0.0f,20.0f,0,997.0, -1.0);
