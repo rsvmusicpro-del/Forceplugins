@@ -1,4 +1,7 @@
-# StrattTrack 1.7.3
+# StrattTrack 1.7.4
+
+## 1.7.4 host-block smoothing correction
+Dynamics thresholds, range, ratio, makeup and Drive, along with the Pultec control bank, now advance in bounded 64-frame chunks rather than one update per host callback. Large callback sizes can no longer collapse the intended 10 ms glide into a near-instantaneous jump; the new runtime regression compares compressor-makeup automation at 32-, 128- and 512-frame host blocks.
 
 Stratt SSL-style stereo channel strip for Akai MPC / Force external effect hosting.
 
