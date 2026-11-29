@@ -1,4 +1,4 @@
-# StrattTrack 1.7.0
+# StrattTrack 1.7.1
 
 Stratt SSL-style stereo channel strip for Akai MPC / Force external effect hosting.
 
@@ -7,7 +7,7 @@ The permanent hybrid triode stage now fails closed on non-finite upstream sample
 
 ## Real-time compressor gain reduction
 
-The DYNAMICS page includes a live `Comp GR` numeric readout in dB, placed between Comp Release and Comp Makeup. It reports the positive magnitude of the linked compressor's gain reduction (0.0–60.0 dB), refreshed every 64 audio frames; 0.0 dB means no compression. It is a non-automatable, transient telemetry parameter (not stored as project state) and excludes gate attenuation and makeup gain, so it reports the compressor stage itself without changing the audio path or existing parameter identities.
+The DYNAMICS page includes a live `Comp GR` numeric readout in dB, placed between Comp Release and Comp Makeup. It reports the positive magnitude of the linked compressor's gain reduction (0.0–60.0 dB), measured in the audio callback and published to the host UI asynchronously at approximately 30 Hz; 0.0 dB means no compression. It is a non-automatable, transient telemetry parameter (not stored as project state) and excludes gate attenuation and makeup gain, so it reports the compressor stage itself without changing the audio path or existing parameter identities.
 
 ## Warmth and Clarity tone shaping
 

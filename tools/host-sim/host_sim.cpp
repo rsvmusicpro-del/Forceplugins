@@ -27,6 +27,7 @@
 #endif
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <chrono>
 #include <cmath>
@@ -176,7 +177,8 @@ struct Host
     AEffect* effect = nullptr;
     int initialDelay = 0;
     long midiOutEvents = 0, midiOutCalls = 0;
-    long automateCalls = 0, updateDisplayCalls = 0, ioChangedCalls = 0;
+    std::atomic<long> automateCalls{0};
+    long updateDisplayCalls = 0, ioChangedCalls = 0;
     long getTimeCalls = 0, unknownCalls = 0;
     std::set<int> unknownOpcodes;
     VstTimeInfo time{};
@@ -1357,7 +1359,7 @@ static int runTest(const std::string& path, const TestOptions& opt)
     // ---- host callbacks summary --------------------------------------------
     rep.section("Host callbacks seen");
     rep.info("audioMasterGetTime %ld, Automate %ld, UpdateDisplay %ld, IOChanged %ld, ProcessEvents %ld calls (%ld MIDI events out)%s",
-             g.getTimeCalls, g.automateCalls, g.updateDisplayCalls, g.ioChangedCalls, g.midiOutCalls, g.midiOutEvents,
+             g.getTimeCalls, g.automateCalls.load(std::memory_order_relaxed), g.updateDisplayCalls, g.ioChangedCalls, g.midiOutCalls, g.midiOutEvents,
              g.midiOutEvents ? " - note: the MPC ignores plugin MIDI output" : "");
     if (g.unknownCalls)
     {

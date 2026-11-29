@@ -15,8 +15,13 @@
 #include "cleansweep_cascade.h"
 #include "circuit_adaa.h"
 #include "dsp/airwindows_console7.h"
+#include <atomic>
+#include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstdio>
+#include <mutex>
+#include <thread>
 
 namespace {
 enum P {
@@ -441,11 +446,19 @@ public:
         phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);
         for(auto &c:ch_) c.console.prepare(sr_);
         reset();
+        // Host/effect pointers are assigned by createEffect() before prepare().
+        // Start the meter worker here, never from the real-time process callback.
+        startMeterThread();
+    }
+    ~StrattTrack() override {
+        stopMeter_.store(true,std::memory_order_release);
+        meterWake_.notify_all();
+        if(meterThread_.joinable()) meterThread_.join();
     }
     void reset() override {
         for(auto &c:ch_) c.reset();
         detector_=gateDetector_=0.0f; gateGain_=compGain_=1.0f; gateOpen_=true; compRatioCached_=-1.0f;
-        set(kCompGR,0.0f);
+        compGrOut_.store(0.0f,std::memory_order_relaxed);
         // Host state can be restored before prepare/reset. Never seed a smoother
         // with NaN/Inf: one invalid initial value would otherwise poison it forever.
         output_.snap(db(finiteClamp(get(kOutput),-24,24,0)));
@@ -759,13 +772,43 @@ public:
             // Publish once per 64-frame UI refresh, never inside the per-sample loop.
             // This is compressor-only reduction; gate attenuation and makeup are excluded.
             const float compReductionDb = -20.0f*std::log10(finiteClamp(compGain_,1.0e-3f,1.0f,1.0f));
-            set(kCompGR,compReductionDb);
+            // The audio thread publishes only an atomic snapshot. Host callbacks
+            // and parameter/UI notifications are handled by the 30 Hz worker.
+            compGrOut_.store(compReductionDb,std::memory_order_relaxed);
         }
     }
 private:
+    void startMeterThread() {
+        if(meterThread_.joinable()) return;
+        stopMeter_.store(false,std::memory_order_release);
+        try {
+            meterThread_=std::thread([this] { meterLoop(); });
+        } catch(...) {
+            // Meter creation failure must never prevent audio processing.
+            stopMeter_.store(true,std::memory_order_release);
+        }
+    }
+    void meterLoop() {
+        int lastTenths=-1;
+        std::unique_lock<std::mutex> lock(meterMutex_);
+        while(!stopMeter_.load(std::memory_order_acquire)) {
+            meterWake_.wait_for(lock,std::chrono::milliseconds(33),[this] {
+                return stopMeter_.load(std::memory_order_acquire);
+            });
+            if(stopMeter_.load(std::memory_order_acquire)) break;
+            const float reading=finiteClamp(compGrOut_.load(std::memory_order_relaxed),0.0f,60.0f,0.0f);
+            const int tenths=mpc::clamp(static_cast<int>(std::lround(reading*10.0f)),0,600);
+            if(tenths==lastTenths) continue;
+            lastTenths=tenths;
+            lock.unlock();
+            set(kCompGR,static_cast<float>(tenths)*0.1f);
+            notifyHostParameterChanged(kCompGR);
+            lock.lock();
+        }
+    }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1700;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1701;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=1; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
@@ -802,6 +845,11 @@ private:
         return x*phaseGain_[channel];
     }
     Channel ch_[2]; float sr_=44100;
+    std::atomic<float> compGrOut_{0.0f};
+    std::atomic<bool> stopMeter_{false};
+    std::mutex meterMutex_;
+    std::condition_variable meterWake_;
+    std::thread meterThread_;
     Smooth output_,preamp_,circuitMix_,consoleFader_;
     Smooth csHpEnable_,csHpFreq_,csLpEnable_,csLpFreq_,csHpOrderFade_,csLpOrderFade_;
     Smooth gateThreshDb_,gateRangeDb_,compThreshDb_,compRatio_,compMakeupDb_,drive_;

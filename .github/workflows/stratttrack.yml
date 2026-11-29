@@ -5,6 +5,7 @@ on:
     paths:
       - "plugins/StrattTrack/**"
       - "tools/test_stratttrack_contract.py"
+      - "tools/test_ui_readout.py"
       - "tools/test_stratttrack_cleansweep.cpp"
       - "tools/test_airwindows_console7.py"
       - "tools/test_strattpultek_filters.cpp"
@@ -59,9 +60,11 @@ jobs:
           python-version: "3.11"
       - name: Static parameter and DSP contract
         run: python tools/test_stratttrack_contract.py
+      - name: Verify read-only UI telemetry isolation and Q-Link layout
+        run: python tools/test_ui_readout.py
       - name: Verify live compressor gain-reduction telemetry
         run: |
-          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Wno-error=subobject-linkage -Wno-error=format-truncation -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_gain_reduction.cpp -o /tmp/test_stratttrack_gain_reduction
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Wno-error=subobject-linkage -Wno-error=format-truncation -pthread -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_gain_reduction.cpp -o /tmp/test_stratttrack_gain_reduction
           /tmp/test_stratttrack_gain_reduction
       - name: Verify Airwindows Console7 transfer, ADAA and integration
         run: python tools/test_airwindows_console7.py

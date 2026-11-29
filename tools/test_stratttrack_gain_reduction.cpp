@@ -2,13 +2,51 @@
 // SPDX-License-Identifier: MIT
 #include "../plugins/StrattTrack/src/StrattTrack.cpp"
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
-#include <utility>
 #include <cstdlib>
+#include <limits>
+#include <thread>
+#include <utility>
 
 namespace {
 constexpr int kFrames = 128;
+std::atomic<int> hostNotifications{0};
+std::atomic<bool> hostCallbackOnAudioThread{false};
+std::thread::id testMainThread;
+
+VstIntPtr telemetryHostCallback(AEffect*, VstInt32 opcode, VstInt32 index,
+                                VstIntPtr, void*, float)
+{
+    if(opcode==audioMasterAutomate) {
+        if(index!=kCompGR || std::this_thread::get_id()==testMainThread)
+            hostCallbackOnAudioThread.store(true,std::memory_order_relaxed);
+        hostNotifications.fetch_add(1,std::memory_order_relaxed);
+    }
+    return 0;
+}
+
+bool waitForTelemetry(StrattTrack& plugin,float upperBound,float lowerBound,int timeoutMs=500)
+{
+    const auto deadline=std::chrono::steady_clock::now()+std::chrono::milliseconds(timeoutMs);
+    do {
+        const float value=plugin.get(kCompGR);
+        if(std::isfinite(value) && value>=lowerBound && value<=upperBound) return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    } while(std::chrono::steady_clock::now()<deadline);
+    return false;
+}
+
+bool waitForHostNotifications(int minimum,int timeoutMs=500)
+{
+    const auto deadline=std::chrono::steady_clock::now()+std::chrono::milliseconds(timeoutMs);
+    while(hostNotifications.load(std::memory_order_relaxed)<minimum &&
+          std::chrono::steady_clock::now()<deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    return hostNotifications.load(std::memory_order_relaxed)>=minimum;
+}
 double responseDb(const Biquad& filter, double sampleRate, double frequency)
 {
     const double w = 6.28318530717958647692 * frequency / sampleRate;
@@ -223,6 +261,150 @@ void checkToneAutomation()
         std::exit(1);
     }
 }
+
+void checkFullPathStress()
+{
+    const double rates[] = {44100.0,48000.0,96000.0};
+    const int blocks[] = {32,128,512};
+    for(double sr:rates) for(int blockFrames:blocks) {
+        StrattTrack plugin;
+        plugin.set(kOutput,6.0f);
+        plugin.set(kPreamp,6.0f);
+        plugin.set(kPhaseL,1.0f);
+        plugin.set(kGateThresh,-60.0f);
+        plugin.set(kGateRange,60.0f);
+        plugin.set(kGateAttack,0.1f);
+        plugin.set(kGateRelease,80.0f);
+        plugin.set(kCompThresh,-24.0f);
+        plugin.set(kCompRatio,12.0f);
+        plugin.set(kCompAttack,0.1f);
+        plugin.set(kCompRelease,80.0f);
+        plugin.set(kCompMakeup,6.0f);
+        plugin.set(kDrive,100.0f);
+        plugin.set(kCircuitMix,100.0f);
+        plugin.set(kPtLowFreq,3.0f);
+        plugin.set(kPtLowBoost,13.5f);
+        plugin.set(kPtLowAtten,17.5f);
+        plugin.set(kPtHighFreq,6.0f);
+        plugin.set(kPtHighBoost,18.0f);
+        plugin.set(kPtBandwidth,0.0f);
+        plugin.set(kPtHighAttenFreq,2.0f);
+        plugin.set(kPtHighAtten,16.0f);
+        plugin.set(kConsoleFader,1.0f);
+        plugin.set(kInvertLR,1.0f);
+        plugin.set(kWidth,200.0f);
+        plugin.set(kCorrelation,100.0f);
+        plugin.set(kBassMono,400.0f);
+        plugin.set(kCsHpEnable,1.0f);
+        plugin.set(kCsHpFreq,80.0f);
+        plugin.set(kCsHpOrder,5.0f);
+        plugin.set(kCsLpEnable,1.0f);
+        plugin.set(kCsLpFreq,18000.0f);
+        plugin.set(kCsLpOrder,5.0f);
+        plugin.set(kMonoCompatibility,1.0f);
+        plugin.set(kMonoThreshold,40.0f);
+        plugin.set(kToneWarmth,100.0f);
+        plugin.set(kToneClarity,100.0f);
+        for(int band=0;band<16;++band)
+            plugin.set(kGraphicEq01+band,(band&1)?-12.0f:12.0f);
+        plugin.prepare(sr,blockFrames);
+
+        float inL[512],inR[512],outL[512],outR[512];
+        const float* inputs[2]={inL,inR};
+        float* outputs[2]={outL,outR};
+        const int totalFrames=static_cast<int>(sr*0.15);
+        const double twoPi=6.28318530717958647692;
+        double phaseL=0.0,phaseR=0.37;
+        int blockIndex=0;
+        for(int offset=0;offset<totalFrames;offset+=blockFrames,++blockIndex) {
+            const int count=std::min(blockFrames,totalFrames-offset);
+            if(blockIndex%12==0) {
+                const bool alternate=((blockIndex/12)&1)!=0;
+                plugin.set(kDrive,alternate?25.0f:100.0f);
+                plugin.set(kCircuitMix,alternate?40.0f:100.0f);
+                plugin.set(kWidth,alternate?50.0f:200.0f);
+                plugin.set(kMonoCompatibility,alternate?0.0f:1.0f);
+                plugin.set(kToneWarmth,alternate?0.0f:100.0f);
+                plugin.set(kToneClarity,alternate?100.0f:0.0f);
+                plugin.set(kCompThresh,alternate?-18.0f:-30.0f);
+                plugin.set(kCompRatio,alternate?3.0f:18.0f);
+                plugin.set(kCsHpFreq,alternate?30.0f:250.0f);
+                plugin.set(kCsLpFreq,alternate?16000.0f:21000.0f);
+                plugin.set(kGraphicEq01+(blockIndex/12)%16,alternate?0.0f:12.0f);
+            }
+            for(int i=0;i<count;++i) {
+                const int frame=offset+i;
+                inL[i]=0.22f*static_cast<float>(std::sin(phaseL))
+                      +0.08f*static_cast<float>(std::sin(phaseL*0.137));
+                inR[i]=0.19f*static_cast<float>(std::sin(phaseR))
+                      +0.06f*static_cast<float>(std::sin(phaseR*0.173));
+                phaseL+=twoPi*997.0/sr;
+                phaseR+=twoPi*3211.0/sr;
+                if(frame%8191==0) inL[i]=std::numeric_limits<float>::quiet_NaN();
+                if(frame%8191==1) inR[i]=std::numeric_limits<float>::infinity();
+            }
+            mpc::ProcessContext context;
+            context.inputs=inputs; context.outputs=outputs;
+            context.numInputs=2; context.numOutputs=2;
+            context.numFrames=count; context.sampleRate=sr;
+            plugin.process(context);
+            for(int i=0;i<count;++i) {
+                if(!std::isfinite(outL[i])||!std::isfinite(outR[i])||
+                   std::fabs(outL[i])>256.0f||std::fabs(outR[i])>256.0f) {
+                    std::fprintf(stderr,"full-path stress produced invalid output at %.0f Hz block %d frame %d: %.9g / %.9g\\n",
+                                 sr,blockFrames,i,outL[i],outR[i]);
+                    std::exit(1);
+                }
+            }
+        }
+    }
+}
+
+void checkMonoCompatibilityFull()
+{
+    StrattTrack plugin;
+    plugin.set(kOutput,0.0f);
+    plugin.set(kPreamp,0.0f);
+    plugin.set(kGateThresh,-80.0f);
+    plugin.set(kCompThresh,0.0f);
+    plugin.set(kDrive,0.0f);
+    plugin.set(kCircuitMix,0.0f);
+    plugin.set(kWidth,200.0f);
+    plugin.set(kMonoCompatibility,2.0f);
+    plugin.set(kOutPan,0.0f);
+    plugin.prepare(48000.0,128);
+    float inL[128],inR[128],outL[128],outR[128];
+    const float* inputs[2]={inL,inR};
+    float* outputs[2]={outL,outR};
+    double phaseL=0.0,phaseR=0.73;
+    const double twoPi=6.28318530717958647692;
+    double maxDifference=0.0;
+    for(int block=0;block<400;++block) {
+        for(int i=0;i<128;++i) {
+            inL[i]=0.3f*static_cast<float>(std::sin(phaseL));
+            inR[i]=0.2f*static_cast<float>(std::sin(phaseR));
+            phaseL+=twoPi*440.0/48000.0;
+            phaseR+=twoPi*731.0/48000.0;
+        }
+        mpc::ProcessContext context;
+        context.inputs=inputs; context.outputs=outputs;
+        context.numInputs=2; context.numOutputs=2;
+        context.numFrames=128; context.sampleRate=48000.0;
+        plugin.process(context);
+        if(block>100) for(int i=0;i<128;++i) {
+            if(!std::isfinite(outL[i])||!std::isfinite(outR[i])) {
+                std::fprintf(stderr,"Mono Compatibility Full produced non-finite output\\n");
+                std::exit(1);
+            }
+            maxDifference=std::max(maxDifference,std::fabs(static_cast<double>(outL[i])-outR[i]));
+        }
+    }
+    if(maxDifference>1.0e-5) {
+        std::fprintf(stderr,"Mono Compatibility Full failed dual-mono convergence: %.9g\\n",maxDifference);
+        std::exit(1);
+    }
+}
+
 }
 
 int main()
@@ -290,8 +472,16 @@ int main()
     }
     checkToneReset();
     checkToneAutomation();
+    checkFullPathStress();
+    checkMonoCompatibilityFull();
 
     StrattTrack plugin;
+    AEffect fakeEffect{};
+    testMainThread=std::this_thread::get_id();
+    hostNotifications.store(0,std::memory_order_relaxed);
+    hostCallbackOnAudioThread.store(false,std::memory_order_relaxed);
+    plugin.effect_=&fakeEffect;
+    plugin.host_=&telemetryHostCallback;
     plugin.prepare(48000.0, kFrames);
     if (plugin.numParams() != 71 || plugin.param(kCompGR).automatable || !plugin.param(kCompGR).transient) {
         std::fprintf(stderr, "Comp GR must remain non-automatable transient telemetry\n");
@@ -313,11 +503,21 @@ int main()
     plugin.set(kPreamp, 0.0f);
     double phase = 0.0;
     render(plugin, 0.01f, 100, phase);
+    if (!waitForTelemetry(plugin,0.1f,0.0f) || !waitForHostNotifications(1)) {
+        std::fprintf(stderr, "idle Comp GR telemetry was not published to the host\n");
+        return 1;
+    }
     if (plugin.get(kCompGR) > 0.1f) {
         std::fprintf(stderr, "below-threshold signal must show no compressor gain reduction: %.3f dB\n", plugin.get(kCompGR));
         return 1;
     }
+    const int notificationsBeforeCompression=hostNotifications.load(std::memory_order_relaxed);
     render(plugin, 0.8f, 400, phase);
+    if (!waitForTelemetry(plugin,60.0f,2.0f) ||
+        hostNotifications.load(std::memory_order_relaxed)<=notificationsBeforeCompression) {
+        std::fprintf(stderr, "compressor gain reduction was not published to the host\n");
+        return 1;
+    }
     const float compressed = plugin.get(kCompGR);
     if (!std::isfinite(compressed) || compressed < 2.0f || compressed > 60.0f) {
         std::fprintf(stderr, "loud signal must show bounded positive gain reduction: %.3f dB\n", compressed);
@@ -329,11 +529,23 @@ int main()
         return 1;
     }
     render(plugin, 0.0f, 500, phase);
+    if (!waitForTelemetry(plugin,0.2f,0.0f)) {
+        std::fprintf(stderr, "compressor release telemetry did not return to zero\n");
+        return 1;
+    }
     if (plugin.get(kCompGR) > 0.2f) {
         std::fprintf(stderr, "compressor release must return Comp GR near 0 dB: %.3f dB\n", plugin.get(kCompGR));
         return 1;
     }
     plugin.reset();
+    if (!waitForTelemetry(plugin,1.0e-6f,0.0f)) {
+        std::fprintf(stderr, "Comp GR reset was not published\n");
+        return 1;
+    }
+    if (hostCallbackOnAudioThread.load(std::memory_order_relaxed)) {
+        std::fprintf(stderr, "host automation callback ran on the audio/test thread\n");
+        return 1;
+    }
     if (std::fabs(plugin.get(kCompGR)) > 1.0e-6f) {
         std::fprintf(stderr, "Comp GR reset must clear telemetry\n");
         return 1;
