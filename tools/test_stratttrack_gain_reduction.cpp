@@ -407,6 +407,70 @@ void checkMonoCompatibilityFull()
 }
 
 
+
+double measureMakeupAutomationRms(int hostBlock)
+{
+    StrattTrack plugin;
+    plugin.set(kGateThresh,-80.0f);
+    plugin.set(kCompThresh,0.0f);
+    plugin.set(kCompRatio,1.0f);
+    plugin.set(kCompMakeup,0.0f);
+    plugin.set(kDrive,0.0f);
+    plugin.set(kCircuitMix,0.0f);
+    plugin.prepare(48000.0,hostBlock);
+    float inL[512],inR[512],outL[512],outR[512];
+    const float* inputs[2]={inL,inR};
+    float* outputs[2]={outL,outR};
+    const double twoPi=6.28318530717958647692;
+    double phase=0.0;
+    auto processFrames=[&](int count,int absoluteOffset,double& energy,int& measured) {
+        for(int i=0;i<count;++i) {
+            inL[i]=inR[i]=0.02f*static_cast<float>(std::sin(phase));
+            phase+=twoPi*997.0/48000.0;
+            if(phase>=twoPi) phase-=twoPi;
+        }
+        mpc::ProcessContext context;
+        context.inputs=inputs; context.outputs=outputs;
+        context.numInputs=2; context.numOutputs=2;
+        context.numFrames=count; context.sampleRate=48000.0;
+        plugin.process(context);
+        for(int i=0;i<count;++i) if(absoluteOffset+i>=128 && absoluteOffset+i<256) {
+            energy+=static_cast<double>(outL[i])*outL[i]+static_cast<double>(outR[i])*outR[i];
+            ++measured;
+        }
+    };
+    for(int offset=0;offset<4800;) {
+        const int count=std::min(hostBlock,4800-offset);
+        double unusedEnergy=0.0; int unusedCount=0;
+        processFrames(count,offset,unusedEnergy,unusedCount);
+        offset+=count;
+    }
+    plugin.set(kCompMakeup,24.0f);
+    double energy=0.0; int measured=0;
+    const int total=std::max(512,hostBlock);
+    for(int offset=0;offset<total;) {
+        const int count=std::min(hostBlock,total-offset);
+        processFrames(count,offset,energy,measured);
+        offset+=count;
+    }
+    return std::sqrt(energy/(2.0*measured));
+}
+
+void checkDynamicsAutomationBlockInvariant()
+{
+    const double small=measureMakeupAutomationRms(32);
+    const double medium=measureMakeupAutomationRms(128);
+    const double large=measureMakeupAutomationRms(512);
+    const double reference=std::max(small,std::max(medium,large));
+    if(!(small>0.0) || !(medium>0.0) || !(large>0.0) ||
+       std::fabs(20.0*std::log10(small/medium))>0.15 ||
+       std::fabs(20.0*std::log10(large/medium))>0.15) {
+        std::fprintf(stderr,"10 ms compressor-makeup glide depends on host block size: 32 %.8g, 128 %.8g, 512 %.8g (reference %.8g)\\n",
+                     small,medium,large,reference);
+        std::exit(1);
+    }
+}
+
 struct StereoMetrics { double leftRms=0.0, rightRms=0.0, differenceRms=0.0; };
 
 StereoMetrics measureStereoScenario(float width,float correlation,float bassMono,
@@ -580,6 +644,7 @@ int main()
     checkFullPathStress();
     checkMonoCompatibilityFull();
     checkStereoControlIntegration();
+    checkDynamicsAutomationBlockInvariant();
 
     StrattTrack plugin;
     AEffect fakeEffect{};
