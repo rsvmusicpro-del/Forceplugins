@@ -1,5 +1,9 @@
 # StrattTrack tone controls (1.7.0)
 
+## Exact 8 kHz boundary and graphic-EQ band availability (1.7.3)
+
+Console7 treats 8 kHz as a valid sample rate, matching StrattTrack's `prepare()` contract. The 16-band graphic EQ retains all parameter values for project compatibility, but bands with nominal centres above 0.49 × sample rate contribute unity gain until a higher sample rate can represent them; they are not collapsed onto one shared clamped centre.
+
 ## Sample-rate-safe high-frequency smoothing (1.7.2)
 
 The fixed 18 kHz valve-residual smoothing pole and selectable 5/10/20 kHz Pultec HF-attenuation smoothing pole are capped at 0.45 × the active sample rate before coefficient calculation. This keeps both one-pole stages below Nyquist at low supported rates (including 8 kHz) while preserving their intended response at 44.1/48/96 kHz and above.
@@ -12,7 +16,7 @@ The fixed 18 kHz valve-residual smoothing pole and selectable 5/10/20 kHz Pultec
 
 ## Console7 denormal-state hardening (1.5.3)
 
-The shared Airwindows Console7 input stage flushes recursive biquad and ADAA-history values below 1e-30 to exact zero. This avoids subnormal slowdowns on ARM during long decays and near-silence; the threshold is far below the representable audio floor and does not alter audible programme material. Existing non-finite recovery, bounded input, Airwindows MIT attribution and the EQ coefficient-stability guard remain intact. A dedicated compiled C++ regression exercises Console7 across 8.001–384 kHz, five fader positions, sustained tones, malformed host samples and recovery.
+The shared Airwindows Console7 input stage flushes recursive biquad and ADAA-history values below 1e-30 to exact zero. This avoids subnormal slowdowns on ARM during long decays and near-silence; the threshold is far below the representable audio floor and does not alter audible programme material. Existing non-finite recovery, bounded input, Airwindows MIT attribution and the EQ coefficient-stability guard remain intact. A dedicated compiled C++ regression exercises Console7 across 8–384 kHz, five fader positions, sustained tones, malformed host samples and recovery.
 
 
 # StrattTrack DSP notes

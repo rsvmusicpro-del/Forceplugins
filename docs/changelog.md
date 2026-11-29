@@ -1,3 +1,8 @@
+## StrattTrack 1.7.3
+
+- Fix the shared Console7 input-filter sample-rate guard so exactly 8 kHz uses 8 kHz coefficients, consistent with the plugin's supported lower boundary.
+- Preserve all graphic-EQ parameter values but bypass bands above 0.49 × sample rate instead of stacking several inaudible bands at the same Nyquist-clamped frequency; add independent runtime and transfer-function regressions at 8 kHz.
+
 ## StrattTrack 1.7.2
 
 - Cap the permanent valve residual-smoothing cutoff and Pultec HF-attenuation smoothing cutoff at 0.45 × sample rate, preventing above-Nyquist one-pole coefficients at low supported rates.

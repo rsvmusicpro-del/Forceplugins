@@ -16,7 +16,7 @@ for line in reset_body.splitlines():
 assert "sr_=(std::isfinite(sr)&&sr>=8000.0&&sr<=384000.0)?" in src
 assert "void snap(float x) { v=std::isfinite(x)?x:0.0f; }" in src
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.7.2"
+assert manifest["version"]=="1.7.3"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -56,13 +56,14 @@ assert "TwoPoleButterworth hp" in src and "TwoPoleButterworth lp" in src
 assert "for(int blockStart=0;blockStart<n;blockStart+=64)" in src
 # Fixed graphic-EQ gain smoothing and coefficient refresh share the bounded 64-frame cadence.
 assert "graphicEqGain_[band].next(" in src
+assert "graphicEqGains[band]=nominalFrequency<=sr_*0.49f?smoothedGraphicGain:0.0f;" in src
 assert "finiteClamp(get(kGraphicEq01+band),-12.0f,12.0f,0.0f)" in src
 assert "ch_[c].graphic[band].bell(sr_,kGraphicEqFrequencies[band],graphicEqQValues[band],graphicEqGains[band]);" in src
 assert "for(int band=0;band<16;++band) x=s.graphic[band].run(x);" in src
 assert "Biquad graphic[16]" in src and "Smooth graphicEqGain_[16]" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1702;" in src
+assert "x.version=1703;" in src
 assert len(ui["pages"])<=6  # MPC six-function-key page limit
 output_page=next(p for p in ui["pages"] if p["name"]=="OUTPUT")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Mono Compatibility","Mono Threshold","Circuit Mix","Warmth","Clarity","Out Pan","Output"]
@@ -362,16 +363,18 @@ def graphic_peak(sr,fc,q,gain):
     return b,a,w
 for band in range(16):
     assert 0.64 < graphic_band_width(band) < 0.70
-for sample_rate in (44100.0,48000.0,96000.0):
+for sample_rate in (8000.0,44100.0,48000.0,96000.0):
     for band,nominal_centre in enumerate(graphic_freq):
         centre=min(nominal_centre,sample_rate*0.45)
+        active=nominal_centre<=sample_rate*0.49
         q_curve=[]
         for gain_db in (-12.0,-9.0,-6.0,-3.0,0.0,3.0,6.0,9.0,12.0):
-            bandwidth=graphic_eq_bandwidth(gain_db,band,sample_rate)
+            applied_gain=gain_db if active else 0.0
+            bandwidth=graphic_eq_bandwidth(applied_gain,band,sample_rate)
             q=graphic_eq_q(sample_rate,centre,bandwidth)
             assert math.isfinite(q) and 0.25 <= q <= 8.0
-            b,a,w=graphic_peak(sample_rate,centre,q,gain_db)
-            assert abs(magnitude(b,a,w)-10.0**(gain_db/20.0))<1.0e-7
+            b,a,w=graphic_peak(sample_rate,centre,q,applied_gain)
+            assert abs(magnitude(b,a,w)-10.0**(applied_gain/20.0))<1.0e-7
             if gain_db==0.0:
                 assert abs(magnitude(b,a,0.0)-1.0)<1.0e-7
                 assert abs(magnitude(b,a,math.pi)-1.0)<1.0e-7
@@ -379,7 +382,7 @@ for sample_rate in (44100.0,48000.0,96000.0):
                 a1,a2=a
                 disc=complex(a1*a1-4.0*a2)**0.5
                 assert max(abs((-a1+disc)/2.0),abs((-a1-disc)/2.0))<1.0
-        q_curve=[graphic_eq_q(sample_rate,centre,graphic_eq_bandwidth(g,band,sample_rate)) for g in (0,3,6,9,12)]
+        q_curve=[graphic_eq_q(sample_rate,centre,graphic_eq_bandwidth((g if active else 0.0),band,sample_rate)) for g in (0,3,6,9,12)]
         assert all(left<=right+1.0e-10 for left,right in zip(q_curve,q_curve[1:]))
         assert all(abs(graphic_eq_bandwidth(g,band,sample_rate)-graphic_eq_bandwidth(-g,band,sample_rate))<1.0e-12 for g in (1,3,6,9,12))
 # The frequency-warped RBJ Q must reproduce the requested half-gain bandwidth,
