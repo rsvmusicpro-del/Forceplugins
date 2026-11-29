@@ -1,3 +1,9 @@
+## StrattTrack 1.7.1
+
+- Publish compressor gain-reduction telemetry through an atomic audio-thread snapshot and a bounded 30 Hz host-notification worker; never call the host from the real-time audio callback.
+- Start the worker only after the host has attached the effect during prepare(), stop it cleanly on destruction, and preserve the existing 71 parameter IDs, transient state semantics and audio signal path.
+- Make the UI generator reject editable/discrete readout configurations and exclude readout-only slots from Q-Link focus bounds.
+
 ## StrattTrack 1.7.0
 
 - Add neutral-by-default Warmth and Clarity controls: broad low-body/high-shelf contour and low-mid/presence definition contour.
