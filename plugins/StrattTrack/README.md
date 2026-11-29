@@ -1,4 +1,4 @@
-# StrattTrack 1.7.1
+# StrattTrack 1.7.2
 
 Stratt SSL-style stereo channel strip for Akai MPC / Force external effect hosting.
 

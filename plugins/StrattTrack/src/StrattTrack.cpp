@@ -441,7 +441,7 @@ public:
     void prepare(double sr,int) override {
         sr_=(std::isfinite(sr)&&sr>=8000.0&&sr<=384000.0)?static_cast<float>(sr):44100.0f;
         valveDcCoef_=std::exp(-2.0f*kPi*3.0f/sr_);
-        tubeHfAlpha_=1.0f-std::exp(-2.0f*kPi*18000.0f/sr_);
+        tubeHfAlpha_=1.0f-std::exp(-2.0f*kPi*std::fmin(18000.0f,0.45f*sr_)/sr_);
         phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));
         phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);
         for(auto &c:ch_) c.console.prepare(sr_);
@@ -572,7 +572,7 @@ public:
         const float monoCorrelationAlpha=correlationAlpha;
         const float ptLowBoostAlpha=1.0f-std::exp(-2.0f*kPi*ptLfF/sr_);
         const float ptLowAttenAlpha=1.0f-std::exp(-2.0f*kPi*ptLfF*1.41421356f/sr_);
-        const float ptHighAttenAlpha=1.0f-std::exp(-2.0f*kPi*ptHfAttF/sr_);
+        const float ptHighAttenAlpha=1.0f-std::exp(-2.0f*kPi*std::fmin(ptHfAttF,0.45f*sr_)/sr_);
         const float ptLowBoostGain=db(ptLfBoost), ptLowAttenGain=db(-ptLfAtten), ptHighAttenGain=db(-ptHfAtten);
         const float ptInteractionDb=(ptLfBoost>0 && ptLfAtten>0)?5.0f*(1.0f-std::exp(-std::fmin(ptLfBoost,ptLfAtten)/5.0f)):0.0f;
         const float ptHfQ=1.60f-1.15f*(ptBandwidth*0.01f);
@@ -808,7 +808,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1701;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1702;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=1; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {

@@ -16,7 +16,7 @@ for line in reset_body.splitlines():
 assert "sr_=(std::isfinite(sr)&&sr>=8000.0&&sr<=384000.0)?" in src
 assert "void snap(float x) { v=std::isfinite(x)?x:0.0f; }" in src
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.7.1"
+assert manifest["version"]=="1.7.2"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -62,7 +62,7 @@ assert "for(int band=0;band<16;++band) x=s.graphic[band].run(x);" in src
 assert "Biquad graphic[16]" in src and "Smooth graphicEqGain_[16]" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1701;" in src
+assert "x.version=1702;" in src
 assert len(ui["pages"])<=6  # MPC six-function-key page limit
 output_page=next(p for p in ui["pages"] if p["name"]=="OUTPUT")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Mono Compatibility","Mono Threshold","Circuit Mix","Warmth","Clarity","Out Pan","Output"]
@@ -272,7 +272,16 @@ assert "integrateShortTubeInterval(lo,hi)/(hi-lo)" in src
 assert "if(ax<=1.0/kMediumMuScale && ap<=1.0/kMediumMuScale)" in src
 assert "midpoint+eta*(midpoint*midpoint+d2/12.0)" in src
 assert "previousTubeColor+=hfAlpha*(color-previousTubeColor);" in src
-assert "tubeHfAlpha_=1.0f-std::exp(-2.0f*kPi*18000.0f/sr_);" in src
+assert "tubeHfAlpha_=1.0f-std::exp(-2.0f*kPi*std::fmin(18000.0f,0.45f*sr_)/sr_);" in src
+assert "ptHighAttenAlpha=1.0f-std::exp(-2.0f*kPi*std::fmin(ptHfAttF,0.45f*sr_)/sr_)" in src
+# The fixed nonlinear-residual and Pultec HF smoothing poles must remain below
+# Nyquist even at the plugin's documented 8 kHz lower preparation boundary.
+for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192000.0):
+    for requested_cutoff in (5000.0, 10000.0, 18000.0, 20000.0):
+        cutoff = min(requested_cutoff, 0.45 * sample_rate)
+        alpha = 1.0 - math.exp(-2.0 * math.pi * cutoff / sample_rate)
+        assert 0.0 < alpha < 1.0
+        assert cutoff < 0.5 * sample_rate
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
 assert "x.version=1701;" in src
 assert "previousTubeDcInput=voiced;" in src and "previousTubeDcOutput=y;" in src

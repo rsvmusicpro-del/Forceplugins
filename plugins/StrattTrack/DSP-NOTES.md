@@ -1,5 +1,9 @@
 # StrattTrack tone controls (1.7.0)
 
+## Sample-rate-safe high-frequency smoothing (1.7.2)
+
+The fixed 18 kHz valve-residual smoothing pole and selectable 5/10/20 kHz Pultec HF-attenuation smoothing pole are capped at 0.45 × the active sample rate before coefficient calculation. This keeps both one-pole stages below Nyquist at low supported rates (including 8 kHz) while preserving their intended response at 44.1/48/96 kHz and above.
+
 - Warmth is a complementary broad contour: +1.5 dB maximum low shelf at 180 Hz and −1.25 dB maximum high shelf at 10 kHz.
 - Clarity reduces low-mid masking by up to 1.5 dB at 280 Hz (Q 0.75) and adds up to 1.75 dB presence at 3.2 kHz (Q 0.80).
 - Each pair is stereo-linked and implemented as four independent per-channel RBJ biquads. The controls are smoothed over 10 ms and coefficients refresh at the established 64-frame cadence.

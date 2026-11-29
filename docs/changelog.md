@@ -1,3 +1,8 @@
+## StrattTrack 1.7.2
+
+- Cap the permanent valve residual-smoothing cutoff and Pultec HF-attenuation smoothing cutoff at 0.45 × sample rate, preventing above-Nyquist one-pole coefficients at low supported rates.
+- Extend full-chain host simulation to 8 kHz and add a deterministic combined-control render that activates every automatable parameter together; preserve all parameter IDs/order and the MPC Sample mappings.
+
 ## StrattTrack 1.7.1
 
 - Publish compressor gain-reduction telemetry through an atomic audio-thread snapshot and a bounded 30 Hz host-notification worker; never call the host from the real-time audio callback.
