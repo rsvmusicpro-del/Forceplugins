@@ -1,3 +1,8 @@
+## StrattTrack 1.7.4
+
+- Advance dynamics thresholds/range/ratio/makeup, Drive and the Pultec control bank in bounded 64-frame chunks; remove host-callback-size-dependent near-instantaneous jumps from nominal 10 ms control smoothing.
+- Refresh the Pultec coefficient bank and compressor ratio LUT at the same bounded cadence; add a real-time regression comparing compressor-makeup automation at 32-, 128- and 512-frame callbacks.
+
 ## StrattTrack 1.7.3
 
 - Fix the shared Console7 input-filter sample-rate guard so exactly 8 kHz uses 8 kHz coefficients, consistent with the plugin's supported lower boundary.
