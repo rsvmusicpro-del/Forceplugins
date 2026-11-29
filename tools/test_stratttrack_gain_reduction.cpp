@@ -436,7 +436,7 @@ double measureMakeupAutomationSample(int hostBlock)
         context.numInputs=2; context.numOutputs=2;
         context.numFrames=count; context.sampleRate=48000.0;
         plugin.process(context);
-        for(int i=0;i<count;++i) if(absoluteOffset+i==256) {
+        for(int i=0;i<count;++i) if(absoluteOffset+i==255) {
             probe=outL[i];
             found=true;
         }
