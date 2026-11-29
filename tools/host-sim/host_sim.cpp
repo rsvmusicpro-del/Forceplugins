@@ -1359,7 +1359,7 @@ static int runTest(const std::string& path, const TestOptions& opt)
     // ---- host callbacks summary --------------------------------------------
     rep.section("Host callbacks seen");
     rep.info("audioMasterGetTime %ld, Automate %ld, UpdateDisplay %ld, IOChanged %ld, ProcessEvents %ld calls (%ld MIDI events out)%s",
-             g.getTimeCalls, g.automateCalls, g.updateDisplayCalls, g.ioChangedCalls, g.midiOutCalls, g.midiOutEvents,
+             g.getTimeCalls, g.automateCalls.load(std::memory_order_relaxed), g.updateDisplayCalls, g.ioChangedCalls, g.midiOutCalls, g.midiOutEvents,
              g.midiOutEvents ? " - note: the MPC ignores plugin MIDI output" : "");
     if (g.unknownCalls)
     {
