@@ -157,26 +157,29 @@ assert "Graphic EQ: sixteen stereo-linked RBJ peaking/bell biquads" in notes
 assert "Fixed centres: 20 / 31.5 / 50 / 80 / 125 / 200 / 315 / 500 / 800 / 1.25k / 2k / 3.15k / 5k / 8k / 12.5k / 20k Hz" in notes
 assert "ctx.outputs[0][i]=xL*oL*og;" in src and "ctx.outputs[1][i]=xR*oR*og;" in src
 assert "fader_" not in src and "kFader" not in src
-# Once-per-host-block controls use elapsed block duration, not a one-sample coefficient.
-assert "controlBlockSmooth=1.0f-std::exp(-static_cast<float>(n)/(0.010f*std::fmax(sr_,1.0f)))" in src
+# Per-sample controls use a one-sample coefficient; block-rate controls are
+# refreshed in bounded 64-frame chunks, independent of host callback size.
+assert "for(int blockStart=0;blockStart<n;blockStart+=64)" in src
+assert "const float filterSmooth=1.0f-std::exp(-static_cast<float>(blockFrames)/(0.010f*std::fmax(sr_,1.0f)))" in src
 assert "sampleSmooth=1.0f-std::exp(-1.0f/(0.010f*std::fmax(sr_,1.0f)))" in src
 for control in ("output_", "preamp_", "circuitMix_"):
     line = next(line for line in src.splitlines() if control + ".next(" in line)
     assert ",sampleSmooth)" in line, (control, line)
-assert "float next(float target,float c) {" in src  # require explicit, sample-rate-aware smoothing
+assert "float next(float target,float c) {" in src
 for control in ("gateThreshDb_", "gateRangeDb_", "compThreshDb_", "compRatio_",
-                "compMakeupDb_", "drive_",
-                "ptLowBoost_", "ptLowAtten_", "ptHighBoost_",
-                "ptBandwidth_", "ptHighAtten_"):
+                "compMakeupDb_", "drive_", "ptLowFreq_", "ptLowBoost_",
+                "ptLowAtten_", "ptHighFreq_", "ptHighBoost_",
+                "ptBandwidth_", "ptHighAttenFreq_", "ptHighAtten_"):
     line = next(line for line in src.splitlines()
                 if control + ".next(" in line or control + ".v," in line)
-    assert "controlBlockSmooth" in line, (control, line)
-for sr in (44100.0, 48000.0, 96000.0):
-    for block in (32, 64, 128, 512):
-        coefficient = 1.0 - math.exp(-block/(0.010*sr))
-        count = round(0.010*sr/block)
+    assert "filterSmooth" in line, (control, line)
+for sr in (8000.0, 44100.0, 48000.0, 96000.0):
+    for host_block in (32, 64, 128, 512):
+        chunk = min(host_block, 64)
+        coefficient = 1.0 - math.exp(-chunk/(0.010*sr))
+        count = math.ceil(0.010*sr/chunk)
         reached = 1.0 - (1.0-coefficient)**count
-        elapsed = count*block/sr
+        elapsed = count*chunk/sr
         expected = 1.0-math.exp(-elapsed/0.010)
         assert abs(reached-expected) < 1.0e-12
 
@@ -192,7 +195,7 @@ assert "compMakeupDb_.next(finiteClamp(get(kCompMakeup)" in src
 assert "drive_.next(finiteClamp(get(kDrive)" in src
 assert "gateThreshDb_.snap(finiteClamp(get(kGateThresh)" in src
 assert "compRatio_.snap(finiteClamp(get(kCompRatio)" in src
-assert "const float controlBlockSmooth=1.0f-std::exp(-static_cast<float>(n)/(0.010f*" in src
+assert "const float filterSmooth=1.0f-std::exp(-static_cast<float>(blockFrames)/(0.010f*" in src
 assert "float detector_=0.0f, gateDetector_=0.0f, gateGain_=1.0f, compGain_=1.0f;" in src  # independent linked envelopes
 assert "const float gateEnvCoef=peak>gateDetector_?gateAtk:gateRel;" in src
 assert "gateDetector_=gateEnvCoef*gateDetector_+(1.0f-gateEnvCoef)*peak;" in src
