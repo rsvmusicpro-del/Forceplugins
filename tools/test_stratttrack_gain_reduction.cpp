@@ -458,7 +458,11 @@ StereoMetrics measureStereoScenario(float width,float correlation,float bassMono
         }
     }
     const double scale=1.0/static_cast<double>(measured);
-    return {std::sqrt(left*scale),std::sqrt(right*scale),std::sqrt(difference*scale)};
+    StereoMetrics result;
+    result.leftRms=std::sqrt(left*scale);
+    result.rightRms=std::sqrt(right*scale);
+    result.differenceRms=std::sqrt(difference*scale);
+    return result;
 }
 
 void checkStereoControlIntegration()
