@@ -1227,6 +1227,35 @@ static int runTest(const std::string& path, const TestOptions& opt)
         if (!pr.all.nans && !pr.all.infs) rep.pass("parameter sweep: audio stayed finite while parameters changed");
     }
 
+    // ---- (2b) simultaneous parameter interaction -----------------------------
+    // The random sweep above changes one control at a time. Exercise the full
+    // automatable control surface together as well: filters, EQ, dynamics,
+    // stereo controls and nonlinear stages can interact even when each passes
+    // its isolated test. Alternate two deterministic normalized positions so
+    // both ends of every continuous control and both states of switches are
+    // represented in the same render.
+    rep.section("Check 2b: simultaneous parameter interaction (all automatable controls)");
+    restoreDefaults();
+    int simultaneousSet = 0;
+    for (int i = 0; i < numParams; ++i)
+    {
+        if (!p.automatable[(size_t)i]) continue;
+        const float value = (i % 2) ? 0.8f : 0.2f;
+        setParam(e, i, value);
+        ++simultaneousSet;
+    }
+    {
+        std::vector<MidiEv> ev;
+        if (instrument) ev = noteEvents(opt.notes, 0.0, 0.8);
+        PassResult pr = r.run("render (simultaneous parameter interaction)", 1.0, opt.block,
+                              ev, !instrument, false, false, nullptr);
+        checkAudio(rep, "simultaneous parameter interaction", pr.all, true);
+        if (!pr.all.nans && !pr.all.infs)
+            rep.pass("simultaneous parameter interaction: %d automatable controls active together; audio stayed finite",
+                     simultaneousSet);
+    }
+    restoreDefaults();
+
     // ---- (3) state round trip -------------------------------------------------
     rep.section("Check 3: state round-trip (effGetChunk -> randomise -> effSetChunk)");
     if (!p.hasChunks) rep.warn("plugin does not set effFlagsProgramChunks; the MPC saves plugin state via chunks, so settings will not be saved in projects");
