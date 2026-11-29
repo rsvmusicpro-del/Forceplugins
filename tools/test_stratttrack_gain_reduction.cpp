@@ -2,13 +2,41 @@
 // SPDX-License-Identifier: MIT
 #include "../plugins/StrattTrack/src/StrattTrack.cpp"
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
-#include <utility>
 #include <cstdlib>
+#include <thread>
+#include <utility>
 
 namespace {
 constexpr int kFrames = 128;
+std::atomic<int> hostNotifications{0};
+std::atomic<bool> hostCallbackOnAudioThread{false};
+std::thread::id testMainThread;
+
+VstIntPtr telemetryHostCallback(AEffect*, VstInt32 opcode, VstInt32 index,
+                                VstIntPtr, void*, float)
+{
+    if(opcode==audioMasterAutomate) {
+        if(index!=kCompGR || std::this_thread::get_id()==testMainThread)
+            hostCallbackOnAudioThread.store(true,std::memory_order_relaxed);
+        hostNotifications.fetch_add(1,std::memory_order_relaxed);
+    }
+    return 0;
+}
+
+bool waitForTelemetry(StrattTrack& plugin,float upperBound,float lowerBound,int timeoutMs=500)
+{
+    const auto deadline=std::chrono::steady_clock::now()+std::chrono::milliseconds(timeoutMs);
+    do {
+        const float value=plugin.get(kCompGR);
+        if(std::isfinite(value) && value>=lowerBound && value<=upperBound) return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    } while(std::chrono::steady_clock::now()<deadline);
+    return false;
+}
 double responseDb(const Biquad& filter, double sampleRate, double frequency)
 {
     const double w = 6.28318530717958647692 * frequency / sampleRate;
@@ -292,6 +320,12 @@ int main()
     checkToneAutomation();
 
     StrattTrack plugin;
+    AEffect fakeEffect{};
+    testMainThread=std::this_thread::get_id();
+    hostNotifications.store(0,std::memory_order_relaxed);
+    hostCallbackOnAudioThread.store(false,std::memory_order_relaxed);
+    plugin.effect_=&fakeEffect;
+    plugin.host_=&telemetryHostCallback;
     plugin.prepare(48000.0, kFrames);
     if (plugin.numParams() != 71 || plugin.param(kCompGR).automatable || !plugin.param(kCompGR).transient) {
         std::fprintf(stderr, "Comp GR must remain non-automatable transient telemetry\n");
@@ -313,11 +347,21 @@ int main()
     plugin.set(kPreamp, 0.0f);
     double phase = 0.0;
     render(plugin, 0.01f, 100, phase);
+    if (!waitForTelemetry(plugin,0.1f,0.0f) || hostNotifications.load(std::memory_order_relaxed)==0) {
+        std::fprintf(stderr, "idle Comp GR telemetry was not published to the host\n");
+        return 1;
+    }
     if (plugin.get(kCompGR) > 0.1f) {
         std::fprintf(stderr, "below-threshold signal must show no compressor gain reduction: %.3f dB\n", plugin.get(kCompGR));
         return 1;
     }
+    const int notificationsBeforeCompression=hostNotifications.load(std::memory_order_relaxed);
     render(plugin, 0.8f, 400, phase);
+    if (!waitForTelemetry(plugin,60.0f,2.0f) ||
+        hostNotifications.load(std::memory_order_relaxed)<=notificationsBeforeCompression) {
+        std::fprintf(stderr, "compressor gain reduction was not published to the host\n");
+        return 1;
+    }
     const float compressed = plugin.get(kCompGR);
     if (!std::isfinite(compressed) || compressed < 2.0f || compressed > 60.0f) {
         std::fprintf(stderr, "loud signal must show bounded positive gain reduction: %.3f dB\n", compressed);
@@ -329,11 +373,23 @@ int main()
         return 1;
     }
     render(plugin, 0.0f, 500, phase);
+    if (!waitForTelemetry(plugin,0.2f,0.0f)) {
+        std::fprintf(stderr, "compressor release telemetry did not return to zero\n");
+        return 1;
+    }
     if (plugin.get(kCompGR) > 0.2f) {
         std::fprintf(stderr, "compressor release must return Comp GR near 0 dB: %.3f dB\n", plugin.get(kCompGR));
         return 1;
     }
     plugin.reset();
+    if (!waitForTelemetry(plugin,1.0e-6f,0.0f)) {
+        std::fprintf(stderr, "Comp GR reset was not published\n");
+        return 1;
+    }
+    if (hostCallbackOnAudioThread.load(std::memory_order_relaxed)) {
+        std::fprintf(stderr, "host automation callback ran on the audio/test thread\n");
+        return 1;
+    }
     if (std::fabs(plugin.get(kCompGR)) > 1.0e-6f) {
         std::fprintf(stderr, "Comp GR reset must clear telemetry\n");
         return 1;
