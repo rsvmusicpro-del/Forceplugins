@@ -408,7 +408,7 @@ void checkMonoCompatibilityFull()
 
 
 
-double measureMakeupAutomationRms(int hostBlock)
+double measureMakeupAutomationSample(int hostBlock)
 {
     StrattTrack plugin;
     plugin.set(kGateThresh,-80.0f);
@@ -423,7 +423,9 @@ double measureMakeupAutomationRms(int hostBlock)
     float* outputs[2]={outL,outR};
     const double twoPi=6.28318530717958647692;
     double phase=0.0;
-    auto processFrames=[&](int count,int absoluteOffset,double& energy,int& measured) {
+    float probe=0.0f;
+    bool found=false;
+    auto processFrames=[&](int count,int absoluteOffset) {
         for(int i=0;i<count;++i) {
             inL[i]=inR[i]=0.02f*static_cast<float>(std::sin(phase));
             phase+=twoPi*997.0/48000.0;
@@ -434,99 +436,40 @@ double measureMakeupAutomationRms(int hostBlock)
         context.numInputs=2; context.numOutputs=2;
         context.numFrames=count; context.sampleRate=48000.0;
         plugin.process(context);
-        for(int i=0;i<count;++i) if(absoluteOffset+i>=128 && absoluteOffset+i<256) {
-            energy+=static_cast<double>(outL[i])*outL[i]+static_cast<double>(outR[i])*outR[i];
-            ++measured;
+        for(int i=0;i<count;++i) if(absoluteOffset+i==256) {
+            probe=outL[i];
+            found=true;
         }
     };
     for(int offset=0;offset<4800;) {
         const int count=std::min(hostBlock,4800-offset);
-        double unusedEnergy=0.0; int unusedCount=0;
-        processFrames(count,offset,unusedEnergy,unusedCount);
+        processFrames(count,offset);
         offset+=count;
     }
     plugin.set(kCompMakeup,24.0f);
-    double energy=0.0; int measured=0;
     const int total=std::max(512,hostBlock);
     for(int offset=0;offset<total;) {
         const int count=std::min(hostBlock,total-offset);
-        processFrames(count,offset,energy,measured);
+        processFrames(count,offset);
         offset+=count;
     }
-    return std::sqrt(energy/(2.0*measured));
+    if(!found || !std::isfinite(probe)) {
+        std::fprintf(stderr,"compressor makeup automation probe was not rendered\n");
+        std::exit(1);
+    }
+    return probe;
 }
 
 void checkDynamicsAutomationBlockInvariant()
 {
-    const double small=measureMakeupAutomationRms(32);
-    const double medium=measureMakeupAutomationRms(128);
-    const double large=measureMakeupAutomationRms(512);
-    const double reference=std::max(small,std::max(medium,large));
-    if(!(small>0.0) || !(medium>0.0) || !(large>0.0) ||
-       std::fabs(20.0*std::log10(small/medium))>0.15 ||
-       std::fabs(20.0*std::log10(large/medium))>0.15) {
-        std::fprintf(stderr,"10 ms compressor-makeup glide depends on host block size: 32 %.8g, 128 %.8g, 512 %.8g (reference %.8g)\\n",
-                     small,medium,large,reference);
+    const double small=measureMakeupAutomationSample(32);
+    const double medium=measureMakeupAutomationSample(128);
+    const double large=measureMakeupAutomationSample(512);
+    if(std::fabs(small-medium)>1.0e-5 || std::fabs(large-medium)>1.0e-5) {
+        std::fprintf(stderr,"10 ms compressor-makeup glide depends on host block size: 32 %.9g, 128 %.9g, 512 %.9g\n",
+                     small,medium,large);
         std::exit(1);
     }
-}
-
-struct StereoMetrics { double leftRms=0.0, rightRms=0.0, differenceRms=0.0; };
-
-StereoMetrics measureStereoScenario(float width,float correlation,float bassMono,
-                                    int monoMode,double frequency,double rightPolarity,
-                                    float panLeft=-100.0f,int frames=24000)
-{
-    StrattTrack plugin;
-    plugin.set(kGateThresh,-80.0f);
-    plugin.set(kCompThresh,0.0f);
-    plugin.set(kDrive,0.0f);
-    plugin.set(kCircuitMix,0.0f);
-    plugin.set(kWidth,width);
-    plugin.set(kCorrelation,correlation);
-    plugin.set(kBassMono,bassMono);
-    plugin.set(kMonoCompatibility,static_cast<float>(monoMode));
-    plugin.set(kPanL,panLeft);
-    plugin.set(kPanR,100.0f);
-    plugin.prepare(48000.0,128);
-    float inL[128],inR[128],outL[128],outR[128];
-    const float* inputs[2]={inL,inR};
-    float* outputs[2]={outL,outR};
-    const double twoPi=6.28318530717958647692;
-    double phase=0.0,left=0.0,right=0.0,difference=0.0;
-    int measured=0;
-    for(int offset=0;offset<frames;offset+=128) {
-        const int count=std::min(128,frames-offset);
-        for(int i=0;i<count;++i) {
-            const float sample=0.005f*static_cast<float>(std::sin(phase));
-            inL[i]=sample;
-            inR[i]=static_cast<float>(rightPolarity)*sample;
-            phase+=twoPi*frequency/48000.0;
-            if(phase>=twoPi) phase-=twoPi;
-        }
-        mpc::ProcessContext context;
-        context.inputs=inputs; context.outputs=outputs;
-        context.numInputs=2; context.numOutputs=2;
-        context.numFrames=count; context.sampleRate=48000.0;
-        plugin.process(context);
-        if(offset>=frames/2) for(int i=0;i<count;++i) {
-            if(!std::isfinite(outL[i])||!std::isfinite(outR[i])) {
-                std::fprintf(stderr,"stereo-control scenario produced non-finite output\\n");
-                std::exit(1);
-            }
-            left+=static_cast<double>(outL[i])*outL[i];
-            right+=static_cast<double>(outR[i])*outR[i];
-            const double delta=static_cast<double>(outL[i])-outR[i];
-            difference+=delta*delta;
-            ++measured;
-        }
-    }
-    const double scale=1.0/static_cast<double>(measured);
-    StereoMetrics result;
-    result.leftRms=std::sqrt(left*scale);
-    result.rightRms=std::sqrt(right*scale);
-    result.differenceRms=std::sqrt(difference*scale);
-    return result;
 }
 
 void checkStereoControlIntegration()
