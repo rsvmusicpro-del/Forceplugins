@@ -98,7 +98,7 @@ struct ToneMeasurement {
     double maxStereoDifference;
 };
 ToneMeasurement measureTone(float warmth, float clarity, double sampleRate,
-                            double frequency, int blockFrames)
+                            double frequency, int blockFrames, int graphicBand=-1, float graphicGain=0.0f)
 {
     StrattTrack plugin;
     plugin.set(kToneWarmth, warmth);
@@ -107,6 +107,7 @@ ToneMeasurement measureTone(float warmth, float clarity, double sampleRate,
     plugin.set(kCompThresh, 0.0f);
     plugin.set(kDrive, 0.0f);
     plugin.set(kCircuitMix, 0.0f);
+    if(graphicBand>=0) plugin.set(kGraphicEq01+graphicBand,graphicGain);
     plugin.prepare(sampleRate, blockFrames);
 
     const int totalFrames = static_cast<int>(sampleRate);
@@ -165,10 +166,10 @@ ToneMeasurement measureTone(float warmth, float clarity, double sampleRate,
 
 void checkToneResponse(const char* label, double sampleRate, double frequency,
                        float warmth, float clarity, double expectedDb,
-                       int blockFrames)
+                       int blockFrames, int graphicBand=-1, float graphicGain=0.0f)
 {
-    const ToneMeasurement neutral = measureTone(0.0f, 0.0f, sampleRate, frequency, blockFrames);
-    const ToneMeasurement shaped = measureTone(warmth, clarity, sampleRate, frequency, blockFrames);
+    const ToneMeasurement neutral = measureTone(0.0f, 0.0f, sampleRate, frequency, blockFrames, graphicBand, 0.0f);
+    const ToneMeasurement shaped = measureTone(warmth, clarity, sampleRate, frequency, blockFrames, graphicBand, graphicGain);
     const double measuredDelta = shaped.dbfs-neutral.dbfs;
     if (!nearDb(measuredDelta, expectedDb, 0.22)) {
         std::fprintf(stderr,
@@ -264,7 +265,7 @@ void checkToneAutomation()
 
 void checkFullPathStress()
 {
-    const double rates[] = {44100.0,48000.0,96000.0};
+    const double rates[] = {8000.0,44100.0,48000.0,96000.0};
     const int blocks[] = {32,128,512};
     for(double sr:rates) for(int blockFrames:blocks) {
         StrattTrack plugin;
@@ -470,6 +471,10 @@ int main()
         checkToneResponse("Combined tone at 3.2 kHz",sr,3200.0,100.0f,100.0f,
             responseDb(wl,sr,3200.0)+responseDb(wh,sr,3200.0)+responseDb(cl,sr,3200.0)+responseDb(cp,sr,3200.0),block);
     }
+    // At 8 kHz, the 5/8/12.5/20 kHz EQ bands must bypass rather than stack at 3.6 kHz.
+    for(int band=12;band<16;++band)
+        checkToneResponse("unavailable upper graphic band bypass",8000.0,3000.0,0.0f,0.0f,0.0,128,band,12.0f);
+
     checkToneReset();
     checkToneAutomation();
     checkFullPathStress();

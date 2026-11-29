@@ -609,8 +609,12 @@ public:
             const float warmth=toneWarmth_.next(finiteClamp(get(kToneWarmth),0,100,0)*0.01f,filterSmooth);
             const float clarity=toneClarity_.next(finiteClamp(get(kToneClarity),0,100,0)*0.01f,filterSmooth);
             for(int band=0;band<16;++band) {
-                const float bandFrequency=finiteClamp(kGraphicEqFrequencies[band],10.0f,sr_*0.45f,1000.0f);
-                graphicEqGains[band]=graphicEqGain_[band].next(finiteClamp(get(kGraphicEq01+band),-12.0f,12.0f,0.0f),filterSmooth);
+                const float nominalFrequency=kGraphicEqFrequencies[band];
+                const float bandFrequency=finiteClamp(nominalFrequency,10.0f,sr_*0.45f,1000.0f);
+                const float smoothedGraphicGain=graphicEqGain_[band].next(finiteClamp(get(kGraphicEq01+band),-12.0f,12.0f,0.0f),filterSmooth);
+                // Keep saved values, but do not collapse unavailable upper bands onto
+                // the same Nyquist-clamped centre at low sample rates.
+                graphicEqGains[band]=nominalFrequency<=sr_*0.49f?smoothedGraphicGain:0.0f;
                 const float bandwidth=graphicEqBandwidth(graphicEqGains[band],band,sr_,bandFrequency);
                 graphicEqQValues[band]=graphicEqQ(sr_,bandFrequency,bandwidth);
             }
@@ -808,7 +812,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1702;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1703;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=1; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
