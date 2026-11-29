@@ -12,6 +12,7 @@ assert "20000.0" in header and "1.6180339887498948482" in header
 assert "1.272019649514069" in header and "1.097" in header
 assert "static double primitive" in header and "static double adaa" in header
 assert "Airwindows source is MIT licensed" in header
+assert "sampleRate >= 8000.0" in header
 
 # Compare the degree-21 approximation to the Airwindows Console7 transfer.
 def ref(x):
@@ -50,7 +51,7 @@ for i in range(1000):
 
 checked = 0
 for branch, plugin, ui_name, param_count, ver in [
-    ("feature/stratttrack", "StrattTrack", "INPUT", 71, "1.7.2"),
+    ("feature/stratttrack", "StrattTrack", "INPUT", 71, "1.7.4"),
     ("feature/strattpultek", "StrattPultek", "CONSOLE", 17, "1.9.11"),
 ]:
     project=root/"plugins"/plugin

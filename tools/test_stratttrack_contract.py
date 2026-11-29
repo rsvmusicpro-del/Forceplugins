@@ -16,7 +16,7 @@ for line in reset_body.splitlines():
 assert "sr_=(std::isfinite(sr)&&sr>=8000.0&&sr<=384000.0)?" in src
 assert "void snap(float x) { v=std::isfinite(x)?x:0.0f; }" in src
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.7.2"
+assert manifest["version"]=="1.7.4"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -56,13 +56,14 @@ assert "TwoPoleButterworth hp" in src and "TwoPoleButterworth lp" in src
 assert "for(int blockStart=0;blockStart<n;blockStart+=64)" in src
 # Fixed graphic-EQ gain smoothing and coefficient refresh share the bounded 64-frame cadence.
 assert "graphicEqGain_[band].next(" in src
+assert "graphicEqGains[band]=nominalFrequency<=sr_*0.49f?smoothedGraphicGain:0.0f;" in src
 assert "finiteClamp(get(kGraphicEq01+band),-12.0f,12.0f,0.0f)" in src
 assert "ch_[c].graphic[band].bell(sr_,kGraphicEqFrequencies[band],graphicEqQValues[band],graphicEqGains[band]);" in src
 assert "for(int band=0;band<16;++band) x=s.graphic[band].run(x);" in src
 assert "Biquad graphic[16]" in src and "Smooth graphicEqGain_[16]" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1702;" in src
+assert "x.version=1704;" in src
 assert len(ui["pages"])<=6  # MPC six-function-key page limit
 output_page=next(p for p in ui["pages"] if p["name"]=="OUTPUT")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Mono Compatibility","Mono Threshold","Circuit Mix","Warmth","Clarity","Out Pan","Output"]
@@ -156,26 +157,29 @@ assert "Graphic EQ: sixteen stereo-linked RBJ peaking/bell biquads" in notes
 assert "Fixed centres: 20 / 31.5 / 50 / 80 / 125 / 200 / 315 / 500 / 800 / 1.25k / 2k / 3.15k / 5k / 8k / 12.5k / 20k Hz" in notes
 assert "ctx.outputs[0][i]=xL*oL*og;" in src and "ctx.outputs[1][i]=xR*oR*og;" in src
 assert "fader_" not in src and "kFader" not in src
-# Once-per-host-block controls use elapsed block duration, not a one-sample coefficient.
-assert "controlBlockSmooth=1.0f-std::exp(-static_cast<float>(n)/(0.010f*std::fmax(sr_,1.0f)))" in src
+# Per-sample controls use a one-sample coefficient; block-rate controls are
+# refreshed in bounded 64-frame chunks, independent of host callback size.
+assert "for(int blockStart=0;blockStart<n;blockStart+=64)" in src
+assert "const float filterSmooth=1.0f-std::exp(-static_cast<float>(blockFrames)/(0.010f*std::fmax(sr_,1.0f)))" in src
 assert "sampleSmooth=1.0f-std::exp(-1.0f/(0.010f*std::fmax(sr_,1.0f)))" in src
 for control in ("output_", "preamp_", "circuitMix_"):
     line = next(line for line in src.splitlines() if control + ".next(" in line)
     assert ",sampleSmooth)" in line, (control, line)
-assert "float next(float target,float c) {" in src  # require explicit, sample-rate-aware smoothing
+assert "float next(float target,float c) {" in src
 for control in ("gateThreshDb_", "gateRangeDb_", "compThreshDb_", "compRatio_",
-                "compMakeupDb_", "drive_",
-                "ptLowBoost_", "ptLowAtten_", "ptHighBoost_",
-                "ptBandwidth_", "ptHighAtten_"):
+                "compMakeupDb_", "drive_", "ptLowFreq_", "ptLowBoost_",
+                "ptLowAtten_", "ptHighFreq_", "ptHighBoost_",
+                "ptBandwidth_", "ptHighAttenFreq_", "ptHighAtten_"):
     line = next(line for line in src.splitlines()
                 if control + ".next(" in line or control + ".v," in line)
-    assert "controlBlockSmooth" in line, (control, line)
-for sr in (44100.0, 48000.0, 96000.0):
-    for block in (32, 64, 128, 512):
-        coefficient = 1.0 - math.exp(-block/(0.010*sr))
-        count = round(0.010*sr/block)
+    assert "filterSmooth" in line, (control, line)
+for sr in (8000.0, 44100.0, 48000.0, 96000.0):
+    for host_block in (32, 64, 128, 512):
+        chunk = min(host_block, 64)
+        coefficient = 1.0 - math.exp(-chunk/(0.010*sr))
+        count = math.ceil(0.010*sr/chunk)
         reached = 1.0 - (1.0-coefficient)**count
-        elapsed = count*block/sr
+        elapsed = count*chunk/sr
         expected = 1.0-math.exp(-elapsed/0.010)
         assert abs(reached-expected) < 1.0e-12
 
@@ -191,7 +195,7 @@ assert "compMakeupDb_.next(finiteClamp(get(kCompMakeup)" in src
 assert "drive_.next(finiteClamp(get(kDrive)" in src
 assert "gateThreshDb_.snap(finiteClamp(get(kGateThresh)" in src
 assert "compRatio_.snap(finiteClamp(get(kCompRatio)" in src
-assert "const float controlBlockSmooth=1.0f-std::exp(-static_cast<float>(n)/(0.010f*" in src
+assert "const float filterSmooth=1.0f-std::exp(-static_cast<float>(blockFrames)/(0.010f*" in src
 assert "float detector_=0.0f, gateDetector_=0.0f, gateGain_=1.0f, compGain_=1.0f;" in src  # independent linked envelopes
 assert "const float gateEnvCoef=peak>gateDetector_?gateAtk:gateRel;" in src
 assert "gateDetector_=gateEnvCoef*gateDetector_+(1.0f-gateEnvCoef)*peak;" in src
@@ -283,7 +287,7 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192000.0):
         assert 0.0 < alpha < 1.0
         assert cutoff < 0.5 * sample_rate
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
-assert "x.version=1702;" in src
+assert "x.version=1704;" in src
 assert "previousTubeDcInput=voiced;" in src and "previousTubeDcOutput=y;" in src
 assert src.index("*samples[ch]=clean+(driveWet-clean)*mix") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("ctx.outputs[0][i]=xL*oL*og;")
 r=math.exp(-2.0*math.pi*3.0/44100.0)
@@ -362,16 +366,18 @@ def graphic_peak(sr,fc,q,gain):
     return b,a,w
 for band in range(16):
     assert 0.64 < graphic_band_width(band) < 0.70
-for sample_rate in (44100.0,48000.0,96000.0):
+for sample_rate in (8000.0,44100.0,48000.0,96000.0):
     for band,nominal_centre in enumerate(graphic_freq):
         centre=min(nominal_centre,sample_rate*0.45)
+        active=nominal_centre<=sample_rate*0.49
         q_curve=[]
         for gain_db in (-12.0,-9.0,-6.0,-3.0,0.0,3.0,6.0,9.0,12.0):
-            bandwidth=graphic_eq_bandwidth(gain_db,band,sample_rate)
+            applied_gain=gain_db if active else 0.0
+            bandwidth=graphic_eq_bandwidth(applied_gain,band,sample_rate)
             q=graphic_eq_q(sample_rate,centre,bandwidth)
             assert math.isfinite(q) and 0.25 <= q <= 8.0
-            b,a,w=graphic_peak(sample_rate,centre,q,gain_db)
-            assert abs(magnitude(b,a,w)-10.0**(gain_db/20.0))<1.0e-7
+            b,a,w=graphic_peak(sample_rate,centre,q,applied_gain)
+            assert abs(magnitude(b,a,w)-10.0**(applied_gain/20.0))<1.0e-7
             if gain_db==0.0:
                 assert abs(magnitude(b,a,0.0)-1.0)<1.0e-7
                 assert abs(magnitude(b,a,math.pi)-1.0)<1.0e-7
@@ -379,7 +385,7 @@ for sample_rate in (44100.0,48000.0,96000.0):
                 a1,a2=a
                 disc=complex(a1*a1-4.0*a2)**0.5
                 assert max(abs((-a1+disc)/2.0),abs((-a1-disc)/2.0))<1.0
-        q_curve=[graphic_eq_q(sample_rate,centre,graphic_eq_bandwidth(g,band,sample_rate)) for g in (0,3,6,9,12)]
+        q_curve=[graphic_eq_q(sample_rate,centre,graphic_eq_bandwidth((g if active else 0.0),band,sample_rate)) for g in (0,3,6,9,12)]
         assert all(left<=right+1.0e-10 for left,right in zip(q_curve,q_curve[1:]))
         assert all(abs(graphic_eq_bandwidth(g,band,sample_rate)-graphic_eq_bandwidth(-g,band,sample_rate))<1.0e-12 for g in (1,3,6,9,12))
 # The frequency-warped RBJ Q must reproduce the requested half-gain bandwidth,
@@ -481,7 +487,7 @@ for sr in (44100,48000,96000):
     for _ in range(round(0.001*sr)):
         gain += alpha*(-1.0-gain)
     assert abs(gain-(-1.0+2.0*math.exp(-1.0)))<0.002
-assert "x.version=1702;" in src
+assert "x.version=1704;" in src
 assert "phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));" in src
 assert "phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);" in src
 assert "phaseWait_[channel]>=phaseWaitLimit_" in src
@@ -690,7 +696,7 @@ assert "Smooth toneWarmth_,toneClarity_;" in src
 assert src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("x=s.toneWarmthLow.run(x)") < src.index("const float peak=")
 assert src.index("ch_[c].toneWarmthLow.shelf") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)")
 assert all(len(values.split(","))==71 for _,values in programs)
-assert "x.version=1702;" in src
+assert "x.version=1704;" in src
 assert "At 0% both paths are exactly neutral" in readme
 # Independent centre-gain targets for the RBJ peaking sections.
 for amount in (0.0,0.25,0.5,1.0):

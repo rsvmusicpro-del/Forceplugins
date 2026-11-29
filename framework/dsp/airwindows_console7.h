@@ -38,7 +38,7 @@ class Console7Channel
 public:
     void prepare(double sampleRate)
     {
-        const double sr = (std::isfinite(sampleRate) && sampleRate > 8000.0)
+        const double sr = (std::isfinite(sampleRate) && sampleRate >= 8000.0)
                         ? sampleRate : 44100.0;
         const double frequency = std::min(20000.0, sr * 0.499);
         constexpr double q = 1.6180339887498948482;

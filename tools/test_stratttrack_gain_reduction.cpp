@@ -98,7 +98,7 @@ struct ToneMeasurement {
     double maxStereoDifference;
 };
 ToneMeasurement measureTone(float warmth, float clarity, double sampleRate,
-                            double frequency, int blockFrames)
+                            double frequency, int blockFrames, int graphicBand=-1, float graphicGain=0.0f)
 {
     StrattTrack plugin;
     plugin.set(kToneWarmth, warmth);
@@ -107,6 +107,7 @@ ToneMeasurement measureTone(float warmth, float clarity, double sampleRate,
     plugin.set(kCompThresh, 0.0f);
     plugin.set(kDrive, 0.0f);
     plugin.set(kCircuitMix, 0.0f);
+    if(graphicBand>=0) plugin.set(kGraphicEq01+graphicBand,graphicGain);
     plugin.prepare(sampleRate, blockFrames);
 
     const int totalFrames = static_cast<int>(sampleRate);
@@ -165,10 +166,10 @@ ToneMeasurement measureTone(float warmth, float clarity, double sampleRate,
 
 void checkToneResponse(const char* label, double sampleRate, double frequency,
                        float warmth, float clarity, double expectedDb,
-                       int blockFrames)
+                       int blockFrames, int graphicBand=-1, float graphicGain=0.0f)
 {
-    const ToneMeasurement neutral = measureTone(0.0f, 0.0f, sampleRate, frequency, blockFrames);
-    const ToneMeasurement shaped = measureTone(warmth, clarity, sampleRate, frequency, blockFrames);
+    const ToneMeasurement neutral = measureTone(0.0f, 0.0f, sampleRate, frequency, blockFrames, graphicBand, 0.0f);
+    const ToneMeasurement shaped = measureTone(warmth, clarity, sampleRate, frequency, blockFrames, graphicBand, graphicGain);
     const double measuredDelta = shaped.dbfs-neutral.dbfs;
     if (!nearDb(measuredDelta, expectedDb, 0.22)) {
         std::fprintf(stderr,
@@ -264,7 +265,7 @@ void checkToneAutomation()
 
 void checkFullPathStress()
 {
-    const double rates[] = {44100.0,48000.0,96000.0};
+    const double rates[] = {8000.0,44100.0,48000.0,96000.0};
     const int blocks[] = {32,128,512};
     for(double sr:rates) for(int blockFrames:blocks) {
         StrattTrack plugin;
@@ -405,6 +406,173 @@ void checkMonoCompatibilityFull()
     }
 }
 
+
+
+double measureMakeupAutomationSample(int hostBlock)
+{
+    StrattTrack plugin;
+    plugin.set(kGateThresh,-80.0f);
+    plugin.set(kCompThresh,0.0f);
+    plugin.set(kCompRatio,1.0f);
+    plugin.set(kCompMakeup,0.0f);
+    plugin.set(kDrive,0.0f);
+    plugin.set(kCircuitMix,0.0f);
+    plugin.prepare(48000.0,hostBlock);
+    float inL[512],inR[512],outL[512],outR[512];
+    const float* inputs[2]={inL,inR};
+    float* outputs[2]={outL,outR};
+    const double twoPi=6.28318530717958647692;
+    double phase=0.0;
+    float probe=0.0f;
+    bool found=false;
+    auto processFrames=[&](int count,int absoluteOffset) {
+        for(int i=0;i<count;++i) {
+            inL[i]=inR[i]=0.02f*static_cast<float>(std::sin(phase));
+            phase+=twoPi*997.0/48000.0;
+            if(phase>=twoPi) phase-=twoPi;
+        }
+        mpc::ProcessContext context;
+        context.inputs=inputs; context.outputs=outputs;
+        context.numInputs=2; context.numOutputs=2;
+        context.numFrames=count; context.sampleRate=48000.0;
+        plugin.process(context);
+        for(int i=0;i<count;++i) if(absoluteOffset+i==255) {
+            probe=outL[i];
+            found=true;
+        }
+    };
+    for(int offset=0;offset<4800;) {
+        const int count=std::min(hostBlock,4800-offset);
+        processFrames(count,offset);
+        offset+=count;
+    }
+    plugin.set(kCompMakeup,24.0f);
+    const int total=std::max(512,hostBlock);
+    for(int offset=0;offset<total;) {
+        const int count=std::min(hostBlock,total-offset);
+        processFrames(count,offset);
+        offset+=count;
+    }
+    if(!found || !std::isfinite(probe)) {
+        std::fprintf(stderr,"compressor makeup automation probe was not rendered\n");
+        std::exit(1);
+    }
+    return probe;
+}
+
+void checkDynamicsAutomationBlockInvariant()
+{
+    const double small=measureMakeupAutomationSample(32);
+    const double medium=measureMakeupAutomationSample(128);
+    const double large=measureMakeupAutomationSample(512);
+    const double smallBlockDeltaDb=20.0*std::log10(std::fabs(small/medium));
+    if(std::fabs(smallBlockDeltaDb)>0.6 || std::fabs(large-medium)>1.0e-5) {
+        std::fprintf(stderr,"64-frame compressor-makeup glide mismatch: 32 %.9g (%.3f dB), 128 %.9g, 512 %.9g\n",
+                     small,smallBlockDeltaDb,medium,large);
+        std::exit(1);
+    }
+}
+
+
+struct StereoMetrics { double leftRms=0.0, rightRms=0.0, differenceRms=0.0; };
+
+StereoMetrics measureStereoScenario(float width,float correlation,float bassMono,
+                                    int monoMode,double frequency,double rightPolarity,
+                                    float panLeft=-100.0f,int frames=24000)
+{
+    StrattTrack plugin;
+    plugin.set(kGateThresh,-80.0f);
+    plugin.set(kCompThresh,0.0f);
+    plugin.set(kDrive,0.0f);
+    plugin.set(kCircuitMix,0.0f);
+    plugin.set(kWidth,width);
+    plugin.set(kCorrelation,correlation);
+    plugin.set(kBassMono,bassMono);
+    plugin.set(kMonoCompatibility,static_cast<float>(monoMode));
+    plugin.set(kPanL,panLeft);
+    plugin.set(kPanR,100.0f);
+    plugin.prepare(48000.0,128);
+    float inL[128],inR[128],outL[128],outR[128];
+    const float* inputs[2]={inL,inR};
+    float* outputs[2]={outL,outR};
+    const double twoPi=6.28318530717958647692;
+    double phase=0.0,left=0.0,right=0.0,difference=0.0;
+    int measured=0;
+    for(int offset=0;offset<frames;offset+=128) {
+        const int count=std::min(128,frames-offset);
+        for(int i=0;i<count;++i) {
+            const float sample=0.005f*static_cast<float>(std::sin(phase));
+            inL[i]=sample;
+            inR[i]=static_cast<float>(rightPolarity)*sample;
+            phase+=twoPi*frequency/48000.0;
+            if(phase>=twoPi) phase-=twoPi;
+        }
+        mpc::ProcessContext context;
+        context.inputs=inputs; context.outputs=outputs;
+        context.numInputs=2; context.numOutputs=2;
+        context.numFrames=count; context.sampleRate=48000.0;
+        plugin.process(context);
+        if(offset>=frames/2) for(int i=0;i<count;++i) {
+            if(!std::isfinite(outL[i])||!std::isfinite(outR[i])) {
+                std::fprintf(stderr,"stereo-control scenario produced non-finite output\\n");
+                std::exit(1);
+            }
+            left+=static_cast<double>(outL[i])*outL[i];
+            right+=static_cast<double>(outR[i])*outR[i];
+            const double delta=static_cast<double>(outL[i])-outR[i];
+            difference+=delta*delta;
+            ++measured;
+        }
+    }
+    const double scale=1.0/static_cast<double>(measured);
+    StereoMetrics result;
+    result.leftRms=std::sqrt(left*scale);
+    result.rightRms=std::sqrt(right*scale);
+    result.differenceRms=std::sqrt(difference*scale);
+    return result;
+}
+
+void checkStereoControlIntegration()
+{
+    const StereoMetrics mono=measureStereoScenario(0.0f,0.0f,20.0f,0,997.0, -1.0);
+    const StereoMetrics normal=measureStereoScenario(100.0f,0.0f,20.0f,0,997.0, -1.0);
+    const StereoMetrics wide=measureStereoScenario(200.0f,0.0f,20.0f,0,997.0, -1.0);
+    if(mono.differenceRms>1.0e-7 || !(normal.differenceRms>1.0e-4) ||
+       std::fabs(wide.differenceRms/normal.differenceRms-2.0)>0.06) {
+        std::fprintf(stderr,"Width integration mismatch: mono %.8g normal %.8g wide %.8g\\n",
+                     mono.differenceRms,normal.differenceRms,wide.differenceRms);
+        std::exit(1);
+    }
+
+    const StereoMetrics correlation=measureStereoScenario(100.0f,100.0f,20.0f,0,997.0,-1.0);
+    const StereoMetrics autoMono=measureStereoScenario(100.0f,0.0f,20.0f,1,997.0,-1.0);
+    const StereoMetrics off=measureStereoScenario(100.0f,0.0f,20.0f,0,997.0,-1.0);
+    if(correlation.differenceRms>1.0e-6 || autoMono.differenceRms>1.0e-6 ||
+       !(off.differenceRms>1.0e-4)) {
+        std::fprintf(stderr,"Correlation/Mono Compatibility integration mismatch: corr %.8g auto %.8g off %.8g\\n",
+                     correlation.differenceRms,autoMono.differenceRms,off.differenceRms);
+        std::exit(1);
+    }
+
+    const StereoMetrics bassLow=measureStereoScenario(100.0f,0.0f,400.0f,0,40.0,-1.0);
+    const StereoMetrics bassHigh=measureStereoScenario(100.0f,0.0f,400.0f,0,1000.0,-1.0);
+    if(!(bassHigh.differenceRms>1.0e-4) ||
+       !(bassLow.differenceRms < bassHigh.differenceRms*0.15)) {
+        std::fprintf(stderr,"Bass Mono integration mismatch: 40 Hz %.8g, 1 kHz %.8g\\n",
+                     bassLow.differenceRms,bassHigh.differenceRms);
+        std::exit(1);
+    }
+
+    const StereoMetrics hardLeft=measureStereoScenario(100.0f,0.0f,20.0f,0,997.0,0.0,-100.0f);
+    const StereoMetrics hardRight=measureStereoScenario(100.0f,0.0f,20.0f,0,997.0f,0.0,100.0f);
+    if(!(hardLeft.leftRms>1.0e-4) || hardLeft.rightRms>0.02*hardLeft.leftRms ||
+       hardRight.leftRms>0.02*hardRight.rightRms || !(hardRight.rightRms>1.0e-4)) {
+        std::fprintf(stderr,"Input pan integration mismatch: L %.8g/%.8g R %.8g/%.8g\\n",
+                     hardLeft.leftRms,hardLeft.rightRms,hardRight.leftRms,hardRight.rightRms);
+        std::exit(1);
+    }
+}
+
 }
 
 int main()
@@ -470,10 +638,16 @@ int main()
         checkToneResponse("Combined tone at 3.2 kHz",sr,3200.0,100.0f,100.0f,
             responseDb(wl,sr,3200.0)+responseDb(wh,sr,3200.0)+responseDb(cl,sr,3200.0)+responseDb(cp,sr,3200.0),block);
     }
+    // At 8 kHz, the 5/8/12.5/20 kHz EQ bands must bypass rather than stack at 3.6 kHz.
+    for(int band=12;band<16;++band)
+        checkToneResponse("unavailable upper graphic band bypass",8000.0,3000.0,0.0f,0.0f,0.0,128,band,12.0f);
+
     checkToneReset();
     checkToneAutomation();
     checkFullPathStress();
     checkMonoCompatibilityFull();
+    checkStereoControlIntegration();
+    checkDynamicsAutomationBlockInvariant();
 
     StrattTrack plugin;
     AEffect fakeEffect{};

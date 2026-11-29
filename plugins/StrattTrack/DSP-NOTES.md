@@ -1,5 +1,13 @@
 # StrattTrack tone controls (1.7.0)
 
+## Host-block-size-independent control smoothing (1.7.4)
+
+Dynamics thresholds, gate range, compressor ratio and makeup, Drive, and the Pultec control bank now advance at a bounded 64-frame cadence. Their 10 ms one-pole smoothing no longer uses the entire host callback as one update, so a large callback cannot turn a nominal 10 ms glide into an abrupt control step. Pultec filter coefficients and the compressor ratio lookup table refresh at the same bounded cadence. Regression coverage compares real compressor-makeup automation at 32-, 128- and 512-frame host block sizes.
+
+## Exact 8 kHz boundary and graphic-EQ band availability (1.7.3)
+
+Console7 treats 8 kHz as a valid sample rate, matching StrattTrack's `prepare()` contract. The 16-band graphic EQ retains all parameter values for project compatibility, but bands with nominal centres above 0.49 × sample rate contribute unity gain until a higher sample rate can represent them; they are not collapsed onto one shared clamped centre.
+
 ## Sample-rate-safe high-frequency smoothing (1.7.2)
 
 The fixed 18 kHz valve-residual smoothing pole and selectable 5/10/20 kHz Pultec HF-attenuation smoothing pole are capped at 0.45 × the active sample rate before coefficient calculation. This keeps both one-pole stages below Nyquist at low supported rates (including 8 kHz) while preserving their intended response at 44.1/48/96 kHz and above.
@@ -12,7 +20,7 @@ The fixed 18 kHz valve-residual smoothing pole and selectable 5/10/20 kHz Pultec
 
 ## Console7 denormal-state hardening (1.5.3)
 
-The shared Airwindows Console7 input stage flushes recursive biquad and ADAA-history values below 1e-30 to exact zero. This avoids subnormal slowdowns on ARM during long decays and near-silence; the threshold is far below the representable audio floor and does not alter audible programme material. Existing non-finite recovery, bounded input, Airwindows MIT attribution and the EQ coefficient-stability guard remain intact. A dedicated compiled C++ regression exercises Console7 across 8.001–384 kHz, five fader positions, sustained tones, malformed host samples and recovery.
+The shared Airwindows Console7 input stage flushes recursive biquad and ADAA-history values below 1e-30 to exact zero. This avoids subnormal slowdowns on ARM during long decays and near-silence; the threshold is far below the representable audio floor and does not alter audible programme material. Existing non-finite recovery, bounded input, Airwindows MIT attribution and the EQ coefficient-stability guard remain intact. A dedicated compiled C++ regression exercises Console7 across 8–384 kHz, five fader positions, sustained tones, malformed host samples and recovery.
 
 
 # StrattTrack DSP notes
@@ -32,8 +40,8 @@ StrattTrack and StrattPultek use the same TwoPoleButterworth implementation from
   - A broad LF boost/attenuation interaction bell approximates the measured combined lift-and-dip contour; its depth is bounded and saturating, centred at 8× the selected LF frequency.
   - HF boost uses an RBJ peaking section at 3/4/5/8/10/12/16 kHz; Q maps from 1.60 (sharp) to 0.45 (broad); the maximum peak gain is reduced by 9 dB from sharp to broad, matching the published measurement comparison.
   - HF attenuation is a first-order high shelf at 5/10/20 kHz.
-  - Controls are smoothed in log-frequency or linear gain space; coefficients are calculated once per block; filter memory is per channel.
-- Gate threshold/range, compressor threshold/ratio/makeup and circuit drive use a 10 ms control-rate smoother; dynamics thresholds and makeup glide in dB space before conversion to linear amplitude. The compressor curve LUT is rebuilt from the smoothed ratio, avoiding abrupt gain-computer changes without adding per-sample transcendental math.
+  - Controls are smoothed in log-frequency or linear gain space; coefficients refresh at the bounded 64-frame cadence; filter memory is per channel.
+- Gate threshold/range, compressor threshold/ratio/makeup and circuit drive use 10 ms control smoothing advanced in bounded 64-frame chunks, independent of host callback size; dynamics thresholds and makeup glide in dB space before conversion to linear amplitude. The compressor curve LUT is rebuilt only when the smoothed ratio changes at that cadence, avoiding abrupt gain-computer changes without adding per-sample transcendental math.
 - Graphic EQ: sixteen stereo-linked RBJ peaking/bell biquads at fixed centres 20, 31.5, 50, 80, 125, 200, 315, 500, 800, 1250, 2000, 3150, 5000, 8000, 12500 and 20000 Hz; each is ±12 dB and unity at 0 dB. Gain-adaptive proportional-Q is now designed in octave bandwidth rather than by linearly interpolating Q: a smoothstep focus curve moves from 1.9 octaves at small moves toward each band's actual fractional-octave spacing at ±12 dB. The RBJ bilinear-transform relation `1/Q = 2 sinh((ln 2 / 2) BW ω0 / sin ω0)` converts this bandwidth to Q with sample-rate and centre-frequency warping; bandwidth is additionally limited by the available Nyquist margin. This preserves symmetric boost/cut and broad low-level tone shaping while giving high-gain corrections a predictable band-relative width. Gain smoothing is 10 ms and coefficients refresh every 64 frames. The former four-band filter objects and processing path are removed; their parameter IDs remain inert at original indices and sixteen gain-only parameters are appended.
 - Dynamics: linked-stereo peak sensing, independent exponential gate/compressor detectors, 3 dB gate hysteresis, 2 ms gate gain slew, hard-knee compressor amplitude law and post-reduction makeup.
 - Circuit: bounded rational Drive/Circuit colour is parallel-blended and fully bypassed at 0%; the separate fixed ADAA valve-inspired stage and 3 Hz DC blocker remain active independently after the blend.
@@ -107,7 +115,7 @@ Phase L/R are polarity inversions (0°/180°), not continuous phase rotation con
 
 ## Sample-rate-invariant gain smoothing (1.2.0)
 
-Output master trim, Preamp and parallel circuit mix now use an explicit one-pole coefficient derived from the actual sample rate, giving each control the same 10 ms time constant at 44.1, 48 and 96 kHz (and other supported rates). The smoother API no longer has a hard-coded per-sample default, so future call sites must choose a rate-correct coefficient explicitly. Console Fader retains its intentional 1.5 ms response; block-rate controls retain elapsed-block 10 ms smoothing.
+Output master trim, Preamp and parallel circuit mix now use an explicit one-pole coefficient derived from the actual sample rate, giving each control the same 10 ms time constant at 44.1, 48 and 96 kHz (and other supported rates). The smoother API no longer has a hard-coded per-sample default, so future call sites must choose a rate-correct coefficient explicitly. Console Fader retains its intentional 1.5 ms response; block-rate controls refresh at a bounded 64-frame cadence with sample-rate-correct 10 ms smoothing, independent of host callback size.
 
 The StrattTrack contract test verifies the sample-rate-derived one-sample coefficient against the 10 ms response at 44.1, 48 and 96 kHz and enforces explicit coefficients at all gain-control smoother call sites.
 
