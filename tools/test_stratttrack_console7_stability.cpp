@@ -24,7 +24,7 @@ static bool checkExactEightKilohertzDesign()
     constexpr double fader=0.772,q=1.6180339887498948482;
     const double cutoff=std::min(20000.0,sr*0.499);
     const double gain=fader*1.272019649514069;
-    const double expected=amplitude*expectedConsoleLowpassMagnitude(sr,cutoff,q,frequency)*gain*gain;
+    const double expected=amplitude*expectedConsoleLowpassMagnitude(sr,cutoff,q,frequency)*gain*gain*std::fabs(std::cos(3.14159265358979323846*frequency/sr));
     stratt::dsp::Console7Channel channel;
     channel.prepare(sr);
     double sine=0.0,cosine=0.0;
