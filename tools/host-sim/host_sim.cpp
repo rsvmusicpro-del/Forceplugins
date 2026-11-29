@@ -27,6 +27,7 @@
 #endif
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <chrono>
 #include <cmath>
@@ -176,7 +177,8 @@ struct Host
     AEffect* effect = nullptr;
     int initialDelay = 0;
     long midiOutEvents = 0, midiOutCalls = 0;
-    long automateCalls = 0, updateDisplayCalls = 0, ioChangedCalls = 0;
+    std::atomic<long> automateCalls{0};
+    long updateDisplayCalls = 0, ioChangedCalls = 0;
     long getTimeCalls = 0, unknownCalls = 0;
     std::set<int> unknownOpcodes;
     VstTimeInfo time{};
