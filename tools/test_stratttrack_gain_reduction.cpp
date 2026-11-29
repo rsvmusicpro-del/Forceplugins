@@ -406,6 +406,102 @@ void checkMonoCompatibilityFull()
     }
 }
 
+
+struct StereoMetrics { double leftRms=0.0, rightRms=0.0, differenceRms=0.0; };
+
+StereoMetrics measureStereoScenario(float width,float correlation,float bassMono,
+                                    int monoMode,double frequency,double rightPolarity,
+                                    float panLeft=-100.0f,int frames=24000)
+{
+    StrattTrack plugin;
+    plugin.set(kGateThresh,-80.0f);
+    plugin.set(kCompThresh,0.0f);
+    plugin.set(kDrive,0.0f);
+    plugin.set(kCircuitMix,0.0f);
+    plugin.set(kWidth,width);
+    plugin.set(kCorrelation,correlation);
+    plugin.set(kBassMono,bassMono);
+    plugin.set(kMonoCompatibility,static_cast<float>(monoMode));
+    plugin.set(kPanL,panLeft);
+    plugin.set(kPanR,100.0f);
+    plugin.prepare(48000.0,128);
+    float inL[128],inR[128],outL[128],outR[128];
+    const float* inputs[2]={inL,inR};
+    float* outputs[2]={outL,outR};
+    const double twoPi=6.28318530717958647692;
+    double phase=0.0,left=0.0,right=0.0,difference=0.0;
+    int measured=0;
+    for(int offset=0;offset<frames;offset+=128) {
+        const int count=std::min(128,frames-offset);
+        for(int i=0;i<count;++i) {
+            const float sample=0.005f*static_cast<float>(std::sin(phase));
+            inL[i]=sample;
+            inR[i]=static_cast<float>(rightPolarity)*sample;
+            phase+=twoPi*frequency/48000.0;
+            if(phase>=twoPi) phase-=twoPi;
+        }
+        mpc::ProcessContext context;
+        context.inputs=inputs; context.outputs=outputs;
+        context.numInputs=2; context.numOutputs=2;
+        context.numFrames=count; context.sampleRate=48000.0;
+        plugin.process(context);
+        if(offset>=frames/2) for(int i=0;i<count;++i) {
+            if(!std::isfinite(outL[i])||!std::isfinite(outR[i])) {
+                std::fprintf(stderr,"stereo-control scenario produced non-finite output\\n");
+                std::exit(1);
+            }
+            left+=static_cast<double>(outL[i])*outL[i];
+            right+=static_cast<double>(outR[i])*outR[i];
+            const double delta=static_cast<double>(outL[i])-outR[i];
+            difference+=delta*delta;
+            ++measured;
+        }
+    }
+    const double scale=1.0/static_cast<double>(measured);
+    return {std::sqrt(left*scale),std::sqrt(right*scale),std::sqrt(difference*scale)};
+}
+
+void checkStereoControlIntegration()
+{
+    const StereoMetrics mono=measureStereoScenario(0.0f,0.0f,20.0f,0,997.0, -1.0);
+    const StereoMetrics normal=measureStereoScenario(100.0f,0.0f,20.0f,0,997.0, -1.0);
+    const StereoMetrics wide=measureStereoScenario(200.0f,0.0f,20.0f,0,997.0, -1.0);
+    if(mono.differenceRms>1.0e-7 || !(normal.differenceRms>1.0e-4) ||
+       std::fabs(wide.differenceRms/normal.differenceRms-2.0)>0.06) {
+        std::fprintf(stderr,"Width integration mismatch: mono %.8g normal %.8g wide %.8g\\n",
+                     mono.differenceRms,normal.differenceRms,wide.differenceRms);
+        std::exit(1);
+    }
+
+    const StereoMetrics correlation=measureStereoScenario(100.0f,100.0f,20.0f,0,997.0,-1.0);
+    const StereoMetrics autoMono=measureStereoScenario(100.0f,0.0f,20.0f,1,997.0,-1.0);
+    const StereoMetrics off=measureStereoScenario(100.0f,0.0f,20.0f,0,997.0,-1.0);
+    if(correlation.differenceRms>1.0e-6 || autoMono.differenceRms>1.0e-6 ||
+       !(off.differenceRms>1.0e-4)) {
+        std::fprintf(stderr,"Correlation/Mono Compatibility integration mismatch: corr %.8g auto %.8g off %.8g\\n",
+                     correlation.differenceRms,autoMono.differenceRms,off.differenceRms);
+        std::exit(1);
+    }
+
+    const StereoMetrics bassLow=measureStereoScenario(100.0f,0.0f,400.0f,0,40.0,-1.0);
+    const StereoMetrics bassHigh=measureStereoScenario(100.0f,0.0f,400.0f,0,1000.0,-1.0);
+    if(!(bassHigh.differenceRms>1.0e-4) ||
+       !(bassLow.differenceRms < bassHigh.differenceRms*0.15)) {
+        std::fprintf(stderr,"Bass Mono integration mismatch: 40 Hz %.8g, 1 kHz %.8g\\n",
+                     bassLow.differenceRms,bassHigh.differenceRms);
+        std::exit(1);
+    }
+
+    const StereoMetrics hardLeft=measureStereoScenario(100.0f,0.0f,20.0f,0,997.0,0.0,-100.0f);
+    const StereoMetrics hardRight=measureStereoScenario(100.0f,0.0f,20.0f,0,997.0f,0.0,100.0f);
+    if(!(hardLeft.leftRms>1.0e-4) || hardLeft.rightRms>1.0e-7 ||
+       hardRight.leftRms>1.0e-7 || !(hardRight.rightRms>1.0e-4)) {
+        std::fprintf(stderr,"Input pan integration mismatch: L %.8g/%.8g R %.8g/%.8g\\n",
+                     hardLeft.leftRms,hardLeft.rightRms,hardRight.leftRms,hardRight.rightRms);
+        std::exit(1);
+    }
+}
+
 }
 
 int main()
@@ -479,6 +575,7 @@ int main()
     checkToneAutomation();
     checkFullPathStress();
     checkMonoCompatibilityFull();
+    checkStereoControlIntegration();
 
     StrattTrack plugin;
     AEffect fakeEffect{};
