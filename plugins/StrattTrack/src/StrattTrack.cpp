@@ -542,6 +542,12 @@ public:
         for(int blockStart=0;blockStart<n;blockStart+=64) {
             const int blockFrames=mpc::clamp(n-blockStart,1,64);
             const float filterSmooth=1.0f-std::exp(-static_cast<float>(blockFrames)/(0.010f*std::fmax(sr_,1.0f)));
+            const bool csHpOrderChanged=csHpOrderFade_.v>=0.9999f && ch_[0].csHp.order()!=csHpOrder;
+            const bool csLpOrderChanged=csLpOrderFade_.v>=0.9999f && ch_[0].csLp.order()!=csLpOrder;
+            // Do not restart an order crossfade while it is still active: keep the
+            // current transition intact and apply the latest requested order once
+            // the 10 ms transition has settled. This avoids dropping the old path
+            // when rapid host automation retargets the same filter repeatedly.
             // Dynamics and Pultec controls advance on this same bounded cadence.
             // A 512-frame host callback must not collapse a 10 ms glide into one
             // near-instantaneous parameter jump.
@@ -618,8 +624,6 @@ public:
             const float lp=smoothLog(lpFreq_.v,lpTarget,filterSmooth); lpFreq_.snap(lp);
             const float csHp=smoothLog(csHpFreq_.v,csHpTarget,filterSmooth); csHpFreq_.snap(csHp);
             const float csLp=smoothLog(csLpFreq_.v,csLpTarget,filterSmooth); csLpFreq_.snap(csLp);
-            const bool csHpOrderChanged=ch_[0].csHp.order()!=csHpOrder;
-            const bool csLpOrderChanged=ch_[0].csLp.order()!=csLpOrder;
             for(int c=0;c<2;++c) {
                 ch_[c].hp.setCutoff(sr_,hp); ch_[c].lp.setCutoff(sr_,lp);
                 for(int band=0;band<16;++band) ch_[c].graphic[band].bell(sr_,kGraphicEqFrequencies[band],graphicEqQValues[band],graphicEqGains[band]);
