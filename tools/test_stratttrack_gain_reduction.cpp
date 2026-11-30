@@ -474,6 +474,69 @@ void checkDynamicsAutomationBlockInvariant()
 }
 
 
+
+
+void processFilterTransitionBlock(StrattTrack& plugin,double& phase,float* captured)
+{
+    float inL[64],inR[64],outL[64],outR[64];
+    const float* inputs[2]={inL,inR};
+    float* outputs[2]={outL,outR};
+    constexpr double step=6.28318530717958647692*3000.0/48000.0;
+    for(int i=0;i<64;++i) {
+        const float sample=0.5f*static_cast<float>(std::sin(phase));
+        inL[i]=inR[i]=sample;
+        phase+=step;
+        if(phase>=6.28318530717958647692) phase-=6.28318530717958647692;
+    }
+    mpc::ProcessContext context;
+    context.inputs=inputs; context.outputs=outputs;
+    context.numInputs=2; context.numOutputs=2;
+    context.numFrames=64; context.sampleRate=48000.0;
+    plugin.process(context);
+    for(int i=0;i<64;++i) captured[i]=outL[i];
+}
+
+void checkRapidCleansweepOrderAutomation()
+{
+    StrattTrack changing,reference;
+    for(StrattTrack* plugin:{&changing,&reference}) {
+        plugin->set(kGateThresh,-80.0f);
+        plugin->set(kCompThresh,0.0f);
+        plugin->set(kCompRatio,1.0f);
+        plugin->set(kCompMakeup,0.0f);
+        plugin->set(kDrive,0.0f);
+        plugin->set(kCircuitMix,0.0f);
+        plugin->set(kCsHpEnable,1.0f);
+        plugin->set(kCsHpFreq,1000.0f);
+        plugin->set(kCsHpOrder,0.0f);
+        plugin->prepare(48000.0,64);
+    }
+    double changingPhase=0.0,referencePhase=0.0;
+    float changingOut[64],referenceOut[64];
+    for(int i=0;i<75;++i) {
+        processFilterTransitionBlock(changing,changingPhase,changingOut);
+        processFilterTransitionBlock(reference,referencePhase,referenceOut);
+    }
+    changing.set(kCsHpOrder,5.0f);
+    reference.set(kCsHpOrder,5.0f);
+    processFilterTransitionBlock(changing,changingPhase,changingOut);
+    processFilterTransitionBlock(reference,referencePhase,referenceOut);
+    // Retarget only one instance before the first order crossfade settles.
+    changing.set(kCsHpOrder,1.0f);
+    processFilterTransitionBlock(changing,changingPhase,changingOut);
+    processFilterTransitionBlock(reference,referencePhase,referenceOut);
+    double maximumDifference=0.0;
+    for(int i=0;i<64;++i)
+        maximumDifference=std::max(maximumDifference,
+            std::fabs(static_cast<double>(changingOut[i])-referenceOut[i]));
+    if(!std::isfinite(maximumDifference)||maximumDifference>1.0e-6) {
+        std::fprintf(stderr,
+            "rapid Cleansweep order retarget interrupted an active crossfade: max reference delta %.8g\n",
+            maximumDifference);
+        std::exit(1);
+    }
+}
+
 struct StereoMetrics { double leftRms=0.0, rightRms=0.0, differenceRms=0.0; };
 
 StereoMetrics measureStereoScenario(float width,float correlation,float bassMono,
@@ -648,6 +711,7 @@ int main()
     checkMonoCompatibilityFull();
     checkStereoControlIntegration();
     checkDynamicsAutomationBlockInvariant();
+    checkRapidCleansweepOrderAutomation();
 
     StrattTrack plugin;
     AEffect fakeEffect{};

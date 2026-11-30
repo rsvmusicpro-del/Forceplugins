@@ -1,3 +1,8 @@
+## StrattTrack 1.7.5
+
+- Queue the latest HP/LP order request while a Cleansweep crossfade is active; keep the active filter order fixed until the 10 ms one-pole transition settles, preventing rapid automation from discarding the old shadow path and producing a level jump.
+- Add a runtime regression that retargets the order during an active transition and compares the output against an unchanged reference instance.
+
 ## StrattTrack 1.7.4
 
 - Advance dynamics thresholds/range/ratio/makeup, Drive and the Pultec control bank in bounded 64-frame chunks; remove host-callback-size-dependent near-instantaneous jumps from nominal 10 ms control smoothing.
