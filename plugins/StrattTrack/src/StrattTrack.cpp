@@ -112,6 +112,7 @@ struct Smooth {
 };
 struct Biquad {
     float b0=1,b1=0,b2=0,a1=0,a2=0,z1=0,z2=0;
+    bool active=false;
     // Normalize in double precision, then apply the second-order Jury/Schur
     // stability conditions to the coefficients that will actually be stored.
     // Invalid designs leave the last known-good coefficients untouched.
@@ -124,7 +125,17 @@ struct Biquad {
         if(!std::isfinite(fb0)||!std::isfinite(fb1)||!std::isfinite(fb2)||
            !std::isfinite(fa1)||!std::isfinite(fa2)||
            !(std::fabs(fa2)<1.0f && (1.0f+fa1+fa2)>1.0e-7f && (1.0f-fa1+fa2)>1.0e-7f)) return;
+        // Exact unity sections are common at neutral EQ/tone settings. Retire
+        // their recurrence and clear stale memory so the sample loop can bypass
+        // them entirely; any later non-neutral coefficient design reactivates it.
+        if(fb0==1.0f && fb1==fa1 && fb2==fa2) {
+            b0=1.0f; b1=b2=a1=a2=0.0f;
+            z1=z2=0.0f;
+            active=false;
+            return;
+        }
         b0=fb0; b1=fb1; b2=fb2; a1=fa1; a2=fa2;
+        active=true;
     }
     void bell(float sr,float f,float q,float gainDb) {
         // 0.49 * Fs retains valid upper graphic-EQ centres (notably 20 kHz
@@ -177,6 +188,7 @@ struct Biquad {
         else set((1-c)*0.5f,1-c,(1-c)*0.5f,1+alpha,-2*c,1-alpha);
     }
     float run(float x) {
+        if(!active) return std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;
         const float y=b0*x+z1;
         z1=b1*x-a1*y+z2; z2=b2*x-a2*y;
         if(!std::isfinite(y)||!std::isfinite(z1)||!std::isfinite(z2)){z1=z2=0;return 0;}
