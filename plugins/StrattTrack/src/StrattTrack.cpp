@@ -568,6 +568,7 @@ public:
         toneWarmth_.snap(finiteClamp(get(kToneWarmth),0,100,0)*0.01f);
         toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f);
         monoSafety_.snap(1.0f);
+        correlationSafety_.snap(1.0f);
         monoCorrPowerL_=monoCorrPowerR_=monoCorrCross_=0.0f;
         bassMonoSideHp_.reset();
         bassMonoSideHp_.pass(sr_,bassMonoFreq_.v,true);
@@ -608,6 +609,9 @@ public:
         const int csHpOrder=mpc::clamp(getInt(kCsHpOrder)+1,1,6);
         const int csLpOrder=mpc::clamp(getInt(kCsLpOrder)+1,1,6);
         const float correlationAlpha=1.0f-std::exp(-1.0f/(0.050f*sr_));
+        // Smooth the Side-gain target so the soft knee cannot flutter with programme correlation.
+        const float correlationEngage=1.0f-std::exp(-1.0f/(0.008f*sr_));
+        const float correlationRelease=1.0f-std::exp(-1.0f/(0.120f*sr_));
         // Dedicated faster estimator for the final mono safeguard; keep the general Correlation control at 50 ms.
         const float monoCorrelationAlpha=1.0f-std::exp(-1.0f/(0.020f*sr_));
         // Engage mono protection in 5 ms; restore stereo width over 100 ms.
@@ -751,12 +755,15 @@ public:
             // -90 dBFS RMS corresponds to a mean-square floor of 1e-9 for normalized float audio.
             const bool correlationActive=corrPowerL_>1.0e-9f && corrPowerR_>1.0e-9f;
             const float rho=correlationActive?finiteClamp(corrCross_/corrDenom,-1.0f,1.0f,0.0f):0.0f;
-            const float sideSafety=1.0f-correlation*std::fmax(0.0f,-rho);
+            const float correlationTarget=stratt::dsp::correlationSideGain(rho,correlation);
+            const float correlationSafety=stratt::dsp::smoothMonoSideGain(
+                correlationSafety_.v,correlationTarget,correlationEngage,correlationRelease);
+            correlationSafety_.snap(correlationSafety);
             // M/S matrix: Mid is the mono fold-down; Width scales existing Side only.
             const float mid=0.5f*(xL+xR);
             const float side=0.5f*(xL-xR);
             const float bassMonoSide=bassMonoSideHp_.run(side);
-            const float shapedSide=bassMonoSide*width*sideSafety;
+            const float shapedSide=bassMonoSide*width*correlationSafety;
             stratt::dsp::decodeMidSide(mid,shapedSide,xL,xR);
             float *samples[2]={&xL,&xR};
             // Clean filtering and EQ precede the linked dynamics detector.
@@ -893,7 +900,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1903;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1904;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
@@ -944,7 +951,7 @@ private:
     int phaseWait_[2]={0,0};
     bool phaseFallback_[2]={false,false};
     Smooth invertLR_,width_,correlation_,bassMonoFreq_;
-    Smooth monoCompatibility_,monoThreshold_,monoSafety_;
+    Smooth monoCompatibility_,monoThreshold_,monoSafety_,correlationSafety_;
     Smooth toneWarmth_,toneClarity_;
     float monoCorrPowerL_=0.0f, monoCorrPowerR_=0.0f, monoCorrCross_=0.0f;
     Biquad bassMonoSideHp_;

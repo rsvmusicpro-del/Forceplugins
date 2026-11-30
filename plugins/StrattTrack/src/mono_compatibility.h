@@ -5,6 +5,24 @@
 namespace stratt {
 namespace dsp {
 
+// A soft-knee negative-correlation guard for the INPUT-page Correlation control.
+// Mild phase differences are left alone; stronger anti-correlation progressively
+// narrows Side, reaching full requested depth only at severe negative rho.
+inline float correlationSideGain(float correlation, float amount)
+{
+    if (!(amount > 0.0f) || !(correlation >= -1.0f && correlation <= 1.0f))
+        return 1.0f;
+    const float depth = amount < 1.0f ? amount : 1.0f;
+    const float kneeStart = 0.15f;
+    const float kneeEnd = 0.90f;
+    float t = (-correlation - kneeStart) / (kneeEnd - kneeStart);
+    if (t <= 0.0f) return 1.0f;
+    if (t >= 1.0f) return 1.0f - depth;
+    // Smoothstep has zero slope at both ends, avoiding an audible width kink.
+    t = t * t * (3.0f - 2.0f * t);
+    return 1.0f - depth * t;
+}
+
 inline float monoCompatibilityTarget(float mode, float correlation,
                                       bool correlationActive, float threshold)
 {

@@ -33,6 +33,14 @@ assert "ctx.numFrames,0,2048" not in src
 assert "x.tailSamples=0;" in src
 assert "const float monoCorrelationAlpha=1.0f-std::exp(-1.0f/(0.020f*sr_));" in src
 assert "const float correlationAlpha=1.0f-std::exp(-1.0f/(0.050f*sr_));" in src
+assert "const float correlationEngage=1.0f-std::exp(-1.0f/(0.008f*sr_));" in src
+assert "const float correlationRelease=1.0f-std::exp(-1.0f/(0.120f*sr_));" in src
+assert "stratt::dsp::correlationSideGain(rho,correlation)" in src
+assert "correlationSafety_.snap(1.0f);" in src
+assert "const float shapedSide=bassMonoSide*width*correlationSafety;" in src
+mono=(root/"src"/"mono_compatibility.h").read_text()
+assert "const float kneeStart = 0.15f;" in mono and "const float kneeEnd = 0.90f;" in mono
+assert "t = t * t * (3.0f - 2.0f * t);" in mono
 # The final mono safeguard must react to a polarity reversal faster than the general correlation control.
 for tau in (0.020, 0.050):
     alpha=1.0-math.exp(-1.0/(tau*48000.0))
@@ -58,8 +66,8 @@ assert "previousDrive_" in circuit and "variableDriveAverage" in circuit
 assert "driveDelta" in circuit and "driveSegment" in circuit
 assert "adaptiveDriveSegment" in circuit and "depth>=6" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.3"
-assert "x.version=1903;" in src, "Host PluginInfo version must match manifest 1.9.3"
+assert manifest["version"]=="1.9.4"
+assert "x.version=1904;" in src, "Host PluginInfo version must match manifest 1.9.4"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()

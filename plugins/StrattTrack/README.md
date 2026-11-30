@@ -1,4 +1,7 @@
-# StrattTrack 1.9.3
+# StrattTrack 1.9.4
+
+## 1.9.4 musical negative-correlation control
+The INPUT-page Correlation control now uses a smooth soft knee: mild negative correlation (down to rho = -0.15) leaves stereo width untouched, then Side reduction increases smoothly to the selected depth by rho = -0.90. This avoids over-narrowing naturally wide material with only modest phase differences while retaining strong protection for severe anti-phase content. The Side-gain target uses an 8 ms engagement and 120 ms recovery to prevent width flutter around the knee. Mid is unchanged, so mono fold-down level remains invariant. The independent final Mono Compatibility Auto/Full safeguard keeps its existing 20 ms detector, 5 ms engagement and 100 ms recovery. No parameter IDs/order, ranges, defaults, presets, Q-Link mappings, latency or saved-state layout change.
 
 ## 1.9.3 neutral biquad CPU bypass
 All RBJ biquads now detect an exact unity transfer after coefficient quantization. A neutral section clears its old recursive state and bypasses the per-sample recurrence; the next non-neutral design reactivates processing. This particularly reduces work at default settings, where the 16 graphic-EQ bands and several tone/Pultec sections are flat, while preserving the existing smoothing, coefficient stability checks, audible transfer, parameters, presets and latency. Non-finite samples still fail closed and denormal inputs remain flushed.
