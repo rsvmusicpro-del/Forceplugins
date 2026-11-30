@@ -41,9 +41,17 @@ int main()
     shared.setCutoff(44100.0,20.0f);
     if(!tailIsFlushed(shared,"TwoPoleButterworth")) return 5;
 
-    stratt::dsp::CleansweepButterworth cascade(stratt::dsp::CleansweepButterworth::Mode::Lowpass);
-    cascade.set(44100.0,20.0f,2);
-    if(!tailIsFlushed(cascade,"CleansweepButterworth")) return 6;
+    stratt::dsp::CleansweepButterworth cascade1(stratt::dsp::CleansweepButterworth::Mode::Lowpass);
+    cascade1.set(44100.0,20.0f,1);
+    if(!tailIsFlushed(cascade1,"CleansweepButterworth order 1")) return 6;
+
+    stratt::dsp::CleansweepButterworth cascade2(stratt::dsp::CleansweepButterworth::Mode::Lowpass);
+    cascade2.set(44100.0,20.0f,2);
+    if(!tailIsFlushed(cascade2,"CleansweepButterworth order 2")) return 7;
+
+    stratt::dsp::CleansweepButterworth cascade3(stratt::dsp::CleansweepButterworth::Mode::Lowpass);
+    cascade3.set(44100.0,20.0f,3);
+    if(!tailIsFlushed(cascade3,"CleansweepButterworth order 3")) return 8;
 
     std::puts("StrattTrack/shared recursive DSP denormal tails flush to exact silence");
     return 0;
