@@ -1,4 +1,4 @@
-name: StrattTrack validation # PR37 1.7.7 final-head verification
+name: StrattTrack validation # PR37 1.7.7 release candidate verification
 on:
   push:
     branches: ["main", "feature/stratttrack"]
