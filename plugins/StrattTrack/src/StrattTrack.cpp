@@ -14,6 +14,7 @@
 #include "dsp/two_pole_filter.h"
 #include "cleansweep_cascade.h"
 #include "circuit_adaa.h"
+#include "mono_compatibility.h"
 #include "dsp/airwindows_console7.h"
 #include <atomic>
 #include <chrono>
@@ -745,17 +746,10 @@ public:
             const bool monoCorrActive=monoCorrPowerL_>1.0e-9f && monoCorrPowerR_>1.0e-9f;
             const float monoDenom=std::sqrt(std::fmax(monoCorrPowerL_*monoCorrPowerR_,1.0e-20f));
             const float monoRho=monoCorrActive?finiteClamp(monoCorrCross_/monoDenom,-1.0f,1.0f,0.0f):0.0f;
-            float monoSafetyTarget=1.0f;
-            if(monoMode>=1.5f) monoSafetyTarget=0.0f;
-            else if(monoMode>=0.5f && monoCorrActive && monoRho <= -monoThreshold) {
-                const float span=std::fmax(1.0f-monoThreshold,1.0e-4f);
-                monoSafetyTarget=finiteClamp((1.0f+monoRho)/span,0.0f,1.0f,1.0f);
-            }
+            const float monoSafetyTarget=stratt::dsp::monoCompatibilityTarget(
+                monoMode,monoRho,monoCorrActive,monoThreshold);
             const float monoSafety=monoSafety_.next(monoSafetyTarget,sampleSmooth);
-            const float monoMid=0.5f*(xL+xR);
-            const float monoSide=0.5f*(xL-xR)*monoSafety;
-            xL=monoMid+monoSide;
-            xR=monoMid-monoSide;
+            stratt::dsp::applyMonoSideGain(xL,xR,monoSafety);
             // Permanent, invisible valve-amplifier coloration: independent of
             // Circuit Mix, after all tone/dynamics stages and before output gain.
             // The same ADAA triode-inspired stage is used by StrattPultek.

@@ -13,6 +13,7 @@ on:
       - "tools/test_stratttrack_valve.py"
       - "tools/test_stratttrack_console7_stability.cpp"
       - "tools/test_stratttrack_gain_reduction.cpp"
+      - "tools/test_stratttrack_mono_compatibility.cpp"
       - "tools/host-sim/host_sim.cpp"
       - "framework/**"
       - "tools/build.py"
@@ -62,6 +63,10 @@ jobs:
         run: python tools/test_stratttrack_contract.py
       - name: Verify read-only UI telemetry isolation and Q-Link layout
         run: python tools/test_ui_readout.py
+      - name: Verify StrattTrack mono compatibility M/S transfer
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iplugins/StrattTrack/src tools/test_stratttrack_mono_compatibility.cpp -o /tmp/test_stratttrack_mono_compatibility
+          /tmp/test_stratttrack_mono_compatibility
       - name: Verify live compressor gain-reduction telemetry
         run: |
           c++ -std=c++11 -O2 -Wall -Wextra -Werror -Wno-error=subobject-linkage -Wno-error=format-truncation -pthread -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_gain_reduction.cpp -o /tmp/test_stratttrack_gain_reduction
