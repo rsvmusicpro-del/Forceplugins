@@ -285,7 +285,7 @@ assert "tubeIntegral(xd)-tubeIntegral(pd)" in src
 assert "integrateShortTubeInterval(lo,hi)/(hi-lo)" in src
 assert "if(ax<=1.0/kMediumMuScale && ap<=1.0/kMediumMuScale)" in src
 assert "midpoint+eta*(midpoint*midpoint+d2/12.0)" in src
-assert "previousTubeColor+=hfAlpha*(color-previousTubeColor);" in src
+assert "previousTubeColor=stratt::dsp::flushDenormal(previousTubeColor+hfAlpha*(color-previousTubeColor));" in src
 assert "tubeHfAlpha_=1.0f-std::exp(-2.0f*kPi*std::fmin(18000.0f,0.45f*sr_)/sr_);" in src
 assert "ptHighAttenAlpha=1.0f-std::exp(-2.0f*kPi*std::fmin(ptHfAttF,0.45f*sr_)/sr_)" in src
 # The fixed nonlinear-residual and Pultec HF smoothing poles must remain below
@@ -298,7 +298,7 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192000.0):
         assert cutoff < 0.5 * sample_rate
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
 assert "x.version=1708;" in src
-assert "previousTubeDcInput=voiced;" in src and "previousTubeDcOutput=y;" in src
+assert "previousTubeDcInput=stratt::dsp::flushDenormal(voiced);" in src and "previousTubeDcOutput=stratt::dsp::flushDenormal(y);" in src
 assert src.index("*samples[ch]=clean+(driveWet-clean)*mix") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("ctx.outputs[0][i]=xL*oL*og;")
 r=math.exp(-2.0*math.pi*3.0/44100.0)
 y, x_prev = 0.0, 0.0
