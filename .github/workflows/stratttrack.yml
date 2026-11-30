@@ -38,6 +38,7 @@ on:
       - "tools/test_stratttrack_valve.py"
       - "tools/test_stratttrack_console7_stability.cpp"
       - "tools/test_stratttrack_gain_reduction.cpp"
+      - "tools/test_stratttrack_gate_runtime.cpp"
       - "tools/host-sim/host_sim.cpp"
       - "plugins/StrattTrack/src/circuit_adaa.h"
       - "tools/test_stratttrack_circuit_adaa.cpp"
