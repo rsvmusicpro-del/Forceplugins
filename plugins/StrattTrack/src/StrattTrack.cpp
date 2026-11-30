@@ -17,6 +17,7 @@
 #include "mono_compatibility.h"
 #include "dsp/airwindows_console7.h"
 #include "dsp_numerics.h"
+#include "dsp_summing.h"
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -720,15 +721,14 @@ public:
             const float consoleR=ch_[1].console.process(finiteClamp(r,-16,16,0),consoleFader);
             const float a=applyPolarity(consoleL*pg,0,phaseTargetL);
             const float b=applyPolarity(consoleR*pg,1,phaseTargetR);
-            float xL=(a*ilL+b*irL), xR=(a*ilR+b*irR);
+            float xL=stratt::dsp::sumProducts(a,ilL,b,irL), xR=stratt::dsp::sumProducts(a,ilR,b,irR);
             // Exchange channel positions in the M/S domain: keep Mid invariant
             // and smoothly reverse Side. This preserves mono level throughout the
             // transition (unlike an equal-power L/R crossfade, which adds +3 dB
             // to identical dual-mono signals at its midpoint).
             const float swapMid=0.5f*(xL+xR);
             const float swapSide=0.5f*(xL-xR)*swapSideGain;
-            xL=swapMid+swapSide;
-            xR=swapMid-swapSide;
+            stratt::dsp::decodeMidSide(swapMid,swapSide,xL,xR);
             // 50 ms normalized correlation estimate; only sustained negative rho
             // can trigger the optional side-channel safeguard.
             corrPowerL_+=correlationAlpha*(xL*xL-corrPowerL_);
@@ -745,8 +745,7 @@ public:
             const float side=0.5f*(xL-xR);
             const float bassMonoSide=bassMonoSideHp_.run(side);
             const float shapedSide=bassMonoSide*width*sideSafety;
-            xL=mid+shapedSide;
-            xR=mid-shapedSide;
+            stratt::dsp::decodeMidSide(mid,shapedSide,xL,xR);
             float *samples[2]={&xL,&xR};
             // Clean filtering and EQ precede the linked dynamics detector.
             for(int ch=0;ch<2;++ch) {
@@ -755,15 +754,15 @@ public:
                 float csHpWet=s.csHp.process(x);
                 if(csHpOrderMix<0.9999f) {
                     const float old=s.csHpOld.process(x);
-                    csHpWet=old+(csHpWet-old)*csHpOrderMix;
+                    csHpWet=stratt::dsp::linearBlend(old,csHpWet,csHpOrderMix);
                 }
-                x += (csHpWet-x)*csHpMix;
+                x = stratt::dsp::linearBlend(x,csHpWet,csHpMix);
                 float csLpWet=s.csLp.process(x);
                 if(csLpOrderMix<0.9999f) {
                     const float old=s.csLpOld.process(x);
-                    csLpWet=old+(csLpWet-old)*csLpOrderMix;
+                    csLpWet=stratt::dsp::linearBlend(old,csLpWet,csLpOrderMix);
                 }
-                x += (csLpWet-x)*csLpMix;
+                x = stratt::dsp::linearBlend(x,csLpWet,csLpMix);
                 s.ptLowBoostState+=ptLowBoostAlpha*(x-s.ptLowBoostState); x+=(ptLowBoostGain-1.0f)*s.ptLowBoostState;
                 s.ptLowAttenState+=ptLowAttenAlpha*(x-s.ptLowAttenState); x+=(ptLowAttenGain-1.0f)*s.ptLowAttenState;
                 x=s.ptLfInteraction.run(x); x=s.ptHighBoost.run(x);
@@ -808,14 +807,14 @@ public:
                 const float gated=*samples[ch]*gateGain_;
                 const float compressed=gated*compGain_*makeup;
                 // Parallel/New-York blend affects compression only; gate remains active on both paths.
-                *samples[ch]=gated+(compressed-gated)*compMix;
+                *samples[ch]=stratt::dsp::linearBlend(gated,compressed,compMix);
                 const float clean=*samples[ch];
                 // User-controlled drive colour remains a separate parallel stage.
                 // Its Mix=0 setting is exactly the clean dynamics signal.
                 float driveWet=clean;
                 if(mix>0.0f && drive>0.0f) driveWet=ch_[ch].circuit.process(clean,drive);
                 else ch_[ch].circuit.reset();
-                *samples[ch]=clean+(driveWet-clean)*mix;
+                *samples[ch]=stratt::dsp::linearBlend(clean,driveWet,mix);
             }
             // Permanent, invisible valve-amplifier coloration: independent of
             // Circuit Mix, after all tone/dynamics stages and before final stereo safety.
@@ -836,7 +835,7 @@ public:
             monoSafety_.snap(monoSafety);
             stratt::dsp::applyMonoSideGain(xL,xR,monoSafety);
             // Output balance is applied before the final master Output gain.
-            if(ctx.numOutputs==1) ctx.outputs[0][i]=0.5f*(xL+xR)*og;
+            if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::monoFoldDown(xL,xR)*og;
             else {
                 if(ctx.outputs[0]) ctx.outputs[0][i]=xL*oL*og;
                 if(ctx.outputs[1]) ctx.outputs[1][i]=xR*oR*og;
