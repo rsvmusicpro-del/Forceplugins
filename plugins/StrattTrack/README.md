@@ -1,4 +1,7 @@
-# StrattTrack 1.8.0
+# StrattTrack 1.8.1
+
+## 1.8.1 warm valve voicing
+The permanent hybrid triode stage keeps its existing transfer topology, analytic antiderivative, first-order ADAA, short-interval Gauss-Legendre fallback, DC blocker, sample guards and real-time state layout. The ECC83/12AX7 and 6SN7 blend is gently re-voiced for slightly stronger even-harmonic warmth while retaining unity small-signal fundamental gain. No parameter, UI mapping, latency, oversampling, allocation or per-sample transcendental operation is added. Independent valve regression checks cover the primitive/transfer relationship, ADAA against quadrature, short intervals at every knee, and the second-harmonic/level-neutrality target. This is a controlled DSP voicing change, not a claim of measured hardware emulation.
 
 ## 1.8.0 adaptive Drive/Circuit ADAA
 Drive automation now uses error-controlled five-point Gauss–Legendre integration, reusing interval estimates during recursive subdivision and splitting at input zero crossings. This avoids the previous fixed, amplitude-dependent subdivision cost on ordinary automation while retaining a bounded worst-case path for full-scale transients. The rational transfer, analytic steady-state ADAA, parameter IDs/order, clean bypass and real-time signal path are preserved. A deterministic full-range regression sweep compares the adaptive result against an independent high-resolution Simpson reference.
