@@ -1,3 +1,20 @@
+## StrattTrack 1.8.1 — warm valve voicing
+
+The permanent hybrid triode stage keeps its existing transfer topology, analytic
+antiderivative, first-order ADAA, short-interval Gauss-Legendre fallback, DC
+blocker, sample guards and real-time state layout. The ECC83/12AX7 and 6SN7
+blend is gently re-voiced for a little more even-harmonic warmth: blend 0.28
+to 0.32, high-mu asymmetry 0.032 to 0.042, and medium-mu asymmetry 0.060 to
+0.074. The small-signal fundamental gain remains exactly unity; the additional
+second harmonic is about 32% higher in the linear-knee region, while remaining
+subtle in absolute terms (about 0.85% at a 0.30 peak input to the valve).
+No parameter, UI mapping, latency, oversampling, allocation, or per-sample
+transcendental operation is added. The updated independent valve regression
+checks the primitive/transfer relationship, ADAA against quadrature, short
+intervals at every knee, and the new second-harmonic/level-neutrality target.
+This is a controlled DSP voicing change, not a claim of measured hardware
+component-level emulation.
+
 # StrattTrack tone controls (1.7.0)
 
 ## Drive automation integration (1.7.9)
