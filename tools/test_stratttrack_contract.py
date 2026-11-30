@@ -28,7 +28,7 @@ assert "previousDrive_" in circuit and "variableDriveAverage" in circuit
 assert "driveDelta" in circuit and "driveSegment" in circuit
 assert "adaptiveDriveSegment" in circuit and "depth>=6" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.8.6"
+assert manifest["version"]=="1.8.7"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -352,6 +352,19 @@ assert len(re.findall(r'mpc::floatParam\("(eq_[^"]+)","[^"]+",-12,12,0,"dB",2\)'
 console_fader=next(x for x in ui["pages"][0]["controls"] if isinstance(x,dict) and x.get("param")=="Console Fader")
 assert console_fader["widget"]=="fader" and console_fader["polarity"]=="unipolar" and console_fader["overlay"]=="knob"
 assert 'mpc::floatParam("console_fader","Console Fader",0,1,0.772f,"",4)' in src
+# Continuous controls remain float-mapped and expose hundredth-unit value text.
+precision_ids = [
+    "output", "preamp", "pan_l", "pan_r", "lf_gain", "lm_gain", "hm_gain", "hf_gain",
+    "gate_thresh", "gate_range", "gate_attack", "gate_release", "comp_thresh", "comp_ratio",
+    "comp_attack", "comp_release", "comp_makeup", "drive", "circuit_mix", "out_pan",
+    "pt_lf_boost", "pt_lf_atten", "pt_hf_boost", "pt_bandwidth", "pt_hf_atten",
+    "width", "correlation", "mono_threshold", "tone_warmth", "tone_clarity", "gate_hold", "comp_mix",
+]
+for param_id in precision_ids:
+    pattern = r'addParam\\(mpc::floatParam\\("' + re.escape(param_id) + r'"[^\\n]*,2\\)\\);'
+    assert re.search(pattern, src), f"{param_id} must retain continuous float mapping with two-decimal display precision"
+assert "return min + (max - min) * norm;" in framework
+assert 'std::snprintf(buf, sizeof(buf), "%.*f", decimals, (double)plain);' in framework
 graphic_freq=[20.,31.5,50.,80.,125.,200.,315.,500.,800.,1250.,2000.,3150.,5000.,8000.,12500.,20000.]
 freq_match=re.search(r"kGraphicEqFrequencies\[16\]\s*=\s*\{([^}]*)\}",src)
 assert freq_match and [float(x.strip().removesuffix("f")) for x in freq_match.group(1).split(",")]==graphic_freq
