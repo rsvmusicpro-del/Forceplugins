@@ -1,4 +1,7 @@
-# StrattTrack 1.9.4
+# StrattTrack 1.9.5
+
+## 1.9.5 frequency-aware mono-compatible width control
+The Correlation safeguard now measures normalized L/R correlation above the Bass Mono crossover rather than allowing anti-phase sub/bass energy to narrow the entire stereo image. Bass Mono independently reduces low-frequency Side, while the Correlation control protects upper-band width only when that band itself becomes anti-correlated. Its detector has a finite-safe, normalized coefficient with a defined low-level activity floor. The M/S output matrix still leaves Mid untouched, preserving the mono fold-down; smoothing, control range, parameter identities/order, presets, Q-Link mappings, latency and saved-state layout are unchanged.
 
 ## 1.9.4 musical negative-correlation control
 The INPUT-page Correlation control now uses a smooth soft knee: mild negative correlation (down to rho = -0.15) leaves stereo width untouched, then Side reduction increases smoothly to the selected depth by rho = -0.90. This avoids over-narrowing naturally wide material with only modest phase differences while retaining strong protection for severe anti-phase content. The Side-gain target uses an 8 ms engagement and 120 ms recovery to prevent width flutter around the knee. Mid is unchanged, so mono fold-down level remains invariant. The independent final Mono Compatibility Auto/Full safeguard keeps its existing 20 ms detector, 5 ms engagement and 100 ms recovery. No parameter IDs/order, ranges, defaults, presets, Q-Link mappings, latency or saved-state layout change.

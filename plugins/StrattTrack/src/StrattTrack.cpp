@@ -572,6 +572,10 @@ public:
         monoCorrPowerL_=monoCorrPowerR_=monoCorrCross_=0.0f;
         bassMonoSideHp_.reset();
         bassMonoSideHp_.pass(sr_,bassMonoFreq_.v,true);
+        for(int c=0;c<2;++c) {
+            correlationDetectorHp_[c].reset();
+            correlationDetectorHp_[c].pass(sr_,bassMonoFreq_.v,true);
+        }
         corrPowerL_=corrPowerR_=corrCross_=0.0f;
         hpFreq_.snap(finiteClamp(get(kHpFreq),20,1000,20));
         lpFreq_.snap(finiteClamp(get(kLpFreq),1000,22000,22000));
@@ -688,6 +692,10 @@ public:
             const float bassFreq=smoothLog(bassMonoFreq_.v,finiteClamp(get(kBassMono),20,400,120),filterSmooth);
             bassMonoFreq_.snap(bassFreq);
             bassMonoSideHp_.pass(sr_,bassFreq,true);
+            // Correlation is measured above the Bass Mono crossover. Low-frequency
+            // Side is already controlled by the dedicated bass fold-down, so a
+            // low-band phase anomaly must not collapse otherwise healthy upper width.
+            for(int c=0;c<2;++c) correlationDetectorHp_[c].pass(sr_,bassFreq,true);
             float graphicEqGains[16];
             float graphicEqQValues[16];
             // Warmth adds restrained low-body and softens the top; Clarity trims
@@ -747,14 +755,16 @@ public:
             stratt::dsp::decodeMidSide(swapMid,swapSide,xL,xR);
             // 50 ms normalized correlation estimate; only sustained negative rho
             // can trigger the optional side-channel safeguard.
-            corrPowerL_+=correlationAlpha*(xL*xL-corrPowerL_);
-            corrPowerR_+=correlationAlpha*(xR*xR-corrPowerR_);
-            corrCross_+=correlationAlpha*(xL*xR-corrCross_);
-            const float corrDenom=std::sqrt(std::fmax(corrPowerL_*corrPowerR_,1.0e-20f));
-            // Do not interpret near-silence / quantization residue as a meaningful stereo relationship.
-            // -90 dBFS RMS corresponds to a mean-square floor of 1e-9 for normalized float audio.
-            const bool correlationActive=corrPowerL_>1.0e-9f && corrPowerR_>1.0e-9f;
-            const float rho=correlationActive?finiteClamp(corrCross_/corrDenom,-1.0f,1.0f,0.0f):0.0f;
+            // Estimate correlation only above the Bass Mono crossover. This keeps
+            // anti-phase sub/bass energy from needlessly narrowing wide, in-phase
+            // upper content; the bass Side is independently attenuated below cutoff.
+            const float corrL=correlationDetectorHp_[0].run(xL);
+            const float corrR=correlationDetectorHp_[1].run(xR);
+            corrPowerL_+=correlationAlpha*(corrL*corrL-corrPowerL_);
+            corrPowerR_+=correlationAlpha*(corrR*corrR-corrPowerR_);
+            corrCross_+=correlationAlpha*(corrL*corrR-corrCross_);
+            const float rho=stratt::dsp::normalizedCorrelation(
+                corrCross_,corrPowerL_,corrPowerR_,1.0e-9f);
             const float correlationTarget=stratt::dsp::correlationSideGain(rho,correlation);
             const float correlationSafety=stratt::dsp::smoothMonoSideGain(
                 correlationSafety_.v,correlationTarget,correlationEngage,correlationRelease);
@@ -900,7 +910,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1904;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1905;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
@@ -955,6 +965,7 @@ private:
     Smooth toneWarmth_,toneClarity_;
     float monoCorrPowerL_=0.0f, monoCorrPowerR_=0.0f, monoCorrCross_=0.0f;
     Biquad bassMonoSideHp_;
+    Biquad correlationDetectorHp_[2];
     float corrPowerL_=0.0f, corrPowerR_=0.0f, corrCross_=0.0f;
     Smooth hpFreq_,lpFreq_;
     Smooth graphicEqGain_[16];

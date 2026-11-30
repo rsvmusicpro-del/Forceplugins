@@ -36,9 +36,13 @@ assert "const float correlationAlpha=1.0f-std::exp(-1.0f/(0.050f*sr_));" in src
 assert "const float correlationEngage=1.0f-std::exp(-1.0f/(0.008f*sr_));" in src
 assert "const float correlationRelease=1.0f-std::exp(-1.0f/(0.120f*sr_));" in src
 assert "stratt::dsp::correlationSideGain(rho,correlation)" in src
+assert "correlationDetectorHp_[c].pass(sr_,bassFreq,true)" in src
+assert "correlationDetectorHp_[0].run(xL)" in src and "correlationDetectorHp_[1].run(xR)" in src
+assert "stratt::dsp::normalizedCorrelation(" in src
 assert "correlationSafety_.snap(1.0f);" in src
 assert "const float shapedSide=bassMonoSide*width*correlationSafety;" in src
 mono=(root/"src"/"mono_compatibility.h").read_text()
+assert "inline float normalizedCorrelation(" in mono
 assert "const float kneeStart = 0.15f;" in mono and "const float kneeEnd = 0.90f;" in mono
 assert "t = t * t * (3.0f - 2.0f * t);" in mono
 # The final mono safeguard must react to a polarity reversal faster than the general correlation control.
@@ -66,8 +70,8 @@ assert "previousDrive_" in circuit and "variableDriveAverage" in circuit
 assert "driveDelta" in circuit and "driveSegment" in circuit
 assert "adaptiveDriveSegment" in circuit and "depth>=6" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.4"
-assert "x.version=1904;" in src, "Host PluginInfo version must match manifest 1.9.4"
+assert manifest["version"]=="1.9.5"
+assert "x.version=1905;" in src, "Host PluginInfo version must match manifest 1.9.5"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -123,7 +127,7 @@ assert "z1=z2=0.0f;" in src and "active=false;" in src and "active=true;" in src
 assert "if(!active) return std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1904;" in src
+assert "x.version=1905;" in src
 assert len(ui["pages"])<=6  # MPC six-function-key page limit
 output_page=next(p for p in ui["pages"] if p["name"]=="OUTPUT")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Mono Compatibility","Mono Threshold","Circuit Mix","Warmth","Clarity","Out Pan","Output"]
@@ -353,7 +357,7 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192000.0):
         assert 0.0 < alpha < 1.0
         assert cutoff < 0.5 * sample_rate
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
-assert "x.version=1904;" in src
+assert "x.version=1905;" in src
 assert "previousTubeDcInput=stratt::dsp::flushDenormal(voiced);" in src and "previousTubeDcOutput=stratt::dsp::flushDenormal(y);" in src
 assert src.index("*samples[ch]=stratt::dsp::linearBlend(clean,driveWet,mix)") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("ctx.outputs[0][i]=xL*oL*og;")
 r=math.exp(-2.0*math.pi*3.0/44100.0)
@@ -589,7 +593,7 @@ for sr in (44100,48000,96000):
     for _ in range(round(0.001*sr)):
         gain += alpha*(-1.0-gain)
     assert abs(gain-(-1.0+2.0*math.exp(-1.0)))<0.002
-assert "x.version=1904;" in src
+assert "x.version=1905;" in src
 assert "phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));" in src
 assert "phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);" in src
 assert "phaseWait_[channel]>=phaseWaitLimit_" in src
@@ -666,10 +670,11 @@ for knee in _GL_BOUNDARIES:
         assert abs(gauss5_average(lo,hi)-simpson_average(lo,hi))<2.0e-10
 print("StrattTrack hybrid valve ADAA quadrature checks OK")
 
-# Correlation safeguard confidence floor: both smoothed channel powers must be
-# above -90 dBFS RMS (1e-9 mean square) before rho can attenuate Side.
-assert "correlationActive=corrPowerL_>1.0e-9f && corrPowerR_>1.0e-9f" in src
-assert "correlationActive?finiteClamp(corrCross_/corrDenom,-1.0f,1.0f,0.0f):0.0f" in src
+# Correlation safeguard uses the finite-safe normalized estimator and the
+# same -90 dBFS RMS activity floor after the Bass Mono high-pass.
+assert "stratt::dsp::normalizedCorrelation(" in src
+assert "corrPowerL_+=correlationAlpha*(corrL*corrL-corrPowerL_)" in src
+assert "corrPowerR_+=correlationAlpha*(corrR*corrR-corrPowerR_)" in src
 floor=1.0e-9
 assert abs(10.0*math.log10(floor)-(-90.0))<1.0e-12
 def side_safety(power_l,power_r,rho,amount):
@@ -804,7 +809,7 @@ assert "Smooth toneWarmth_,toneClarity_;" in src
 assert src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("x=s.toneWarmthLow.run(x)") < src.index("const float peak=")
 assert src.index("ch_[c].toneWarmthLow.shelf") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)")
 assert all(len(values.split(","))==73 for _,values in programs)
-assert "x.version=1904;" in src
+assert "x.version=1905;" in src
 assert "At 0% both paths are exactly neutral" in readme
 # Independent centre-gain targets for the RBJ peaking sections.
 for amount in (0.0,0.25,0.5,1.0):

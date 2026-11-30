@@ -14,6 +14,7 @@ static bool near(float a, float b, float tolerance = 1.0e-6f)
 int main()
 {
     using stratt::dsp::monoCompatibilityTarget;
+    using stratt::dsp::normalizedCorrelation;
     using stratt::dsp::correlationSideGain;
     using stratt::dsp::applyMonoSideGain;
     using stratt::dsp::smoothMonoSideGain;
@@ -28,6 +29,22 @@ int main()
     assert(near(correlationSideGain(-1.0f,0.5f),0.5f));
     assert(near(correlationSideGain(-1.0f,0.0f),1.0f));
     assert(near(correlationSideGain(std::numeric_limits<float>::quiet_NaN(),1.0f),1.0f));
+
+    // Correlation estimation is scale-invariant, bounded and quiet/invalid-safe.
+    assert(near(normalizedCorrelation(-0.5f,1.0f,1.0f,1.0e-9f),-0.5f));
+    assert(near(normalizedCorrelation(-0.5e-6f,1.0e-6f,1.0e-6f,1.0e-9f),-0.5f));
+    assert(near(normalizedCorrelation(0.0f,1.0f,1.0f,1.0e-9f),0.0f));
+    assert(near(normalizedCorrelation(2.0f,1.0f,1.0f,1.0e-9f),1.0f));
+    assert(near(normalizedCorrelation(-2.0f,1.0f,1.0f,1.0e-9f),-1.0f));
+    assert(near(normalizedCorrelation(1.0f,0.0f,1.0f,1.0e-9f),0.0f));
+    assert(near(normalizedCorrelation(1.0f,1.0e-12f,1.0f,1.0e-9f),0.0f));
+    assert(near(normalizedCorrelation(std::numeric_limits<float>::quiet_NaN(),1.0f,1.0f,1.0e-9f),0.0f));
+    assert(near(normalizedCorrelation(1.0f,std::numeric_limits<float>::infinity(),1.0f,1.0e-9f),0.0f));
+
+    // A low-band anti-phase component must not be used as the upper-band
+    // correlation decision; Bass Mono owns that low-frequency fold-down.
+    const float upperBandRho=normalizedCorrelation(0.8f,1.0f,1.0f,1.0e-9f);
+    assert(upperBandRho>0.0f && near(correlationSideGain(upperBandRho,1.0f),1.0f));
 
     // Off never attenuates Side; Full always removes it.
     assert(near(monoCompatibilityTarget(0.0f, -1.0f, true, 0.5f), 1.0f));
