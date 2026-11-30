@@ -1,3 +1,9 @@
+## StrattTrack 1.9.4 — musical negative-correlation control
+
+- Replace the linear negative-rho Side reduction with a smooth soft knee: transparent through rho = -0.15, reaching selected maximum depth by rho = -0.90.
+- Smooth Side-gain engagement over 8 ms and recovery over 120 ms to avoid image flutter around the knee; preserve Mid and mono fold-down level.
+- Keep the separate final Mono Compatibility detector and transfer independent; preserve all parameter IDs/order, presets, Q-Link mappings, latency and project-state compatibility.
+
 ## StrattTrack 1.9.1 — precision summing
 
 - Evaluate stereo matrix products and parallel/transition blends in double precision before returning to the float audio bus, reducing intermediate rounding and cancellation error.

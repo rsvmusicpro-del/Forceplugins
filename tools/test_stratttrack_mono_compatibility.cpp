@@ -14,8 +14,20 @@ static bool near(float a, float b, float tolerance = 1.0e-6f)
 int main()
 {
     using stratt::dsp::monoCompatibilityTarget;
+    using stratt::dsp::correlationSideGain;
     using stratt::dsp::applyMonoSideGain;
     using stratt::dsp::smoothMonoSideGain;
+
+    // The general Correlation control uses a smooth knee: mild negative rho
+    // is preserved, severe anti-correlation receives progressively more Side reduction.
+    assert(near(correlationSideGain(0.25f,1.0f),1.0f));
+    assert(near(correlationSideGain(-0.15f,1.0f),1.0f));
+    assert(correlationSideGain(-0.25f,1.0f)>0.94f);
+    assert(near(correlationSideGain(-0.525f,1.0f),0.5f));
+    assert(near(correlationSideGain(-0.90f,1.0f),0.0f));
+    assert(near(correlationSideGain(-1.0f,0.5f),0.5f));
+    assert(near(correlationSideGain(-1.0f,0.0f),1.0f));
+    assert(near(correlationSideGain(std::numeric_limits<float>::quiet_NaN(),1.0f),1.0f));
 
     // Off never attenuates Side; Full always removes it.
     assert(near(monoCompatibilityTarget(0.0f, -1.0f, true, 0.5f), 1.0f));
@@ -28,6 +40,17 @@ int main()
     assert(near(monoCompatibilityTarget(1.0f, -1.0f, true, 0.5f), 0.0f));
     assert(near(monoCompatibilityTarget(1.0f, -1.0f, false, 0.5f), 1.0f));
     assert(near(monoCompatibilityTarget(1.0f, -1.0f, true, 1.0f), 0.0f));
+
+    // Correlation Side control uses an 8 ms attack / 120 ms release so the
+    // soft-knee detector does not flutter around its transition region.
+    const float corrEngage=1.0f-std::exp(-1.0f/(0.008f*48000.0f));
+    const float corrRelease=1.0f-std::exp(-1.0f/(0.120f*48000.0f));
+    float corrGain=1.0f;
+    for(int i=0;i<384;++i) corrGain=smoothMonoSideGain(corrGain,0.0f,corrEngage,corrRelease);
+    assert(corrGain>0.36f && corrGain<0.38f);
+    const float corrEngaged=corrGain;
+    corrGain=smoothMonoSideGain(corrGain,1.0f,corrEngage,corrRelease);
+    assert(corrGain>corrEngaged && corrGain<0.38f);
 
     // Protection engages faster than it releases, preventing threshold chatter/pumping.
     const float engage = 1.0f - std::exp(-1.0f / (0.005f * 48000.0f));
