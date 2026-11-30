@@ -707,7 +707,8 @@ assert "stratt::dsp::applyMonoSideGain(xL,xR,monoSafety);" in src
 mono_helper=(root/"src"/"mono_compatibility.h").read_text()
 assert "if (mode >= 1.5f) return 0.0f;" in mono_helper
 assert "correlation <= -threshold" in mono_helper
-assert "left = mid + side;" in mono_helper and "right = mid - side;" in mono_helper
+assert "const double mid = 0.5 * (l + r);" in mono_helper and "const double side = 0.5 * (l - r) * static_cast<double>(sideGain);" in mono_helper
+assert "left = static_cast<float>(mid + side);" in mono_helper and "right = static_cast<float>(mid - side);" in mono_helper
 valve_stage=src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)")
 mono_stage=src.index("// Mono Compatibility is the final stereo-image stage before output balance.")
 assert valve_stage < mono_stage
