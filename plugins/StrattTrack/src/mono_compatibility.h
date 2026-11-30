@@ -21,8 +21,10 @@ inline float monoCompatibilityTarget(float mode, float correlation,
 }
 
 // Scale only Side; Mid and therefore the mono fold-down remain unchanged.
+// Keep the M/S matrix in double precision until the float output boundary:
+// this is the final stereo-safety stage, where cancellation in L-R is most
+// audible on narrow/anti-phase material and should not accumulate float error.
 // Asymmetric smoothing: engage protection promptly, then restore width gently.
-// This avoids audible image pumping when the correlation estimate hovers near its threshold.
 inline float smoothMonoSideGain(float current, float target,
                                 float engageAlpha, float releaseAlpha)
 {
@@ -32,10 +34,12 @@ inline float smoothMonoSideGain(float current, float target,
 
 inline void applyMonoSideGain(float& left, float& right, float sideGain)
 {
-    const float mid = 0.5f * (left + right);
-    const float side = 0.5f * (left - right) * sideGain;
-    left = mid + side;
-    right = mid - side;
+    const double l = static_cast<double>(left);
+    const double r = static_cast<double>(right);
+    const double mid = 0.5 * (l + r);
+    const double side = 0.5 * (l - r) * static_cast<double>(sideGain);
+    left = static_cast<float>(mid + side);
+    right = static_cast<float>(mid - side);
 }
 
 } // namespace dsp
