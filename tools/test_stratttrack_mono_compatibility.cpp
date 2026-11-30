@@ -2,7 +2,7 @@
 #include "mono_compatibility.h"
 #include <cassert>
 #include <cmath>
-#include <cstdio>
+#include <cstdio>\n#include <limits>
 
 static bool near(float a, float b, float tolerance = 1.0e-6f)
 {
@@ -52,6 +52,27 @@ int main()
             assert(near(0.5f * (left + right), originalMid));
             assert(near(0.5f * (left - right),
                         0.5f * (vector[0] - vector[1]) * gain));
+        }
+    }
+
+    // Regression: nearly identical channels expose cancellation in the final
+    // L-R matrix. Compare every output against a double-precision reference.
+    for (int exponent = -20; exponent <= 20; ++exponent) {
+        const float base = std::ldexp(0.75f, exponent);
+        for (int step = 0; step < 3; ++step) {
+            const float leftIn = step == 0 ? base : -base;
+            const float rightIn = std::nextafter(leftIn,
+                step == 2 ? -std::numeric_limits<float>::infinity()
+                          : std::numeric_limits<float>::infinity());
+            for (float gain : {0.0f, 0.125f, 0.5f, 1.0f}) {
+                const double mid = 0.5 * (static_cast<double>(leftIn) + rightIn);
+                const double side = 0.5 * (static_cast<double>(leftIn) - rightIn) * gain;
+                const float expectedL = static_cast<float>(mid + side);
+                const float expectedR = static_cast<float>(mid - side);
+                float left = leftIn, right = rightIn;
+                applyMonoSideGain(left, right, gain);
+                assert(left == expectedL && right == expectedR);
+            }
         }
     }
 
