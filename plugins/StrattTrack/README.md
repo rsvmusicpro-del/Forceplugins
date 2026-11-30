@@ -1,7 +1,7 @@
-# StrattTrack 1.7.9
+# StrattTrack 1.8.0
 
-## 1.7.9 automation-aware Drive/Circuit ADAA
-The Drive/Circuit stage now accounts for the smoothed Drive value at both ends of each sample interval. When automation changes materially, a bounded five-point Gauss–Legendre integration evaluates the time-varying input/Drive trajectory, splitting at zero crossings and subdividing high-level intervals. For steady controls, the analytic rational ADAA path remains active using the interval-midpoint Drive value. The established static curve, parameter IDs/order, clean bypass and real-time safety are preserved. Regression tests compare automated intervals against an independent high-resolution Simpson reference.
+## 1.8.0 adaptive Drive/Circuit ADAA
+Drive automation now uses error-controlled five-point Gauss–Legendre integration, reusing interval estimates during recursive subdivision and splitting at input zero crossings. This avoids the previous fixed, amplitude-dependent subdivision cost on ordinary automation while retaining a bounded worst-case path for full-scale transients. The rational transfer, analytic steady-state ADAA, parameter IDs/order, clean bypass and real-time signal path are preserved. A deterministic full-range regression sweep compares the adaptive result against an independent high-resolution Simpson reference.
 
 ## 1.7.8 recursive DSP denormal hardening
 Flush sub-threshold recursive state and outputs in the shared Butterworth filters, variable-order Cleansweep cascade, Circuit ADAA history and permanent valve/DC path. Values below 1e-30 are set to exact zero only after finite-value validation; normal programme material, filter coefficients, latency and control behaviour are unchanged. A compiled impulse-tail regression checks exact-silence recovery for the shared and StrattTrack filter paths. The Airwindows Console7 stage already had its own denormal protection.
