@@ -2,6 +2,7 @@
 
 ## 1.9.2 precision stereo compatibility matrix
 The final Mono Compatibility M/S reconstruction now calculates Mid and Side products in double precision and converts back to the float audio bus only at the output boundary. This reduces avoidable rounding and cancellation in the final stereo-safety stage, especially for near-identical or near-opposite channel material. Existing mode/threshold behaviour, 5 ms engage and 100 ms release, signal order, parameters, presets, latency and host mappings are unchanged.
+The dedicated C++11 regression compares the final matrix against a double-precision reference for adjacent float samples across 41 signal exponents; it also retains the Off/Auto/Full, Mid-invariance and smoothing checks. This is a focused numerical test, not a substitute for the full native/ARM build and host-simulator validation.
 
 ## 1.9.1 precision summing for stereo and parallel paths
 The stereo input-pan matrix, M/S reconstruction, serial filter-order/wet blends, parallel compressor and Drive/Circuit blends, and mono fold-down now use double-precision products/accumulation before returning to the 32-bit audio bus. This reduces rounding error and cancellation loss at summing points while retaining the MPC/VST float interface, existing signal flow, mix laws, gain staging, parameters, presets and latency. No oversampling or hidden gain compensation is introduced; mix endpoints remain exact.
