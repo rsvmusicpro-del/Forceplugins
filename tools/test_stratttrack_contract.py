@@ -50,7 +50,9 @@ assert all("background" not in page for page in ui["pages"])
 filter_page=next(p for p in ui["pages"] if p["name"]=="FILTERS")
 assert [x["param"] for x in filter_page["controls"] if isinstance(x,dict)]==["HP Freq","LP Freq","CS HP On","CS HP Freq","CS HP Ord","CS LP On","CS LP Freq","CS LP Ord"]
 assert len(filter_page["controls"])<=16
-assert "CleansweepButterworth" in src and "csHp.set(sr_,csHp,csHpOrder)" in src and "csLp.set(sr_,csLp,csLpOrder)" in src
+assert "CleansweepButterworth" in src and "csHp.set(sr_,csHp,csHpAppliedOrder)" in src and "csLp.set(sr_,csLp,csLpAppliedOrder)" in src
+assert "csHpOrderFade_.v>=0.9999f && ch_[0].csHp.order()!=csHpOrder" in src
+assert "csLpOrderFade_.v>=0.9999f && ch_[0].csLp.order()!=csLpOrder" in src
 assert '#include "dsp/two_pole_filter.h"' in src
 assert "TwoPoleButterworth hp" in src and "TwoPoleButterworth lp" in src
 assert "for(int blockStart=0;blockStart<n;blockStart+=64)" in src
