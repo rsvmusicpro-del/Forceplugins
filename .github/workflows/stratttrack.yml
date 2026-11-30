@@ -6,8 +6,10 @@ on:
       - "plugins/StrattTrack/**"
       - "tools/test_stratttrack_contract.py"
       - "tools/test_stratttrack_biquad_denormals.cpp"
+      - "tools/test_stratttrack_filter_denormals.cpp"
       - "tools/test_ui_readout.py"
       - "tools/test_stratttrack_cleansweep.cpp"
+      - "tools/test_stratttrack_filter_denormals.cpp"
       - "tools/test_airwindows_console7.py"
       - "tools/test_strattpultek_filters.cpp"
       - "tools/test_strattpultek_valve.py"
@@ -29,6 +31,7 @@ on:
       - "plugins/StrattTrack/**"
       - "tools/test_stratttrack_contract.py"
       - "tools/test_stratttrack_cleansweep.cpp"
+      - "tools/test_stratttrack_filter_denormals.cpp"
       - "tools/test_airwindows_console7.py"
       - "tools/test_strattpultek_filters.cpp"
       - "tools/test_strattpultek_valve.py"
@@ -67,6 +70,10 @@ jobs:
         run: |
           c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iplugins/StrattTrack/src tools/test_stratttrack_biquad_denormals.cpp -o /tmp/test_stratttrack_biquad_denormals
           /tmp/test_stratttrack_biquad_denormals
+      - name: Verify recursive filter denormal tails
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_filter_denormals.cpp -o /tmp/test_stratttrack_filter_denormals
+          /tmp/test_stratttrack_filter_denormals
       - name: Verify read-only UI telemetry isolation and Q-Link layout
         run: python tools/test_ui_readout.py
       - name: Verify StrattTrack mono compatibility M/S transfer
