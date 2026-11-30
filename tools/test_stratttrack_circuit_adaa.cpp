@@ -46,6 +46,23 @@ int main(){
                 r[0],r[1],r[2],r[3],actual,expected);return 7;
         }
     }
+    // Deterministic full-range automation sweep: independently integrate the
+    // input/Drive trajectory and guard adaptive quadrature accuracy at high levels.
+    for(int i=0;i<48;++i){
+        const double x0=-64.0+static_cast<double>((i*37)%129);
+        const double x1=-64.0+static_cast<double>((i*53+17)%129);
+        const double d0=static_cast<double>((i*17)%101)/100.0;
+        const double d1=static_cast<double>((i*43+11)%101)/100.0;
+        if(std::fabs(d1-d0)<1.0e-5) continue;
+        stratt::dsp::CircuitAdaa stage;
+        stage.process(static_cast<float>(x0),static_cast<float>(d0));
+        const double actual=stage.process(static_cast<float>(x1),static_cast<float>(d1));
+        const double expected=simpsonVariable(x0,x1,d0,d1);
+        if(std::fabs(actual-expected)>2.0e-6){
+            std::fprintf(stderr,"adaptive automation mismatch x=%g->%g drive=%g->%g actual=%g expected=%g\\n",
+                x0,x1,d0,d1,actual,expected);return 8;
+        }
+    }
     for(double d:ds){stratt::dsp::CircuitAdaa s;const float x=.375f;s.process(x,static_cast<float>(d));
         const float y=s.process(x+1e-7f,static_cast<float>(d));if(!std::isfinite(y)||std::fabs(y-ref(x,d))>2e-5)return 3;}
     stratt::dsp::CircuitAdaa s;if(s.process(.375f,0)!=.375f)return 4;
