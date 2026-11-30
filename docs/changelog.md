@@ -1,3 +1,8 @@
+## StrattTrack 1.7.6
+
+- Retain double precision through RBJ resonant-boost, shelf and Butterworth coefficient design before validated float storage, reducing avoidable rounding near Nyquist.
+- Add independent response and pole-stability regressions across 8–384 kHz at the supported 0.45 × sample-rate upper design boundary.
+
 ## StrattTrack 1.7.5
 
 - Queue the latest HP/LP order request while a Cleansweep crossfade is active; keep the active filter order fixed until the 10 ms one-pole transition settles, preventing rapid automation from discarding the old shadow path and producing a level jump.
