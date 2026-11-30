@@ -4,10 +4,9 @@
 #include <cmath>
 #include <cstdio>
 
-template<class Filter, class Setup>
-static bool tailIsFlushed(Filter& filter, Setup setup, const char* name)
+template<class Filter>
+static bool tailIsFlushed(Filter& filter, const char* name)
 {
-    setup(filter);
     (void)filter.process(1.0f);
     bool reachedZero=false;
     for(int i=0;i<250000;++i) {
@@ -43,10 +42,12 @@ int main()
     if(flushDenormal(1.0e-30)!=1.0e-30 || flushDenormal(-1.0e-30)!=-1.0e-30) return 4;
 
     mpc::dsp::TwoPoleButterworth shared(mpc::dsp::TwoPoleButterworth::Mode::Lowpass);
-    if(!tailIsFlushed(shared,[](auto& f){f.setCutoff(44100.0,20.0f);},"TwoPoleButterworth")) return 5;
+    shared.setCutoff(44100.0,20.0f);
+    if(!tailIsFlushed(shared,"TwoPoleButterworth")) return 5;
 
     stratt::dsp::CleansweepButterworth cascade(stratt::dsp::CleansweepButterworth::Mode::Lowpass);
-    if(!tailIsFlushed(cascade,[](auto& f){f.set(44100.0,20.0f,2);},"CleansweepButterworth")) return 6;
+    cascade.set(44100.0,20.0f,2);
+    if(!tailIsFlushed(cascade,"CleansweepButterworth")) return 6;
 
     std::puts("StrattTrack/shared recursive DSP denormal tails flush to exact silence");
     return 0;
