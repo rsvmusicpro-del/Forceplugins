@@ -77,6 +77,10 @@ jobs:
           /tmp/test_stratttrack_filter_denormals
       - name: Verify read-only UI telemetry isolation and Q-Link layout
         run: python tools/test_ui_readout.py
+      - name: Verify StrattTrack precision summing
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iplugins/StrattTrack/src tools/test_stratttrack_summing.cpp -o /tmp/test_stratttrack_summing
+          /tmp/test_stratttrack_summing
       - name: Verify StrattTrack mono compatibility M/S transfer
         run: |
           c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iplugins/StrattTrack/src tools/test_stratttrack_mono_compatibility.cpp -o /tmp/test_stratttrack_mono_compatibility
