@@ -816,25 +816,27 @@ public:
                 else ch_[ch].circuit.reset();
                 *samples[ch]=clean+(driveWet-clean)*mix;
             }
-            // Mono Compatibility is deliberately the final stereo-image stage before Valve.
-            // Estimate correlation after all channel processing, then attenuate only Side.
-            monoCorrPowerL_+=monoCorrelationAlpha*(xL*xL-monoCorrPowerL_);
-            monoCorrPowerR_+=monoCorrelationAlpha*(xR*xR-monoCorrPowerR_);
-            monoCorrCross_+=monoCorrelationAlpha*(xL*xR-monoCorrCross_);
-            const bool monoCorrActive=monoCorrPowerL_>1.0e-9f && monoCorrPowerR_>1.0e-9f;
-            const float monoDenom=std::sqrt(std::fmax(monoCorrPowerL_*monoCorrPowerR_,1.0e-20f));
-            const float monoRho=monoCorrActive?finiteClamp(monoCorrCross_/monoDenom,-1.0f,1.0f,0.0f):0.0f;
-            const float monoSafetyTarget=stratt::dsp::monoCompatibilityTarget(
-                monoMode,monoRho,monoCorrActive,monoThreshold);
-            const float monoSafety=stratt::dsp::smoothMonoSideGain(monoSafety_.v,monoSafetyTarget,monoSafetyEngage,monoSafetyRelease);
-            monoSafety_.snap(monoSafety);
-            stratt::dsp::applyMonoSideGain(xL,xR,monoSafety);
             // Permanent, invisible valve-amplifier coloration: independent of
-            // Circuit Mix, after all tone/dynamics stages and before output gain.
+            // Circuit Mix, after all tone/dynamics stages and before final stereo safety.
             // The same ADAA triode-inspired stage is used by StrattPultek.
             for(int ch=0;ch<2;++ch)
                 *samples[ch]=ch_[ch].tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_);
-            // Output balance is applied before the final master Output gain.
+            // Mono Compatibility is the final stereo-image stage before output balance.
+            // Measure after the nonlinear valve stage so the safeguard reflects the actual output.
+                        // Mono Compatibility is deliberately the final stereo-image stage before Valve.
+                        // Estimate correlation after all channel processing, then attenuate only Side.
+                        monoCorrPowerL_+=monoCorrelationAlpha*(xL*xL-monoCorrPowerL_);
+                        monoCorrPowerR_+=monoCorrelationAlpha*(xR*xR-monoCorrPowerR_);
+                        monoCorrCross_+=monoCorrelationAlpha*(xL*xR-monoCorrCross_);
+                        const bool monoCorrActive=monoCorrPowerL_>1.0e-9f && monoCorrPowerR_>1.0e-9f;
+                        const float monoDenom=std::sqrt(std::fmax(monoCorrPowerL_*monoCorrPowerR_,1.0e-20f));
+                        const float monoRho=monoCorrActive?finiteClamp(monoCorrCross_/monoDenom,-1.0f,1.0f,0.0f):0.0f;
+                        const float monoSafetyTarget=stratt::dsp::monoCompatibilityTarget(
+                            monoMode,monoRho,monoCorrActive,monoThreshold);
+                        const float monoSafety=stratt::dsp::smoothMonoSideGain(monoSafety_.v,monoSafetyTarget,monoSafetyEngage,monoSafetyRelease);
+                        monoSafety_.snap(monoSafety);
+                        stratt::dsp::applyMonoSideGain(xL,xR,monoSafety);
+                                    // Output balance is applied before the final master Output gain.
             if(ctx.numOutputs==1) ctx.outputs[0][i]=0.5f*(xL+xR)*og;
             else {
                 if(ctx.outputs[0]) ctx.outputs[0][i]=xL*oL*og;

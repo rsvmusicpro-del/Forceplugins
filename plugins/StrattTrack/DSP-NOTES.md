@@ -390,3 +390,8 @@ The existing proportional-Q law remains defined in octave bandwidth: (BW(g)=BW_b
 ## Real-time compressor gain-reduction telemetry (1.6.1)
 
 A non-automatable, transient `Comp GR` telemetry parameter publishes the linked compressor's actual gain coefficient as a positive reduction magnitude, `GR = -20 log10(g_comp)`, clamped to 0–60 dB. It refreshes once per existing 64-frame processing chunk, not per sample; the logarithm therefore adds bounded low-rate work and no per-sample transcendental cost. The value excludes the independent gate gain and compressor makeup, so it isolates the compressor's gain computer. The parameter is appended after all existing controls and is serialized at its default rather than persisting a stale meter reading, and its DYNAMICS-page knob slot sits between Comp Release and Comp Makeup; existing parameter IDs, indices, presets, signal flow and MPC Sample knob assignments remain intact.
+
+
+## StrattTrack — post-valve Mono Compatibility safeguard
+
+Mono Compatibility now measures the 50 ms normalized correlation **after** the permanent nonlinear valve stage and attenuates Side immediately afterwards, before output balance and master gain. This closes a subtle gap in the earlier placement: a channel-wise nonlinear stage can alter the L/R relationship after an upstream mono-safety decision. The safeguard therefore responds to the signal that actually reaches the output, while preserving Mid at that final point. The 5 ms engagement / 100 ms recovery smoothing remains unchanged. Output Pan stays downstream and can intentionally alter the final mono fold-down when used away from centre. No parameter IDs, serialized state, presets, UI mappings, latency or sample-rate behavior change.

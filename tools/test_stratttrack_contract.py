@@ -668,7 +668,7 @@ for left,right in ((1.0,1.0),(0.4,-0.2),(-0.8,0.3)):
             assert abs((out_l+out_r)*0.5-mid)<1.0e-12
 print("StrattTrack stereo-image refinement checks OK")
 
-# Mono Compatibility controls are appended, live on OUTPUT and run immediately before Valve.
+# Mono Compatibility controls are appended, live on OUTPUT and run after the nonlinear Valve stage.
 assert 'addParam(mpc::choiceParam("mono_compatibility","Mono Compatibility",{"Off","Auto","Full"},0))' in src
 assert 'addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",3))' in src
 assert "stratt::dsp::smoothMonoSideGain(monoSafety_.v,monoSafetyTarget,monoSafetyEngage,monoSafetyRelease)" in src
@@ -678,10 +678,11 @@ mono_helper=(root/"src"/"mono_compatibility.h").read_text()
 assert "if (mode >= 1.5f) return 0.0f;" in mono_helper
 assert "correlation <= -threshold" in mono_helper
 assert "left = mid + side;" in mono_helper and "right = mid - side;" in mono_helper
-mono_stage=src.index("// Mono Compatibility is deliberately the final stereo-image stage before Valve.")
 valve_stage=src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)")
-assert mono_stage < valve_stage
-assert src.index("applyMonoSideGain(xL,xR,monoSafety);",mono_stage) < valve_stage
+mono_stage=src.index("// Mono Compatibility is the final stereo-image stage before output balance.")
+assert valve_stage < mono_stage
+assert src.index("applyMonoSideGain(xL,xR,monoSafety);",mono_stage) > valve_stage
+assert mono_stage < src.index("// Output balance is applied before the final master Output gain.")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Mono Compatibility","Mono Threshold","Circuit Mix","Warmth","Clarity","Out Pan","Output"]
 
 # Independent Auto transfer checks: no action above threshold, gradual Side reduction below it.
