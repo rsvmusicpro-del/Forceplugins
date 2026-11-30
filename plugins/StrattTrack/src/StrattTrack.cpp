@@ -363,6 +363,29 @@ inline float coeff(float ms,float sr) {
     ms=finiteClamp(ms,0.1f,2000.0f,10.0f);
     return std::exp(-1.0f/(0.001f*ms*sr));
 }
+// Fixed 6 dB soft knee, calculated only when rebuilding the gain-reduction LUT.
+inline float compressorGainFromRatio(float linearOver,float ratio) {
+    const float over=finiteClamp(linearOver,0.0f,1.0e12f,0.0f);
+    ratio=finiteClamp(ratio,1.0f,20.0f,1.0f);
+    const float overDb=20.0f*std::log10(std::fmax(over,1.0e-12f));
+    constexpr float kneeDb=6.0f;
+    constexpr float halfKnee=0.5f*kneeDb;
+    const float slope=1.0f-1.0f/ratio;
+    float reductionDb=0.0f;
+    if(overDb>=halfKnee) reductionDb=slope*overDb;
+    else if(overDb>-halfKnee) {
+        const float kneePosition=overDb+halfKnee;
+        reductionDb=slope*kneePosition*kneePosition/(2.0f*kneeDb);
+    }
+    return db(-reductionDb);
+}
+// Gate opening follows Attack; gate closing follows Release.
+inline float gateGainStep(float current,float target,float attackCoefficient,float releaseCoefficient) {
+    current=finiteClamp(current,0.0f,1.0f,1.0f);
+    target=finiteClamp(target,0.0f,1.0f,1.0f);
+    const float coefficient=target>current?attackCoefficient:releaseCoefficient;
+    return coefficient*current+(1.0f-coefficient)*target;
+}
 inline float panL(float p) { return std::cos((p+1.0f)*kHalfPi*0.5f); }
 inline float panR(float p) { return std::sin((p+1.0f)*kHalfPi*0.5f); }
 inline float smoothLog(float x,float t,float a){x=finiteClamp(x,1,192000,1000);t=finiteClamp(t,1,192000,x);return std::exp(std::log(x)+a*(std::log(t)-std::log(x)));}
@@ -554,9 +577,9 @@ public:
         const float outGain=db(finiteClamp(get(kOutput),-24,24,0));
         const float gateAtk=coeff(get(kGateAttack),sr_), gateRel=coeff(get(kGateRelease),sr_);
         const float compAtk=coeff(get(kCompAttack),sr_), compRel=coeff(get(kCompRelease),sr_);
-        // Gate timing belongs to its own detector; a short fixed gain slew only
-        // removes control discontinuities after the hysteretic state decision.
-        const float gateSlew=coeff(2.0f,sr_);
+        // A fast, fixed detector makes threshold decisions stable; user timing
+        // controls shape the audible gain envelope independently.
+        const float gateDetectAtk=coeff(1.0f,sr_), gateDetectRel=coeff(10.0f,sr_);
         const float cmix=finiteClamp(get(kCircuitMix)*0.01f,0,1,0);
 
         const bool phaseTargetL=getBool(kPhaseL), phaseTargetR=getBool(kPhaseR);
@@ -590,15 +613,15 @@ public:
             const float ratio=compRatio_.next(finiteClamp(get(kCompRatio),1,20,2),filterSmooth);
             const float makeup=db(compMakeupDb_.next(finiteClamp(get(kCompMakeup),0,24,0),filterSmooth));
             const float drive=drive_.next(finiteClamp(get(kDrive)*0.01f,0,1,0),filterSmooth);
+            constexpr float kCompCurveMinOver=0.5f;
             constexpr float kCompCurveMaxOver=8388608.0f;
             constexpr int kCompCurveIntervals=1024;
             if(ratio!=compRatioCached_) {
-                const float exponent=-(1.0f-1.0f/ratio);
                 for(int i=0;i<=kCompCurveIntervals;++i) {
                     const float position=static_cast<float>(i)*(1.0f/static_cast<float>(kCompCurveIntervals));
                     const float position2=position*position;
-                    const float over=1.0f+(kCompCurveMaxOver-1.0f)*position2*position2;
-                    compCurve_[i]=std::pow(over,exponent);
+                    const float over=kCompCurveMinOver+(kCompCurveMaxOver-kCompCurveMinOver)*position2*position2;
+                    compCurve_[i]=compressorGainFromRatio(over,ratio);
                 }
                 compRatioCached_=ratio;
             }
@@ -748,7 +771,7 @@ public:
             // Conventional hard-knee compressor law in the amplitude domain.
             // The fourth-power grid resolves the knee accurately and keeps the
             // ratio law valid up to 8,388,608x threshold (about +138.5 dB).
-            const float normalizedOver=finiteClamp((over-1.0f)/(kCompCurveMaxOver-1.0f),0.0f,1.0f,0.0f);
+            const float normalizedOver=finiteClamp((over-kCompCurveMinOver)/(kCompCurveMaxOver-kCompCurveMinOver),0.0f,1.0f,0.0f);
             const float curvePos=std::sqrt(std::sqrt(normalizedOver))*static_cast<float>(kCompCurveIntervals);
             const int curveIndex=static_cast<int>(curvePos);
             const float curveFrac=curvePos-static_cast<float>(curveIndex);
@@ -757,13 +780,13 @@ public:
             // Applying a second identical smoother to gain would double its timing.
             compGain_=targetComp;
             // Independent gate envelope: gate timing must not follow compressor timing.
-            const float gateEnvCoef=peak>gateDetector_?gateAtk:gateRel;
-            gateDetector_=gateEnvCoef*gateDetector_+(1.0f-gateEnvCoef)*peak;
+            const float gateDetectCoef=peak>gateDetector_?gateDetectAtk:gateDetectRel;
+            gateDetector_=gateDetectCoef*gateDetector_+(1.0f-gateDetectCoef)*peak;
             // 3 dB hysteresis prevents gate chatter around its opening threshold.
             const float gateClose=gateThreshold*db(-3.0f);
             if(gateOpen_ ? gateDetector_<gateClose : gateDetector_>gateThreshold) gateOpen_=!gateOpen_;
             const float gateTarget=gateOpen_?1.0f:gateFloor;
-            gateGain_=gateSlew*gateGain_+(1.0f-gateSlew)*gateTarget;
+            gateGain_=gateGainStep(gateGain_,gateTarget,gateAtk,gateRel);
             for(int ch=0;ch<2;++ch) {
                 *samples[ch]=*samples[ch]*gateGain_*compGain_*makeup;
                 const float clean=*samples[ch];
