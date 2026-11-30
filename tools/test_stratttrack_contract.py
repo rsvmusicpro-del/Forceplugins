@@ -148,7 +148,7 @@ assert '#include "circuit_adaa.h"' in src and "CircuitAdaa circuit;" in src
 assert "ch_[ch].circuit.process(clean,drive)" in src
 assert "simpsonVariable" in (root.parents[1]/"tools"/"test_stratttrack_circuit_adaa.cpp").read_text()
 assert "if(mix>0.0f && drive>0.0f)" in src and "else ch_[ch].circuit.reset();" in src
-assert src.index("float driveWet=clean;") < src.index("if(mix>0.0f && drive>0.0f)") < src.index("ch_[ch].circuit.process(clean,drive)") < src.index("*samples[ch]=clean+(driveWet-clean)*mix")
+assert src.index("float driveWet=clean;") < src.index("if(mix>0.0f && drive>0.0f)") < src.index("ch_[ch].circuit.process(clean,drive)") < src.index("*samples[ch]=stratt::dsp::linearBlend(clean,driveWet,mix)")
 assert any(control.get("param")=="Console Fader" for page in ui["pages"] for control in page["controls"] if isinstance(control,dict))
 assert src.index("consoleL=ch_[0].console.process") < src.index("applyPolarity(consoleL*pg,0,phaseTargetL)")
 assert "input_" not in src and "inGain" not in src and "kInput" not in src
@@ -170,7 +170,7 @@ assert "gateGain_=gateGainStep(gateGain_,gateTarget,gateAtk,gateRel);" in src
 assert "gateHoldRemaining_=gateHoldSamples;" in src
 assert "if(gateHoldRemaining_>0) --gateHoldRemaining_;" in src
 assert "compMix_.next(finiteClamp(get(kCompMix),0,100,100)*0.01f,filterSmooth)" in src
-assert "*samples[ch]=gated+(compressed-gated)*compMix;" in src
+assert "*samples[ch]=stratt::dsp::linearBlend(gated,compressed,compMix);" in src
 assert "const float gateDetectAtk=coeff(1.0f,sr_), gateDetectRel=coeff(10.0f,sr_);" in src
 
 # Independent 6 dB soft-knee reference and monotonicity checks.
@@ -192,7 +192,7 @@ for ratio in (1.0,2.0,4.0,10.0,20.0):
     gains=[soft_knee_gain(0.5*2**(i/100),ratio) for i in range(2001)]
     assert all(x>=y for x,y in zip(gains,gains[1:]))
 assert "gateClose=gateThreshold*db(-3.0f)" in src  # hysteresis
-assert "*samples[ch]=clean+(driveWet-clean)*mix" in src  # drive colour remains independently blendable
+assert "*samples[ch]=stratt::dsp::linearBlend(clean,driveWet,mix)" in src  # drive colour remains independently blendable
 assert "const float hpTarget=finiteClamp(get(kHpFreq),20,1000,20);" in src
 assert "const float lpTarget=finiteClamp(get(kLpFreq),1000,22000,22000);" in src
 assert "const float hp=smoothLog(hpFreq_.v,hpTarget,filterSmooth);" in src
@@ -339,7 +339,7 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192000.0):
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
 assert "x.version=1900;" in src
 assert "previousTubeDcInput=stratt::dsp::flushDenormal(voiced);" in src and "previousTubeDcOutput=stratt::dsp::flushDenormal(y);" in src
-assert src.index("*samples[ch]=clean+(driveWet-clean)*mix") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("ctx.outputs[0][i]=xL*oL*og;")
+assert src.index("*samples[ch]=stratt::dsp::linearBlend(clean,driveWet,mix)") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("ctx.outputs[0][i]=xL*oL*og;")
 r=math.exp(-2.0*math.pi*3.0/44100.0)
 y, x_prev = 0.0, 0.0
 for _ in range(100000):
