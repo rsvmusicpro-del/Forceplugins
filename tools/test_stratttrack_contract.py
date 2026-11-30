@@ -199,7 +199,7 @@ for control in ("gateThreshDb_", "gateRangeDb_", "compThreshDb_", "compRatio_",
                 if control + ".next(" in line or control + ".v," in line)
     assert "filterSmooth" in line, (control, line)
 for sr in (8000.0, 44100.0, 48000.0, 96000.0):
-    for host_block in (32, 64, 128, 512):
+    for host_block in (32, 64, 96, 128, 192, 256, 512):
         chunk = min(host_block, 64)
         coefficient = 1.0 - math.exp(-chunk/(0.010*sr))
         count = math.ceil(0.010*sr/chunk)
@@ -850,9 +850,9 @@ for sample_rate in (8000.0, 22050.0, 44100.0, 48000.0, 96000.0, 192000.0, 384000
     high = exact_one_pole_alpha(sample_rate, min(20000.0, 0.45*sample_rate))
     assert 0.0 < low <= high < 1.0
 
-# Every supported host callback is covered by the 64-frame processing loop,
-# including the host simulator's maximum 4096-frame buffer.
-for host_block in (32, 64, 128, 512, 1024, 2048, 4096):
+# Every MPC OS callback size and the host simulator's extended stress sizes
+# are covered by the 64-frame processing loop.
+for host_block in (32, 64, 96, 128, 192, 256, 512, 1024, 2048, 4096):
     chunks = [min(64, host_block - start) for start in range(0, host_block, 64)]
     assert sum(chunks) == host_block
     assert all(1 <= chunk <= 64 for chunk in chunks)

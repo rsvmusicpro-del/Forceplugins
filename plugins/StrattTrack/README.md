@@ -4,6 +4,12 @@
 The audio callback now processes every frame supplied by the host, including blocks up to the 4,096-frame size exercised by the host simulator. Internal DSP/control refresh remains bounded to 64-frame chunks. The VST tail declaration is changed from “no tail” to “unknown”, because the channel strip contains recursive filters and stateful dynamics/colour stages. Existing parameter IDs/order, presets, mappings, signal flow and latency remain unchanged.
 
 
+## MPC OS compatibility
+
+StrattTrack is a native **VST2 effect for standalone MPC OS**, not a desktop Windows/macOS VST. The supported installation target is MPC OS 3.10.1 or later with **Enable Enhancements** and **External Plugin Support** enabled. The build produces both `arm32` and `arm64` binaries for the corresponding MPC hardware families. As an effect, it also supports MPC Sample firmware 1.4.0 or later as a Knob FX; its six hardware controls are mapped to Output, HP Freq, LP Freq, Preamp, Drive and Circuit Mix in `plugin.json`.
+
+The host contract is stereo, non-interleaved 32-bit float, in-place processing at 44.1 kHz. The CI and host simulator now exercise every documented MPC OS callback size (32, 64, 96, 128, 192, 256 and 512 frames), plus larger blocks as defensive stress cases. The build validator checks both ARM ELF architectures, VST2 entry point, GLIBC requirements, plugin identity/UID, folder naming, skin parameter references, Q-Link mappings and `version.xml` UI compatibility. A simulator pass is not a substitute for testing on each physical MPC family; no physical-device validation is claimed here.
+
 ## 1.8.8 stereo control precision
 
 Pan L/R, Out Pan, Width, Correlation and Mono Threshold now expose three-decimal readouts; Bass Mono frequency exposes 0.1 Hz readout precision. All controls retain their existing continuous normalized host mapping, ranges, defaults, smoothing and DSP transfer. Parameter IDs/order, presets and saved-state compatibility are unchanged.

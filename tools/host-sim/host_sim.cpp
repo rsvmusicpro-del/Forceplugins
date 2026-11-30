@@ -1163,8 +1163,10 @@ static int runTest(const std::string& path, const TestOptions& opt)
     if (!main.all.nans && !main.all.infs) rep.pass("main pass: no NaN/Inf in the output");
 
     // ---- (1) block size passes ------------------------------------------------
-    rep.section("Check 1: block sizes 32, 512, 2048 and 4096 (re-prepare like the MPC)");
-    const int sizes[4] = {32, 512, 2048, 4096};
+    rep.section("Check 1: every MPC OS block size plus extended stress sizes (re-prepare like the MPC)");
+    // MPC OS offers 32, 64, 96, 128, 192, 256 and 512 frames.
+    // Larger sizes remain useful stress cases for the plugin’s chunked DSP loop.
+    const int sizes[10] = {32, 64, 96, 128, 192, 256, 512, 1024, 2048, 4096};
     for (int bs : sizes)
     {
         mpcReprepare(p, bs);
