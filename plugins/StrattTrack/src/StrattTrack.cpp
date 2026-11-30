@@ -440,7 +440,7 @@ public:
         addParam(mpc::floatParam("pt_bandwidth","PT Bandwidth",0,100,50,"%",0));
         addParam(mpc::choiceParam("pt_hf_atten_freq","PT HF Att",{"5k","10k","20k"},1));
         addParam(mpc::floatParam("pt_hf_atten","PT HF Atten",0,16,0,"dB",1));
-        addParam(mpc::floatParam("console_fader","Console Fader",0,1,0.772f,"",3));
+        addParam(mpc::floatParam("console_fader","Console Fader",0,1,0.772f,"",4));
         // Appended controls preserve every existing parameter ID and index.
         addParam(mpc::boolParam("invert_lr","Invert L-R",false));
         addParam(mpc::floatParam("width","Width",0,200,100,"%",0));
@@ -457,22 +457,22 @@ public:
         addParam(mpc::choiceParam("mono_compatibility","Mono Compatibility",{"Off","Auto","Full"},0));
         addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",0));
         // New fixed-frequency graphic EQ controls are appended after the 52 legacy slots.
-        addParam(mpc::floatParam("eq_20","20 Hz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_31_5","31.5 Hz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_50","50 Hz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_80","80 Hz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_125","125 Hz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_200","200 Hz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_315","315 Hz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_500","500 Hz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_800","800 Hz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_1250","1.25 kHz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_2000","2 kHz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_3150","3.15 kHz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_5000","5 kHz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_8000","8 kHz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_12500","12.5 kHz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_20000","20 kHz",-12,12,0,"dB",1));
+        addParam(mpc::floatParam("eq_20","20 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_31_5","31.5 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_50","50 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_80","80 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_125","125 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_200","200 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_315","315 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_500","500 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_800","800 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_1250","1.25 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_2000","2 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_3150","3.15 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_5000","5 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_8000","8 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_12500","12.5 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_20000","20 kHz",-12,12,0,"dB",2));
         // Non-automatable host telemetry: positive dB magnitude of compressor gain reduction.
         mpc::Param compGr = mpc::floatParam("comp_gr","Comp GR",0,60,0,"dB",1);
         compGr.automatable = false;
@@ -876,7 +876,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1805;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1806;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=1; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
