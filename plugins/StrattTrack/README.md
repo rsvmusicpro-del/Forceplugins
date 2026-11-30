@@ -1,4 +1,8 @@
-# StrattTrack 1.8.5
+# StrattTrack 1.8.6
+
+## 1.8.6 precision faders and parameter readout
+
+Promotes Console Fader to a dedicated unipolar horizontal film-strip fader with its precision knob overlay. All sixteen graphic-EQ faders retain continuous bipolar control and expose the precision knob overlay; their displayed gain resolution is increased from 0.1 dB to 0.01 dB. Console Fader readout precision increases from three to four decimal places. Parameter IDs, order, ranges, defaults, presets, DSP transfer and host mappings are unchanged.
 
 ## 1.8.5 gate hold and parallel compression
 
