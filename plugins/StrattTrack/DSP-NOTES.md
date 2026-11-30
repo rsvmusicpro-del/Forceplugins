@@ -1,5 +1,9 @@
 # StrattTrack tone controls (1.7.0)
 
+## Recursive biquad denormal suppression (1.7.7)
+
+After finite-value validation, the StrattTrack biquad recurrence flushes `y`, `z1` and `z2` to exact zero when their magnitude is below 1e-30. This threshold is far below the normalized audio floor and does not alter ordinary signal values or coefficient design. It prevents long decays and near-silence from leaving subnormal recursive state on ARM CPUs. The standalone helper test verifies signed subnormals, values around the threshold, finite ordinary values, NaN and infinity; the source contract test verifies that the active biquad path uses the helper.
+
 ## RBJ coefficient precision (1.7.6)
 
 Pultec resonant boost and Warmth shelves now compute frequency, trigonometric, gain and normalization intermediates in double precision before the validated float storage boundary. The filter topology and parameter behavior are unchanged. Independent response and Jury/Schur stability checks cover 8–384 kHz, including the 0.45 × sample-rate design boundary.
