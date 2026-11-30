@@ -595,7 +595,8 @@ public:
         const int csHpOrder=mpc::clamp(getInt(kCsHpOrder)+1,1,6);
         const int csLpOrder=mpc::clamp(getInt(kCsLpOrder)+1,1,6);
         const float correlationAlpha=1.0f-std::exp(-1.0f/(0.050f*sr_));
-        const float monoCorrelationAlpha=correlationAlpha;
+        // Dedicated faster estimator for the final mono safeguard; keep the general Correlation control at 50 ms.
+        const float monoCorrelationAlpha=1.0f-std::exp(-1.0f/(0.020f*sr_));
         // Engage mono protection in 5 ms; restore stereo width over 100 ms.
         // The asymmetric release prevents rapid image pumping around the Auto threshold.
         const float monoSafetyEngage=1.0f-std::exp(-1.0f/(0.005f*sr_));
@@ -881,7 +882,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1809;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1900;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {

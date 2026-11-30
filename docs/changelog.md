@@ -1,3 +1,9 @@
+## StrattTrack 1.9.0 — faster final mono-compatibility response
+
+- Give the final post-valve Mono Compatibility safeguard its own 20 ms normalized-correlation estimator; retain the general Correlation control’s 50 ms response.
+- Preserve 5 ms Side-protection engagement, 100 ms width recovery, Mid invariance and all existing controls.
+- Update plugin metadata and regression contract to version 1.9.0; no parameter IDs/order, presets, Q-Link mappings, latency or saved-state changes.
+
 ## StrattTrack 1.8.9 — complete host-block processing
 
 - Process all positive host callback frames instead of truncating at 2,048 samples; retain 64-frame internal DSP/control chunks and test host blocks through 4,096 frames.

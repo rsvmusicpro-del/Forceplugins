@@ -1,3 +1,8 @@
+# StrattTrack 1.9.0
+
+## 1.9.0 faster final mono-compatibility response
+The final Mono Compatibility safeguard now uses its own 20 ms normalized-correlation estimator, while the general Correlation control retains its established 50 ms response. This reduces the time required to detect a newly anti-correlated stereo image without changing the general stereo-width safeguard. The post-valve Side reduction still engages over 5 ms and restores width over 100 ms; Mid remains unchanged. No parameter, preset, Q-Link mapping, latency or saved-state change is introduced.
+
 # StrattTrack 1.8.9
 
 ## 1.8.9 full host-block processing and tail metadata
@@ -163,7 +168,7 @@ width range, pan law and all existing parameter IDs remain unchanged.
 
 ## Mono Compatibility (1.3.0)
 
-The OUTPUT page adds a three-mode mono-protection control. Off bypasses this additional protection. Auto monitors the 50 ms normalized L/R correlation estimate after the other channel processing and progressively reduces Side only when correlation reaches or falls below the adjustable negative threshold (0–100%, default 50% = rho −0.5); it reaches zero Side at rho −1. Full sets Side to zero immediately before the valve stage, producing a dual-mono signal at that point. The protection is smoothed over 10 ms and never alters Mid. Auto reduces correlation-related mono risk but cannot guarantee compatibility for every downstream nonlinear or time-varying process; Out Pan remains a separate downstream balance control. The existing Correlation safeguard and Bass Mono remain independent controls. The two new parameters are appended after all 50 existing parameter slots; prior IDs, presets and MPC Sample mappings retain their indices.
+The OUTPUT page adds a three-mode mono-protection control. Off bypasses this additional protection. Auto monitors a dedicated 20 ms normalized L/R correlation estimate after the permanent valve stage and progressively reduces Side only when correlation reaches or falls below the adjustable negative threshold (0–100%, default 50% = rho −0.5); it reaches zero Side at rho −1. Full sets Side to zero at the same post-valve point. Protection engages over 5 ms and restores width over 100 ms; Mid is never altered. The general Correlation control retains its independent 50 ms estimator. Auto reduces correlation-related mono risk but cannot guarantee compatibility for every downstream nonlinear or time-varying process; Out Pan remains a separate downstream balance control. The existing Correlation safeguard and Bass Mono remain independent controls. The two new parameters are appended after all 50 existing parameter slots; prior IDs, presets and MPC Sample mappings retain their indices.
 
 ## Stereo image refinements (1.2.9)
 

@@ -1,3 +1,7 @@
+## StrattTrack 1.9.0 — faster final mono-compatibility response
+
+The final Mono Compatibility safeguard now maintains a dedicated 20 ms normalized L/R correlation estimator; the general Correlation width safeguard remains at 50 ms. This shortens detection of a newly anti-correlated stereo image while keeping the existing independent 5 ms Side-gain engagement and 100 ms recovery smoothing. The estimate is taken after the permanent valve stage, so the protection evaluates the signal that reaches output balance. Mid and the mono fold-down remain invariant. No parameter IDs/order, presets, Q-Link mappings, latency, allocation or project-state changes are introduced. The dedicated time constant is checked by the static DSP contract and the complete host validation workflow.
+
 
 
 ## StrattTrack 1.8.9 — asymmetric mono-protection recovery
