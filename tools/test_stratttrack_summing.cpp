@@ -2,6 +2,7 @@
 #include <cassert>
 #include <cmath>
 #include <limits>
+#include <initializer_list>
 int main() {
  using namespace stratt::dsp;
  for(float dry:{-16.0f,-1.0f,-0.25f,0.0f,0.25f,1.0f,16.0f}) {
