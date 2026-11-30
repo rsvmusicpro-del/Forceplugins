@@ -1,4 +1,7 @@
-# StrattTrack 1.7.6
+# StrattTrack 1.7.7
+
+## 1.7.7 denormal-safe recursive filter state
+The StrattTrack biquad bank now flushes recursive delay values and outputs below 1e-30 to exact zero after finite-value validation. This prevents extremely quiet filter tails from entering IEEE-754 subnormal arithmetic on ARM processors. The threshold is over 150 dB below normalized full scale, so normal audible signal and filter coefficients are unchanged. A standalone numerical regression covers positive/negative subnormals, threshold boundaries, ordinary small signals, NaN and infinity; the plugin integration is also checked by the StrattTrack contract suite.
 
 ## 1.7.6 double-precision tone-filter design
 RBJ shelf and resonant-boost coefficient design now retain double-precision trigonometric and gain intermediates until the existing validated float-coefficient storage boundary. This reduces avoidable rounding in the Pultec resonant boost and tone shelves near the supported Nyquist limit without changing parameter ranges, topology, latency or neutral settings. Regression checks cover endpoint/centre response and pole stability from 8 to 384 kHz.

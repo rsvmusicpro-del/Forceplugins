@@ -1,3 +1,8 @@
+## StrattTrack 1.7.7
+
+- Flush subnormal recursive biquad delay state and output values below 1e-30 after finite-value checks, avoiding unnecessary ARM denormal slow paths during long decays and near-silence.
+- Add standalone numeric-boundary regression coverage and enforce integration in the StrattTrack source contract test.
+
 ## StrattTrack 1.7.6
 
 - Retain double precision through RBJ resonant-boost and shelf coefficient design before validated float storage, reducing avoidable rounding near Nyquist.
