@@ -776,6 +776,10 @@ print("StrattTrack MPC readout UI generation and fail-closed build checks OK")
 # every selectable frequency and supported host-rate boundary.
 assert "inline float onePoleLowpassAlpha(float sampleRate,float cutoff)" in src
 assert "const double alpha=std::sqrt(d*d+2.0*d)-d;" in src
+assert "const double fc=finiteClamp(cutoff,0.0f,sampleRate*0.45f,0.0f);" in src
+assert "const double omega=2.0*static_cast<double>(kPi)*fc/sr;" in src
+assert "const double d=1.0-std::cos(omega);" in src
+assert "return static_cast<float>(std::isfinite(alpha)?" in src
 assert "ptLowBoostAlpha=onePoleLowpassAlpha(sr_,ptLfF)" in src
 assert "ptLowAttenAlpha=onePoleLowpassAlpha(sr_,ptLfF*1.41421356f)" in src
 assert "ptHighAttenAlpha=onePoleLowpassAlpha(sr_,ptHfAttF)" in src
