@@ -668,6 +668,38 @@ void checkStereoControlIntegration()
 
 int main()
 {
+    // RBJ coefficient designs must retain stable, accurate responses at the
+    // supported sample-rate boundaries, including controls close to Nyquist.
+    for(double sr : {8000.0,44100.0,48000.0,96000.0,192000.0,384000.0}) {
+        const float sampleRate=static_cast<float>(sr);
+        const float edge=0.45f*sampleRate;
+        Biquad lowShelf,highShelf,resonant,hp,lp;
+        lowShelf.shelf(sampleRate,edge,6.0f,false);
+        highShelf.shelf(sampleRate,edge,-6.0f,true);
+        resonant.resonantBoost(sampleRate,edge,1.6f,18.0f);
+        hp.pass(sampleRate,edge,true);
+        lp.pass(sampleRate,edge,false);
+        const Biquad* filters[]={&lowShelf,&highShelf,&resonant,&hp,&lp};
+        for(const Biquad* filter:filters) {
+            if(!std::isfinite(filter->b0)||!std::isfinite(filter->b1)||
+               !std::isfinite(filter->b2)||!std::isfinite(filter->a1)||
+               !std::isfinite(filter->a2)||!(std::fabs(filter->a2)<1.0f)||
+               !(1.0f+filter->a1+filter->a2>1.0e-7f)||
+               !(1.0f-filter->a1+filter->a2>1.0e-7f)) {
+                std::fprintf(stderr,"unstable RBJ coefficient design at %.0f Hz\n",sr);
+                return 1;
+            }
+        }
+        if(!nearDb(responseDb(lowShelf,sr,0.0),6.0,0.015)||
+           !nearDb(responseDb(highShelf,sr,sr*0.5),-6.0,0.015)||
+           !nearDb(responseDb(resonant,sr,edge),18.0,0.02)||
+           !nearDb(responseDb(hp,sr,edge),-3.0102999566,0.015)||
+           !nearDb(responseDb(lp,sr,edge),-3.0102999566,0.015)) {
+            std::fprintf(stderr,"RBJ response precision mismatch at %.0f Hz\n",sr);
+            return 1;
+        }
+    }
+
     // Independent RBJ coefficient-response checks.
     Biquad warmLow, warmHigh, clarityLow, clarityPresence, neutral;
     warmLow.shelf(48000.0f,180.0f,1.5f,false);
