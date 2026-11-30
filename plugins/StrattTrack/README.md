@@ -1,4 +1,8 @@
-# StrattTrack 1.8.7
+# StrattTrack 1.8.8
+
+## 1.8.8 stereo control precision
+
+Pan L/R, Out Pan, Width, Correlation and Mono Threshold now expose three-decimal readouts; Bass Mono frequency exposes 0.1 Hz readout precision. All controls retain their existing continuous normalized host mapping, ranges, defaults, smoothing and DSP transfer. Parameter IDs/order, presets and saved-state compatibility are unchanged.
 
 ## 1.8.7 fine-grained control readouts
 

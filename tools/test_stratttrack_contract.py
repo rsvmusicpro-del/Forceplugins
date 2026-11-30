@@ -28,7 +28,7 @@ assert "previousDrive_" in circuit and "variableDriveAverage" in circuit
 assert "driveDelta" in circuit and "driveSegment" in circuit
 assert "adaptiveDriveSegment" in circuit and "depth>=6" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.8.7"
+assert manifest["version"]=="1.8.8"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -352,17 +352,23 @@ assert len(re.findall(r'mpc::floatParam\("(eq_[^"]+)","[^"]+",-12,12,0,"dB",2\)'
 console_fader=next(x for x in ui["pages"][0]["controls"] if isinstance(x,dict) and x.get("param")=="Console Fader")
 assert console_fader["widget"]=="fader" and console_fader["polarity"]=="unipolar" and console_fader["overlay"]=="knob"
 assert 'mpc::floatParam("console_fader","Console Fader",0,1,0.772f,"",4)' in src
-# Continuous controls remain float-mapped and expose hundredth-unit value text.
+# General continuous controls retain two-decimal value text.
 precision_ids = [
-    "output", "preamp", "pan_l", "pan_r", "lf_gain", "lm_gain", "hm_gain", "hf_gain",
+    "output", "preamp", "lf_gain", "lm_gain", "hm_gain", "hf_gain",
     "gate_thresh", "gate_range", "gate_attack", "gate_release", "comp_thresh", "comp_ratio",
-    "comp_attack", "comp_release", "comp_makeup", "drive", "circuit_mix", "out_pan",
+    "comp_attack", "comp_release", "comp_makeup", "drive", "circuit_mix",
     "pt_lf_boost", "pt_lf_atten", "pt_hf_boost", "pt_bandwidth", "pt_hf_atten",
-    "width", "correlation", "mono_threshold", "tone_warmth", "tone_clarity", "gate_hold", "comp_mix",
+    "tone_warmth", "tone_clarity", "gate_hold", "comp_mix",
 ]
 for param_id in precision_ids:
     pattern = r'addParam\(mpc::floatParam\("' + re.escape(param_id) + r'"[^\n]*,2\)\);'
     assert re.search(pattern, src), f"{param_id} must retain continuous float mapping with two-decimal display precision"
+# Stereo-image controls expose three-decimal readouts without quantizing host values.
+stereo_precision_ids = ["pan_l", "pan_r", "out_pan", "width", "correlation", "mono_threshold"]
+for param_id in stereo_precision_ids:
+    pattern = r'addParam\(mpc::floatParam\("' + re.escape(param_id) + r'"[^\n]*,3\)\);'
+    assert re.search(pattern, src), f"{param_id} must expose three-decimal stereo control precision"
+assert 'mpc::logParam("bass_mono","Bass Mono",20,400,120,"Hz",1)' in src
 assert "return min + (max - min) * norm;" in framework
 assert 'std::snprintf(buf, sizeof(buf), "%.*f", decimals, (double)plain);' in framework
 graphic_freq=[20.,31.5,50.,80.,125.,200.,315.,500.,800.,1250.,2000.,3150.,5000.,8000.,12500.,20000.]
@@ -470,9 +476,9 @@ assert [x["param"] for x in input_page["controls"] if isinstance(x,dict)]==["Pre
 assert not any(isinstance(x,dict) and x.get("param")=="Input" for x in input_page["controls"])
 assert "kInvertLR, kWidth, kCorrelation, kBassMono," in src and "kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,\n    kMonoCompatibility, kMonoThreshold," in src and "kGraphicEq01" in src and "kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kCount" in src
 assert 'addParam(mpc::boolParam("invert_lr","Invert L-R",false))' in src
-assert 'addParam(mpc::floatParam("width","Width",0,200,100,"%",2))' in src
-assert 'addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",2))' in src
-assert 'addParam(mpc::logParam("bass_mono","Bass Mono",20,400,120,"Hz",0))' in src
+assert 'addParam(mpc::floatParam("width","Width",0,200,100,"%",3))' in src
+assert 'addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",3))' in src
+assert 'addParam(mpc::logParam("bass_mono","Bass Mono",20,400,120,"Hz",1))' in src
 assert "const float mid=0.5f*(xL+xR);" in src and "const float side=0.5f*(xL-xR);" in src
 assert "const float sideSafety=1.0f-correlation*std::fmax(0.0f,-rho);" in src
 assert "bassMonoSideHp_.pass(sr_,bassFreq,true);" in src
@@ -664,7 +670,7 @@ print("StrattTrack stereo-image refinement checks OK")
 
 # Mono Compatibility controls are appended, live on OUTPUT and run immediately before Valve.
 assert 'addParam(mpc::choiceParam("mono_compatibility","Mono Compatibility",{"Off","Auto","Full"},0))' in src
-assert 'addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",2))' in src
+assert 'addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",3))' in src
 assert "monoSafety_.next(monoSafetyTarget,sampleSmooth)" in src
 assert "stratt::dsp::monoCompatibilityTarget(" in src
 assert "stratt::dsp::applyMonoSideGain(xL,xR,monoSafety);" in src
