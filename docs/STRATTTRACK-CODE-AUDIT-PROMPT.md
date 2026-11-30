@@ -43,3 +43,24 @@ Act as a senior embedded-audio/DSP engineer and AKAI MPC/Force SDK integration r
 ## Completion/reporting rules
 
 Never say a build, simulator, hardware test, commit, upload or release succeeded unless its actual result is available. Report exact commit and artifact locations, test commands and outcomes. Separate CI simulator evidence from physical MPC/Force hardware testing. Do not deploy to hardware, merge to `main`, publish a release or change unrelated branches without explicit instruction. If a required tool or test is unavailable, state that limitation and leave the work unverified rather than inventing a result.
+
+## Cold-restart addendum (2026-11-30)
+
+Before treating any prior PR, agent branch, commit message, CI badge or test report as proof, independently establish which exact source tree is being audited. Compare `feature/stratttrack` with `main` and inspect open PR heads that claim to target the feature branch. Do not copy a newer-looking branch wholesale: identify its merge base, ahead/behind counts, exact changed paths and conflict risk, then integrate only changes that belong to this plugin.
+
+### Additional failure modes that must be exercised
+
+- **Automation retargeting:** request several HP and LP order changes while the 10 ms one-pole crossfade is still active. Confirm the current old/new pair is not replaced mid-fade, the latest requested order wins after settling, and cutoff automation remains live throughout.
+- **Transition invariants:** test 1st↔6th order changes, odd/even section activation, independent HP and LP transitions, rapid reversals, reset/prepare during an active transition, and both enabled and bypassed operation.
+- **Audio continuity:** measure peak sample-to-sample discontinuity and output delta against a reference instance; do not rely only on source-text assertions or filter steady-state response.
+- **Callback variability:** run the same automation schedule across 32-, 64-, 128- and 512-frame host callbacks and verify elapsed-time behavior rather than callback-count behavior.
+- **State and host concurrency:** exercise project save/load, preset recall, transient meter publication, parameter changes during processing, worker wake/stop/destruction and host notification thread identity. Treat undocumented host thread guarantees as unknown until supported by checked-in SDK evidence.
+- **Packaging integrity:** inspect the actual ZIP contents, both ARM shared libraries, generated touch skins, Q-Link mappings, plugin.json/version.xml identity and file permissions. A successful compiler exit alone is not a deployable plugin.
+
+### Finding disposition
+
+Maintain a finding ledger with: ID, severity, certainty (confirmed / suspected / design limitation), exact source location, triggering conditions, independent reproduction, audible/host impact, root cause, correction, regression test and verification evidence. A suspected issue is not a confirmed bug. Do not broaden the patch to unrelated shared framework files without a demonstrated StrattTrack impact and a repository-authorized review path.
+
+### Final acceptance gate
+
+The feature branch is the deliverable target. Confirm its post-integration head and rerun the complete workflow on that exact head. The evidence must include the final CI run URL and conclusion, all test/build/simulator/validation/package steps, artifact identifier and digest, plus an explicit statement that physical MPC/Force hardware was or was not tested. If post-integration CI has not run, report the build as pending; do not substitute a successful run from a different branch as proof of the feature-branch head.
