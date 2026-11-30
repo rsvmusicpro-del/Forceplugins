@@ -4,6 +4,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include "dsp_numerics.h"
 namespace stratt { namespace dsp {
 class CircuitAdaa {
 public:
@@ -26,15 +27,15 @@ public:
         if(!std::isfinite(input)){reset();return 0.0f;}
         const double x=std::max(-64.0,std::min(64.0,static_cast<double>(input)));
         const double d=clampDrive(drive), k=0.22*d*(1.0+5.0*d);
-        if(k<=1.0e-12){previous_=x;hasPrevious_=true;return static_cast<float>(x);}
+        if(k<=1.0e-12){previous_=stratt::dsp::flushDenormal(x);hasPrevious_=true;return stratt::dsp::flushDenormal(static_cast<float>(x));}
         const double previous=hasPrevious_?previous_:x, delta=x-previous;
         const double scale=std::max(1.0,std::max(std::fabs(x),std::fabs(previous)));
         const double y=std::fabs(delta)<=1.0e-5*scale
             ?staticTransfer(0.5*(x+previous),d)
             :(antiderivative(x,d)-antiderivative(previous,d))/delta;
-        previous_=x;hasPrevious_=true;
+        previous_=stratt::dsp::flushDenormal(x);hasPrevious_=true;
         if(!std::isfinite(y)){reset();return 0.0f;}
-        return static_cast<float>(y);
+        return stratt::dsp::flushDenormal(static_cast<float>(y));
     }
 private:
     static double clampDrive(double d){return std::isfinite(d)?std::max(0.0,std::min(1.0,d)):0.0;}
