@@ -1,4 +1,7 @@
-# StrattTrack 1.9.2
+# StrattTrack 1.9.3
+
+## 1.9.3 neutral biquad CPU bypass
+All RBJ biquads now detect an exact unity transfer after coefficient quantization. A neutral section clears its old recursive state and bypasses the per-sample recurrence; the next non-neutral design reactivates processing. This particularly reduces work at default settings, where the 16 graphic-EQ bands and several tone/Pultec sections are flat, while preserving the existing smoothing, coefficient stability checks, audible transfer, parameters, presets and latency. Non-finite samples still fail closed and denormal inputs remain flushed.
 
 ## 1.9.2 precision stereo compatibility matrix
 The final Mono Compatibility M/S reconstruction now calculates Mid and Side products in double precision and converts back to the float audio bus only at the output boundary. This reduces avoidable rounding and cancellation in the final stereo-safety stage, especially for near-identical or near-opposite channel material. Existing mode/threshold behaviour, 5 ms engage and 100 ms release, signal order, parameters, presets, latency and host mappings are unchanged.

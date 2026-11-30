@@ -58,7 +58,7 @@ assert "previousDrive_" in circuit and "variableDriveAverage" in circuit
 assert "driveDelta" in circuit and "driveSegment" in circuit
 assert "adaptiveDriveSegment" in circuit and "depth>=6" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.2"
+assert manifest["version"]=="1.9.3"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -105,6 +105,11 @@ assert "finiteClamp(get(kGraphicEq01+band),-12.0f,12.0f,0.0f)" in src
 assert "ch_[c].graphic[band].bell(sr_,kGraphicEqFrequencies[band],graphicEqQValues[band],graphicEqGains[band]);" in src
 assert "for(int band=0;band<16;++band) x=s.graphic[band].run(x);" in src
 assert "Biquad graphic[16]" in src and "Smooth graphicEqGain_[16]" in src
+# Neutral RBJ sections are bypassed after their state is cleared; non-neutral designs reactivate them.
+assert "bool active=false;" in src
+assert "if(fb0==1.0f && fb1==fa1 && fb2==fa2)" in src
+assert "z1=z2=0.0f;" in src and "active=false;" in src and "active=true;" in src
+assert "if(!active) return std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
 assert "x.version=1900;" in src
