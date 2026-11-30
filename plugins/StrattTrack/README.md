@@ -1,4 +1,8 @@
-# StrattTrack 1.8.6
+# StrattTrack 1.8.7
+
+## 1.8.7 fine-grained control readouts
+
+Extends two-decimal value readouts across continuous gain, dynamics, pan, mix, width, tone and timing controls. Console Fader retains four decimal places and the 16 graphic-EQ faders retain 0.01 dB display resolution. The MPC host continues to send normalized floating-point parameter values; this improves displayed precision without quantizing input or changing parameter ranges/defaults, parameter IDs/order, presets, DSP transfer or automation mapping.
 
 ## 1.8.6 precision faders and parameter readout
 
