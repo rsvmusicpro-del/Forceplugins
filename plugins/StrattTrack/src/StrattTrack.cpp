@@ -544,6 +544,8 @@ public:
             const float filterSmooth=1.0f-std::exp(-static_cast<float>(blockFrames)/(0.010f*std::fmax(sr_,1.0f)));
             const bool csHpOrderChanged=csHpOrderFade_.v>=0.9999f && ch_[0].csHp.order()!=csHpOrder;
             const bool csLpOrderChanged=csLpOrderFade_.v>=0.9999f && ch_[0].csLp.order()!=csLpOrder;
+            const int csHpAppliedOrder=csHpOrderChanged?csHpOrder:ch_[0].csHp.order();
+            const int csLpAppliedOrder=csLpOrderChanged?csLpOrder:ch_[0].csLp.order();
             // Do not restart an order crossfade while it is still active: keep the
             // current transition intact and apply the latest requested order once
             // the 10 ms transition has settled. This avoids dropping the old path
@@ -633,7 +635,7 @@ public:
                 ch_[c].toneClarityPresence.bell(sr_,3200.0f,0.80f,1.75f*clarity);
                 if(csHpOrderChanged) ch_[c].csHpOld=ch_[c].csHp;
                 if(csLpOrderChanged) ch_[c].csLpOld=ch_[c].csLp;
-                ch_[c].csHp.set(sr_,csHp,csHpOrder); ch_[c].csLp.set(sr_,csLp,csLpOrder);
+                ch_[c].csHp.set(sr_,csHp,csHpAppliedOrder); ch_[c].csLp.set(sr_,csLp,csLpAppliedOrder);
             }
             if(csHpOrderChanged) csHpOrderFade_.snap(0.0f);
             if(csLpOrderChanged) csLpOrderFade_.snap(0.0f);
