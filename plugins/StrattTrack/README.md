@@ -1,8 +1,12 @@
-# StrattTrack 1.8.4
+# StrattTrack 1.8.5
+
+## 1.8.5 gate hold and parallel compression
+
+Adds an adjustable 0–250 ms Gate Hold (40 ms default) after the independent fast detector and 3 dB hysteresis, preventing short gaps and transient dips from prematurely closing the gate. Adds a 0–100% Comp Mix (100% default) for parallel/New-York compression; the gate remains active on both paths and the compressor-only GR meter remains unchanged. Both controls are appended after all existing parameters, preserving every historical ID/index, preset value, UID and MPC Sample knob assignment. The real-time path uses bounded sample-count state and smoothed linear blending.
 
 ## 1.8.4 compressor and gate dynamics refinement
 
-The compressor now uses a 6 dB soft knee with a quartic-grid gain table, preserving the 1:1 transparent setting and the selected ratio above the knee without per-sample logarithms or exponentials. The gate uses a fast independent hysteretic detector and applies its user Attack time to opening and Release time to closing; the previous fixed 2 ms gain slew no longer overrides those controls. Existing parameter IDs, ordering, defaults, stereo linking and host mappings are unchanged.
+The compressor uses a 6 dB soft knee with a quartic-grid gain table, preserving the 1:1 transparent setting and the selected ratio above the knee without per-sample logarithms or exponentials. The gate uses a fast independent hysteretic detector and applies its user Attack time to opening and Release time to closing.
 
 ## 1.8.3 graphic-EQ upper-band frequency accuracy
 The 16-band graphic EQ now keeps the nominal 20 kHz centre active at 44.1 kHz. Previously the availability check allowed it (up to 0.49 × sample rate) while the coefficient design silently clamped it to 0.45 × sample rate, shifting the band to 19.845 kHz. The EQ bandwidth/Q design and peaking biquad now share the 0.49 × sample-rate design boundary; Nyquist-limited bandwidth and the existing post-quantization Jury stability guard remain in force. Parameter IDs, ranges, presets, latency and the other EQ topologies are unchanged. The regression checks the actual 20 kHz centre and peak response at 44.1 kHz.
