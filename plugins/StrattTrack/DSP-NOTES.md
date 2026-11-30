@@ -1,5 +1,9 @@
 # StrattTrack tone controls (1.7.0)
 
+## RBJ coefficient precision (1.7.6)
+
+Pultec resonant boost, Warmth shelves and the local Butterworth biquad helper now compute frequency, trigonometric, gain and normalization intermediates in double precision before the validated float storage boundary. The filter topology and parameter behavior are unchanged. Independent response and Jury/Schur stability checks cover 8–384 kHz, including the 0.45 × sample-rate design boundary.
+
 ## Rapid Cleansweep order automation (1.7.5)
 
 HP/LP order changes are applied only when the previous old/new crossfade has settled. If another order value is requested during an active transition, the active order is held and the latest requested value is queued; this prevents the next update from replacing the shadow filter and abruptly dropping the audible blend. The existing one-pole fade uses a 10 ms time constant (rather than a fixed 10 ms completion window); cutoff automation continues during the transition, and steady-state processing cost is unchanged.
