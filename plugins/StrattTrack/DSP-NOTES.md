@@ -1,3 +1,13 @@
+## Design references
+
+The combined gate/compressor workflow takes conceptual inspiration from Airwindows **Dynamics**, which describes source-triggered gating with compression applied to the gated programme, and the parallel/New-York blending approach commonly used with compressors. The Airwindows **Gate** description also explores a negative-saturation transition toward silence; StrattTrack deliberately retains its clean gain-envelope gate rather than importing that nonlinear coloration. The Open-MPC Airwindows Collection is a useful reference for how these dynamics tools are exposed on MPC hardware. No Airwindows DSP source code is copied into these new dynamics stages; the implementation is original and follows this repository's linked-stereo, zero-latency, no-allocation audio-thread constraints.
+
+References:
+- Airwindows Dynamics: https://www.airwindows.com/dynamics/
+- Airwindows Gate: https://www.airwindows.com/gate/
+- Airwindows source repository (MIT): https://github.com/airwindows/airwindows
+- Open-MPC Airwindows Collection: https://open-mpc.github.io/p/c/airwindows-collection.html
+
 ## StrattTrack 1.8.5 — gate hold and parallel compressor blend
 
 Gate Hold adds a sample-count hold stage after the independent 1 ms attack / 10 ms release detector and 3 dB hysteresis. Once the detector has opened the gate, brief level dips below the closing threshold no longer trigger immediate attenuation: the gate waits for the selected 0–250 ms hold interval before applying the existing Gate Release envelope. The default is 40 ms. The timer is bounded by the validated sample rate, uses integer state only in the audio loop, and adds no allocation, lock or per-sample transcendental work.
