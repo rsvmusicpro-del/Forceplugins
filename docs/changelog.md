@@ -1,3 +1,8 @@
+## StrattTrack 1.7.8
+
+- Extend denormal flushing to shared Butterworth filters, the variable-order Cleansweep cascade, Circuit ADAA history and the permanent valve/DC state; audible transfer, filter coefficients and control ranges remain unchanged above the -600 dBFS threshold.
+- Add a compiled impulse-tail regression proving that recursive filters reach exact silence without retaining sub-threshold nonzero output; preserve UID, all 71 parameter identities/order, presets and MPC Sample mappings.
+
 ## StrattTrack 1.7.7
 
 - Flush subnormal recursive biquad delay state and output values below 1e-30 after finite-value checks, avoiding unnecessary ARM denormal slow paths during long decays and near-silence.
