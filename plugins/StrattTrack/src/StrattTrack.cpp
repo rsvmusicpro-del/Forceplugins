@@ -397,54 +397,54 @@ inline float ptHighAttenFrequency(int i){static const float f[]={5000,10000,2000
 class StrattTrack : public mpc::Plugin {
 public:
     StrattTrack():mpc::Plugin(makeInfo()) {
-        addParam(mpc::floatParam("output","Output",-24,24,0,"dB",1));
+        addParam(mpc::floatParam("output","Output",-24,24,0,"dB",2));
         // Retired Input slot: inert compatibility tombstone; preserve all later VST parameter indices and saved-state IDs.
         mpc::Param legacyInput=mpc::floatParam("input","Unused",0.0f,0.0f,0.0f,"",0);
         legacyInput.automatable=false;
         addParam(legacyInput);
-        addParam(mpc::floatParam("preamp","Preamp",-18,18,0,"dB",1));
+        addParam(mpc::floatParam("preamp","Preamp",-18,18,0,"dB",2));
         addParam(mpc::boolParam("phase_l","Phase L",false));
         addParam(mpc::boolParam("phase_r","Phase R",false));
-        addParam(mpc::floatParam("pan_l","Pan L",-100,100,-100,"%",0));
-        addParam(mpc::floatParam("pan_r","Pan R",-100,100,100,"%",0));
+        addParam(mpc::floatParam("pan_l","Pan L",-100,100,-100,"%",2));
+        addParam(mpc::floatParam("pan_r","Pan R",-100,100,100,"%",2));
         addParam(mpc::logParam("hp_freq","HP Freq",20,1000,20,"Hz",0));
         addParam(mpc::logParam("lp_freq","LP Freq",1000,22000,22000,"Hz",0));
         addParam(mpc::logParam("lf_freq","LF Freq",30,450,100,"Hz",0));
-        addParam(mpc::floatParam("lf_gain","LF Gain",-15,15,0,"dB",1));
+        addParam(mpc::floatParam("lf_gain","LF Gain",-15,15,0,"dB",2));
         addParam(mpc::logParam("lm_freq","LM Freq",100,2000,400,"Hz",0));
-        addParam(mpc::floatParam("lm_gain","LM Gain",-15,15,0,"dB",1));
+        addParam(mpc::floatParam("lm_gain","LM Gain",-15,15,0,"dB",2));
         addParam(mpc::floatParam("lm_q","LM Q",0.4f,4.0f,1.0f,"Q",2));
         addParam(mpc::logParam("hm_freq","HM Freq",500,8000,2500,"Hz",0));
-        addParam(mpc::floatParam("hm_gain","HM Gain",-15,15,0,"dB",1));
+        addParam(mpc::floatParam("hm_gain","HM Gain",-15,15,0,"dB",2));
         addParam(mpc::floatParam("hm_q","HM Q",0.4f,4.0f,1.0f,"Q",2));
         addParam(mpc::logParam("hf_freq","HF Freq",2000,20000,12000,"Hz",0));
-        addParam(mpc::floatParam("hf_gain","HF Gain",-15,15,0,"dB",1));
-        addParam(mpc::floatParam("gate_thresh","Gate Thresh",-80,0,-80,"dB",1));
-        addParam(mpc::floatParam("gate_range","Gate Range",0,80,60,"dB",1));
-        addParam(mpc::floatParam("gate_attack","Gate Attack",0.1f,100,1,"ms",1));
-        addParam(mpc::floatParam("gate_release","Gate Release",5,1000,120,"ms",1));
-        addParam(mpc::floatParam("comp_thresh","Comp Thresh",-40,0,0,"dB",1));
-        addParam(mpc::floatParam("comp_ratio","Comp Ratio",1,20,2," :1",1));
-        addParam(mpc::floatParam("comp_attack","Comp Attack",0.1f,100,10,"ms",1));
-        addParam(mpc::floatParam("comp_release","Comp Release",5,1000,100,"ms",1));
-        addParam(mpc::floatParam("comp_makeup","Comp Makeup",0,24,0,"dB",1));
-        addParam(mpc::floatParam("drive","Drive",0,100,0,"%",0));
-        addParam(mpc::floatParam("circuit_mix","Circuit Mix",0,100,0,"%",0));
-        addParam(mpc::floatParam("out_pan","Out Pan",-100,100,0,"%",0));
+        addParam(mpc::floatParam("hf_gain","HF Gain",-15,15,0,"dB",2));
+        addParam(mpc::floatParam("gate_thresh","Gate Thresh",-80,0,-80,"dB",2));
+        addParam(mpc::floatParam("gate_range","Gate Range",0,80,60,"dB",2));
+        addParam(mpc::floatParam("gate_attack","Gate Attack",0.1f,100,1,"ms",2));
+        addParam(mpc::floatParam("gate_release","Gate Release",5,1000,120,"ms",2));
+        addParam(mpc::floatParam("comp_thresh","Comp Thresh",-40,0,0,"dB",2));
+        addParam(mpc::floatParam("comp_ratio","Comp Ratio",1,20,2," :1",2));
+        addParam(mpc::floatParam("comp_attack","Comp Attack",0.1f,100,10,"ms",2));
+        addParam(mpc::floatParam("comp_release","Comp Release",5,1000,100,"ms",2));
+        addParam(mpc::floatParam("comp_makeup","Comp Makeup",0,24,0,"dB",2));
+        addParam(mpc::floatParam("drive","Drive",0,100,0,"%",2));
+        addParam(mpc::floatParam("circuit_mix","Circuit Mix",0,100,0,"%",2));
+        addParam(mpc::floatParam("out_pan","Out Pan",-100,100,0,"%",2));
         // Pulse Techniques EQP-1A controls appended after the original stable IDs.
         addParam(mpc::choiceParam("pt_lf_freq","PT LF Freq",{"20","30","60","100"},2));
-        addParam(mpc::floatParam("pt_lf_boost","PT LF Boost",0,13.5f,0,"dB",1));
-        addParam(mpc::floatParam("pt_lf_atten","PT LF Atten",0,17.5f,0,"dB",1));
+        addParam(mpc::floatParam("pt_lf_boost","PT LF Boost",0,13.5f,0,"dB",2));
+        addParam(mpc::floatParam("pt_lf_atten","PT LF Atten",0,17.5f,0,"dB",2));
         addParam(mpc::choiceParam("pt_hf_freq","PT HF Freq",{"3k","4k","5k","8k","10k","12k","16k"},2));
-        addParam(mpc::floatParam("pt_hf_boost","PT HF Boost",0,18,0,"dB",1));
-        addParam(mpc::floatParam("pt_bandwidth","PT Bandwidth",0,100,50,"%",0));
+        addParam(mpc::floatParam("pt_hf_boost","PT HF Boost",0,18,0,"dB",2));
+        addParam(mpc::floatParam("pt_bandwidth","PT Bandwidth",0,100,50,"%",2));
         addParam(mpc::choiceParam("pt_hf_atten_freq","PT HF Att",{"5k","10k","20k"},1));
-        addParam(mpc::floatParam("pt_hf_atten","PT HF Atten",0,16,0,"dB",1));
+        addParam(mpc::floatParam("pt_hf_atten","PT HF Atten",0,16,0,"dB",2));
         addParam(mpc::floatParam("console_fader","Console Fader",0,1,0.772f,"",4));
         // Appended controls preserve every existing parameter ID and index.
         addParam(mpc::boolParam("invert_lr","Invert L-R",false));
-        addParam(mpc::floatParam("width","Width",0,200,100,"%",0));
-        addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",0));
+        addParam(mpc::floatParam("width","Width",0,200,100,"%",2));
+        addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",2));
         addParam(mpc::logParam("bass_mono","Bass Mono",20,400,120,"Hz",0));
         // Independent second serial filter bank; disabled by default for transparent recall.
         addParam(mpc::boolParam("cs_hp_on","CS HP On",false));
@@ -455,7 +455,7 @@ public:
         addParam(mpc::choiceParam("cs_lp_order","CS LP Ord",{"1","2","3","4","5","6"},0));
         // Appended mono-protection controls preserve all existing parameter indices.
         addParam(mpc::choiceParam("mono_compatibility","Mono Compatibility",{"Off","Auto","Full"},0));
-        addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",0));
+        addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",2));
         // New fixed-frequency graphic EQ controls are appended after the 52 legacy slots.
         addParam(mpc::floatParam("eq_20","20 Hz",-12,12,0,"dB",2));
         addParam(mpc::floatParam("eq_31_5","31.5 Hz",-12,12,0,"dB",2));
@@ -479,11 +479,11 @@ public:
         compGr.transient = true;
         addParam(compGr);
         // Appended broad tone-shaping controls; neutral defaults preserve legacy audio.
-        addParam(mpc::floatParam("tone_warmth","Warmth",0,100,0,"%",0));
-        addParam(mpc::floatParam("tone_clarity","Clarity",0,100,0,"%",0));
+        addParam(mpc::floatParam("tone_warmth","Warmth",0,100,0,"%",2));
+        addParam(mpc::floatParam("tone_clarity","Clarity",0,100,0,"%",2));
         // Appended controls preserve every historical parameter index and host mapping.
-        addParam(mpc::floatParam("gate_hold","Gate Hold",0,250,40,"ms",0));
-        addParam(mpc::floatParam("comp_mix","Comp Mix",0,100,100,"%",0));
+        addParam(mpc::floatParam("gate_hold","Gate Hold",0,250,40,"ms",2));
+        addParam(mpc::floatParam("comp_mix","Comp Mix",0,100,100,"%",2));
         addProgram("Clean", {0, 0, 0, 0, 0, -100, 100, 20, 22000, 100, 0, 400, 0, 1, 2500, 0, 1, 12000, 0, -80, 60, 1, 120, 0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100});
         addProgram("Vocal", {0, 0, 0, 0, 0, -100, 100, 80, 18000, 120, 1, 350, -2, 1.2f, 3200, 2, 1.1f, 12000, 1, -45, 35, 1, 100, -18, 3, 8, 90, 2, 12, 25, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100});
     }
