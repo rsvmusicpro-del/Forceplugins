@@ -85,6 +85,8 @@ void configure(StrattTrack& plugin, bool gateEnabled)
     plugin.set(kGateRange, 60.0f);
     plugin.set(kGateAttack, 10.0f);
     plugin.set(kGateRelease, 200.0f);
+    plugin.set(kGateHold, 40.0f);
+    plugin.set(kCompMix, 100.0f);
     plugin.set(kCompThresh, 0.0f);
     plugin.set(kCompRatio, 1.0f);
     plugin.set(kCompMakeup, 0.0f);
@@ -125,11 +127,69 @@ void checkGateAttackAndRelease()
         std::exit(1);
     }
 }
+
+void checkGateHold()
+{
+    StrattTrack reference, gated;
+    configure(reference, false);
+    configure(gated, true);
+    gated.set(kGateHold, 80.0f);
+    gated.reset();
+    double phase = 0.0;
+    renderSegment(reference, gated, 48000, 0.20f, phase);
+    const RmsPair held = renderSegment(reference, gated, 4800, 0.005f, phase, 1680, 2640);
+    const double heldGain = gainRatio(held);
+    if (!std::isfinite(heldGain) || heldGain < 0.90) {
+        std::fprintf(stderr, "80 ms gate hold released too early: gain %.4f\\n", heldGain);
+        std::exit(1);
+    }
+    const RmsPair closed = renderSegment(reference, gated, 9600, 0.005f, phase, 7200, 8400);
+    const double closedGain = gainRatio(closed);
+    if (!std::isfinite(closedGain) || closedGain > 0.80) {
+        std::fprintf(stderr, "gate did not begin closing after hold: gain %.4f\\n", closedGain);
+        std::exit(1);
+    }
+}
+
+void configureParallel(StrattTrack& plugin, float mix)
+{
+    configure(plugin, false);
+    plugin.set(kGateHold, 0.0f);
+    plugin.set(kCompThresh, -20.0f);
+    plugin.set(kCompRatio, 10.0f);
+    plugin.set(kCompAttack, 1.0f);
+    plugin.set(kCompRelease, 100.0f);
+    plugin.set(kCompMix, mix);
+    plugin.reset();
+}
+
+void checkParallelCompression()
+{
+    StrattTrack dry, half, wet;
+    configureParallel(dry, 0.0f);
+    configureParallel(half, 50.0f);
+    configureParallel(wet, 100.0f);
+    double phaseDry = 0.0, phaseHalf = 0.0, phaseWet = 0.0;
+    const RmsPair dryLevel = renderSegment(dry, dry, 48000, 0.50f, phaseDry, 24000, 48000);
+    const RmsPair halfLevel = renderSegment(half, half, 48000, 0.50f, phaseHalf, 24000, 48000);
+    const RmsPair wetLevel = renderSegment(wet, wet, 48000, 0.50f, phaseWet, 24000, 48000);
+    const double dryRms = dryLevel.reference;
+    const double halfRms = halfLevel.reference;
+    const double wetRms = wetLevel.reference;
+    if (!(wetRms < dryRms * 0.60 && halfRms < dryRms * 0.90 &&
+          halfRms > wetRms * 1.10 && std::isfinite(halfRms))) {
+        std::fprintf(stderr, "parallel compressor blend mismatch: dry %.4f half %.4f wet %.4f\\n",
+                     dryRms, halfRms, wetRms);
+        std::exit(1);
+    }
+}
 } // namespace
 
 int main()
 {
     checkGateAttackAndRelease();
+    checkGateHold();
+    checkParallelCompression();
     std::puts("StrattTrack gate runtime attack/release regression: PASS");
     return 0;
 }
