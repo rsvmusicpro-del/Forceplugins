@@ -1,13 +1,17 @@
 // Antiderivative antialiasing for StrattTrack's Drive/Circuit saturator.
-// The static transfer preserves the previous rational curve; ADAA evaluates
-// its interval average without oversampling, allocation or sample-rate latency.
+// The static transfer preserves the established rational curve. Drive automation
+// is integrated over both the input and smoothed parameter trajectory.
+// Adaptive Gauss-Legendre integration bounds automation cost while retaining
+// accuracy for large signal/parameter excursions.
+// SPDX-License-Identifier: MIT
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include "dsp_numerics.h"
 namespace stratt { namespace dsp {
 class CircuitAdaa {
 public:
-    void reset(){previous_=0.0;hasPrevious_=false;}
+    void reset(){previous_=0.0;previousDrive_=0.0;hasPrevious_=false;}
     static double staticTransfer(double x,double drive){
         const double d=clampDrive(drive), k=0.22*d*(1.0+5.0*d);
         return x/(1.0+k*std::fabs(x));
@@ -25,19 +29,85 @@ public:
     float process(float input,float drive){
         if(!std::isfinite(input)){reset();return 0.0f;}
         const double x=std::max(-64.0,std::min(64.0,static_cast<double>(input)));
-        const double d=clampDrive(drive), k=0.22*d*(1.0+5.0*d);
-        if(k<=1.0e-12){previous_=x;hasPrevious_=true;return static_cast<float>(x);}
-        const double previous=hasPrevious_?previous_:x, delta=x-previous;
-        const double scale=std::max(1.0,std::max(std::fabs(x),std::fabs(previous)));
-        const double y=std::fabs(delta)<=1.0e-5*scale
-            ?staticTransfer(0.5*(x+previous),d)
-            :(antiderivative(x,d)-antiderivative(previous,d))/delta;
-        previous_=x;hasPrevious_=true;
+        const double d=clampDrive(drive);
+        if(!hasPrevious_){
+            previous_=stratt::dsp::flushDenormal(x);
+            previousDrive_=d;
+            hasPrevious_=true;
+            return stratt::dsp::flushDenormal(static_cast<float>(staticTransfer(x,d)));
+        }
+        const double driveDelta=d-previousDrive_;
+        const double driveScale=std::max(1.0,std::max(std::fabs(d),std::fabs(previousDrive_)));
+        double y;
+        if(std::fabs(driveDelta)>1.0e-5*driveScale){
+            // Integrate the time-varying transfer with adaptive 5-point
+            // Gauss-Legendre quadrature. Split at x=0, where |x| changes branch.
+            y=variableDriveAverage(previous_,x,previousDrive_,d);
+        }else{
+            // Midpoint Drive removes first-order automation bias while retaining
+            // the analytic, low-cost ADAA path for steady controls.
+            const double intervalDrive=0.5*(d+previousDrive_);
+            const double k=0.22*intervalDrive*(1.0+5.0*intervalDrive);
+            if(k<=1.0e-12) y=x; // exact clean transfer when both endpoints are bypassed
+            else{
+                const double delta=x-previous_;
+                const double scale=std::max(1.0,std::max(std::fabs(x),std::fabs(previous_)));
+                y=std::fabs(delta)<=1.0e-5*scale
+                    ?staticTransfer(0.5*(x+previous_),intervalDrive)
+                    :(antiderivative(x,intervalDrive)-antiderivative(previous_,intervalDrive))/delta;
+            }
+        }
+        previous_=stratt::dsp::flushDenormal(x);
+        previousDrive_=d;
         if(!std::isfinite(y)){reset();return 0.0f;}
-        return static_cast<float>(y);
+        return stratt::dsp::flushDenormal(static_cast<float>(y));
     }
 private:
     static double clampDrive(double d){return std::isfinite(d)?std::max(0.0,std::min(1.0,d)):0.0;}
+    static double driveSegment(double x0,double dx,double d0,double dd,double ta,double tb){
+        static const double nodes[5]={0.0,0.53846931010568309104,-0.53846931010568309104,
+                                      0.90617984593866399280,-0.90617984593866399280};
+        static const double weights[5]={0.56888888888888888889,0.47862867049936646804,
+                                        0.47862867049936646804,0.23692688505618908751,
+                                        0.23692688505618908751};
+        const double mid=0.5*(ta+tb), half=0.5*(tb-ta);
+        double sum=0.0;
+        for(int i=0;i<5;++i){
+            const double t=mid+half*nodes[i];
+            sum+=weights[i]*staticTransfer(x0+t*dx,d0+t*dd);
+        }
+        return half*sum;
+    }
+    static double adaptiveDriveSegment(double x0,double dx,double d0,double dd,
+                                       double ta,double tb,double coarse,int depth){
+        const double mid=0.5*(ta+tb);
+        const double left=driveSegment(x0,dx,d0,dd,ta,mid);
+        const double right=driveSegment(x0,dx,d0,dd,mid,tb);
+        const double fine=left+right;
+        const double xa=x0+ta*dx, xb=x0+tb*dx;
+        const double tolerance=1.0e-9*(tb-ta)*
+            std::max(1.0,std::max(std::fabs(xa),std::fabs(xb)));
+        // At depth six, one interval evaluates at most 1,275 transfers: 1,270
+        // in recursive refinements plus its initial coarse estimate. A zero-crossing
+        // split can require two intervals, so the true worst case is 2,550 per channel.
+        if(depth>=6 || std::fabs(fine-coarse)<=tolerance) return fine;
+        return adaptiveDriveSegment(x0,dx,d0,dd,ta,mid,left,depth+1)+
+               adaptiveDriveSegment(x0,dx,d0,dd,mid,tb,right,depth+1);
+    }
+    static double variableDriveAverage(double x0,double x1,double d0,double d1){
+        const double dx=x1-x0, dd=d1-d0;
+        // Splitting at the transfer's |x| cusp improves convergence without
+        // subdividing ordinary low-level automation into a fixed number of slices.
+        if((x0<0.0 && x1>0.0)||(x0>0.0 && x1<0.0)){
+            const double crossing=-x0/dx;
+            return adaptiveDriveSegment(x0,dx,d0,dd,0.0,crossing,
+                       driveSegment(x0,dx,d0,dd,0.0,crossing),0)+
+                   adaptiveDriveSegment(x0,dx,d0,dd,crossing,1.0,
+                       driveSegment(x0,dx,d0,dd,crossing,1.0),0);
+        }
+        return adaptiveDriveSegment(x0,dx,d0,dd,0.0,1.0,
+            driveSegment(x0,dx,d0,dd,0.0,1.0),0);
+    }
     // frexp range reduction keeps |t| <= 1/3; atanh terms through t^13
     // approximate log1p to better than 1.3e-8 across the supported range.
     static double fastLog1p(double z){
@@ -47,6 +117,7 @@ private:
             +t2*(1.0/9.0+t2*(1.0/11.0+t2*(1.0/13.0)))))));
         return static_cast<double>(e)*0.69314718055994530942+lm;
     }
-    double previous_=0.0; bool hasPrevious_=false;
+    double previous_=0.0,previousDrive_=0.0;
+    bool hasPrevious_=false;
 };
 }} // namespace stratt::dsp

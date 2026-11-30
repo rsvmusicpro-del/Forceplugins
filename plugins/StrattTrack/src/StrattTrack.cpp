@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Signal flow: Airwindows Console7 input stage -> preamp -> L/R polarity -> dual input pan ->
 // HP/LP -> serial Cleansweep HP/LP -> Pulse Techniques EQP-1A curve model -> fixed 16-band graphic EQ -> gate ->
-// compressor -> user-controlled drive colour -> Mono Compatibility -> permanent
-// invisible ADAA valve stage -> output balance -> tone-neutral master Output gain.
+// compressor -> user-controlled drive colour -> permanent invisible ADAA valve stage ->
+// Mono Compatibility -> output balance -> tone-neutral master Output gain.
 //
 // All clean stages use linear gain and stable cookbook biquads. The Drive/Circuit
 // control affects only its own parallel colour path; the fixed valve stage is
@@ -14,9 +14,17 @@
 #include "dsp/two_pole_filter.h"
 #include "cleansweep_cascade.h"
 #include "circuit_adaa.h"
+#include "mono_compatibility.h"
 #include "dsp/airwindows_console7.h"
+#include "dsp_numerics.h"
+#include "dsp_summing.h"
+#include <atomic>
+#include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstdio>
+#include <mutex>
+#include <thread>
 
 namespace {
 enum P {
@@ -32,7 +40,7 @@ enum P {
     kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,
     kMonoCompatibility, kMonoThreshold,
     kGraphicEq01, kGraphicEq02, kGraphicEq03, kGraphicEq04, kGraphicEq05, kGraphicEq06, kGraphicEq07, kGraphicEq08,
-    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kCount
+    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kCount
 };
 static const float kGraphicEqFrequencies[16] = {20.0f,31.5f,50.0f,80.0f,125.0f,200.0f,315.0f,500.0f,800.0f,1250.0f,2000.0f,3150.0f,5000.0f,8000.0f,12500.0f,20000.0f};
 // Local fractional-octave widths derived from geometric midpoints between adjacent centres.
@@ -50,12 +58,26 @@ inline float db(float x) { return std::pow(10.0f, x*0.05f); }
 inline float finiteClamp(float x,float lo,float hi,float fallback) {
     return std::isfinite(x) ? mpc::clamp(x,lo,hi) : fallback;
 }
+ // Exact digital -3 dB corner for y[n]=a*x[n]+(1-a)*y[n-1].
+ // The exponential approximation increasingly shifts high-frequency shelves
+ // upward as the requested corner approaches Nyquist.
+ inline float onePoleLowpassAlpha(float sampleRate,float cutoff) {
+     if(!std::isfinite(sampleRate)||sampleRate<=0.0f) return 0.0f;
+     const double sr=sampleRate;
+     const double fc=finiteClamp(cutoff,0.0f,sampleRate*0.45f,0.0f);
+     const double omega=2.0*static_cast<double>(kPi)*fc/sr;
+     const double d=1.0-std::cos(omega);
+     const double alpha=std::sqrt(d*d+2.0*d)-d;
+     return static_cast<float>(std::isfinite(alpha)?std::fmax(0.0,std::fmin(1.0,alpha)):0.0);
+ }
 // Smooth proportional-Q law expressed as bandwidth in octaves. Small moves stay broad;
 // full-scale moves converge on each band's actual fractional-octave spacing.
 inline float graphicEqBandwidth(float gainDb,int band,float sr,float frequency) {
     const float amount=finiteClamp(std::fabs(gainDb)/12.0f,0.0f,1.0f,0.0f);
     const float focus=amount*amount*(3.0f-2.0f*amount);
-    const float fc=finiteClamp(frequency,10.0f,sr*0.45f,1000.0f);
+    // Match the graphic-band availability limit below: do not shift an
+    // otherwise representable 20 kHz band down to 0.45 * sample rate.
+    const float fc=finiteClamp(frequency,10.0f,sr*0.49f,1000.0f);
     const float available=2.0f*std::log2((0.5f*sr)/fc);
     const float limit=finiteClamp(available,0.05f,2.0f,0.667f);
     const float broad=std::fmin(kGraphicEqBroadBandwidthOctaves,limit);
@@ -64,7 +86,7 @@ inline float graphicEqBandwidth(float gainDb,int band,float sr,float frequency) 
 }
 // RBJ's exact bilinear-transform bandwidth relation: 1/Q = 2*sinh((ln2/2)*BW*w0/sin(w0)).
 inline float graphicEqQ(float sr,float frequency,float bandwidthOctaves) {
-    const float fc=finiteClamp(frequency,10.0f,sr*0.45f,1000.0f);
+    const float fc=finiteClamp(frequency,10.0f,sr*0.49f,1000.0f);
     // Keep the bilinear-transform inversion in double precision: the upper
     // bands operate close to Nyquist, where float cancellation in sin(w0)
     // needlessly perturbs the adaptive bandwidth and pole locations.
@@ -90,6 +112,7 @@ struct Smooth {
 };
 struct Biquad {
     float b0=1,b1=0,b2=0,a1=0,a2=0,z1=0,z2=0;
+    bool active=false;
     // Normalize in double precision, then apply the second-order Jury/Schur
     // stability conditions to the coefficients that will actually be stored.
     // Invalid designs leave the last known-good coefficients untouched.
@@ -102,10 +125,23 @@ struct Biquad {
         if(!std::isfinite(fb0)||!std::isfinite(fb1)||!std::isfinite(fb2)||
            !std::isfinite(fa1)||!std::isfinite(fa2)||
            !(std::fabs(fa2)<1.0f && (1.0f+fa1+fa2)>1.0e-7f && (1.0f-fa1+fa2)>1.0e-7f)) return;
+        // Exact unity sections are common at neutral EQ/tone settings. Retire
+        // their recurrence and clear stale memory so the sample loop can bypass
+        // them entirely; any later non-neutral coefficient design reactivates it.
+        if(fb0==1.0f && fb1==fa1 && fb2==fa2) {
+            b0=1.0f; b1=b2=a1=a2=0.0f;
+            z1=z2=0.0f;
+            active=false;
+            return;
+        }
         b0=fb0; b1=fb1; b2=fb2; a1=fa1; a2=fa2;
+        active=true;
     }
     void bell(float sr,float f,float q,float gainDb) {
-        f=finiteClamp(f,10.0f,sr*0.45f,1000.0f);
+        // 0.49 * Fs retains valid upper graphic-EQ centres (notably 20 kHz
+        // at 44.1 kHz); the Nyquist-limited bandwidth and Jury guard keep the
+        // resulting digital section bounded and stable.
+        f=finiteClamp(f,10.0f,sr*0.49f,1000.0f);
         q=finiteClamp(q,0.25f,8.0f,0.7071f);
         gainDb=finiteClamp(gainDb,-24.0f,24.0f,0.0f);
         const double A=std::pow(10.0,static_cast<double>(gainDb)/40.0);
@@ -117,16 +153,24 @@ struct Biquad {
     void resonantBoost(float sr,float f,float q,float gainDb) {
         f=finiteClamp(f,10.0f,sr*0.45f,1000.0f);
         q=finiteClamp(q,0.25f,8.0f,0.7071f);
-        const float w=2.0f*kPi*f/sr, c=std::cos(w), s=std::sin(w);
-        const float alpha=s/(2.0f*q), a0=1.0f+alpha, a1=-2.0f*c, a2=1.0f-alpha;
-        const float branch=std::pow(10.0f,gainDb/20.0f)-1.0f;
+        // Keep the entire resonant branch design in double precision. This
+        // matters most for the upper Pultec bands near Nyquist, where float
+        // trigonometry and normalization needlessly perturb the pole locations.
+        const double w=2.0*static_cast<double>(kPi)*static_cast<double>(f)/static_cast<double>(sr);
+        const double c=std::cos(w), s=std::sin(w);
+        const double alpha=s/(2.0*static_cast<double>(q));
+        const double a0=1.0+alpha, a1=-2.0*c, a2=1.0-alpha;
+        const double branch=std::pow(10.0,static_cast<double>(gainDb)/20.0)-1.0;
         set(a0+branch*alpha,a1,a2-branch*alpha,a0,a1,a2);
     }
     void shelf(float sr,float f,float gainDb,bool high) {
         f=finiteClamp(f,10.0f,sr*0.45f,1000.0f);
-        const float A=std::pow(10.0f,gainDb/40.0f);
-        const float w=2.0f*kPi*f/sr, c=std::cos(w), s=std::sin(w);
-        const float alpha=s*0.5f*1.41421356237f, beta=2.0f*std::sqrt(A)*alpha;
+        // RBJ shelf coefficients are designed in double precision and only
+        // quantized once by set(), matching the bell-filter stability path.
+        const double A=std::pow(10.0,static_cast<double>(gainDb)/40.0);
+        const double w=2.0*static_cast<double>(kPi)*static_cast<double>(f)/static_cast<double>(sr);
+        const double c=std::cos(w), s=std::sin(w);
+        const double alpha=s*0.5*1.4142135623730951, beta=2.0*std::sqrt(A)*alpha;
         if (!high)
             set(A*((A+1)-(A-1)*c+beta),2*A*((A-1)-(A+1)*c),
                 A*((A+1)-(A-1)*c-beta),(A+1)+(A-1)*c+beta,
@@ -144,10 +188,15 @@ struct Biquad {
         else set((1-c)*0.5f,1-c,(1-c)*0.5f,1+alpha,-2*c,1-alpha);
     }
     float run(float x) {
+        if(!active) return std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;
         const float y=b0*x+z1;
         z1=b1*x-a1*y+z2; z2=b2*x-a2*y;
         if(!std::isfinite(y)||!std::isfinite(z1)||!std::isfinite(z2)){z1=z2=0;return 0;}
-        return y;
+        // Flush recursive tails far below the audio floor: ARM CPUs can otherwise
+        // pay a disproportionate cost when biquad memories enter subnormal range.
+        z1=stratt::dsp::flushDenormal(z1);
+        z2=stratt::dsp::flushDenormal(z2);
+        return stratt::dsp::flushDenormal(y);
     }
     void reset(){z1=z2=0;}
 };
@@ -202,10 +251,10 @@ static inline double softClipTransfer(double x, double asymmetry)
     return shaped + asymmetry * shaped * shaped;
 }
 
-constexpr double kTriodeBlend=0.28;
+constexpr double kTriodeBlend=0.32;
 constexpr double kMediumMuScale=1.18;
-constexpr double kHighMuAsymmetry=0.032;
-constexpr double kMediumMuAsymmetry=0.060;
+constexpr double kHighMuAsymmetry=0.042;
+constexpr double kMediumMuAsymmetry=0.074;
 
 // Normalized ECC83-like high-mu + 6SN7-like medium-mu curve blend.
 static inline double tubeTransfer(double x)
@@ -279,6 +328,7 @@ struct Channel {
     mpc::dsp::TwoPoleButterworth hp{mpc::dsp::TwoPoleButterworth::Mode::Highpass};
     mpc::dsp::TwoPoleButterworth lp{mpc::dsp::TwoPoleButterworth::Mode::Lowpass};
     Biquad graphic[16],ptHighBoost,ptLfInteraction;
+    Biquad toneWarmthLow,toneWarmthHigh,toneClarityLow,toneClarityPresence;
     stratt::dsp::Console7Channel console;
     stratt::dsp::CircuitAdaa circuit;
     stratt::dsp::CleansweepButterworth csHp{stratt::dsp::CleansweepButterworth::Mode::Highpass};
@@ -292,6 +342,7 @@ struct Channel {
     float previousTubeDcInput=0.0f, previousTubeDcOutput=0.0f;
     void reset(){console.reset();circuit.reset();hp.reset();lp.reset();csHp.reset();csHpOld.reset();csLp.reset();csLpOld.reset();for(int i=0;i<16;++i) graphic[i].reset();
         ptHighBoost.reset();ptLfInteraction.reset();
+        toneWarmthLow.reset();toneWarmthHigh.reset();toneClarityLow.reset();toneClarityPresence.reset();
         ptLowBoostState=ptLowAttenState=ptHighAttenState=0;
         previousTubeInput=previousTubeColor=previousTubeDcInput=previousTubeDcOutput=0.0f;
         hasPreviousTubeInput=false;}
@@ -309,21 +360,44 @@ struct Channel {
         const float driven=x*tubeDrive;
         const float previous=hasPreviousTubeInput?previousTubeInput:driven;
         const float shaped=adaaTube(driven,previous)/tubeDrive;
-        previousTubeInput=driven;
+        previousTubeInput=stratt::dsp::flushDenormal(driven);
         hasPreviousTubeInput=true;
         // Filter only the nonlinear residual; preserve the unity small-signal path.
         const float color=shaped-x;
-        previousTubeColor+=hfAlpha*(color-previousTubeColor);
+        previousTubeColor=stratt::dsp::flushDenormal(previousTubeColor+hfAlpha*(color-previousTubeColor));
         const float voiced=x+0.72f*previousTubeColor+0.28f*color;
         const float y=voiced-previousTubeDcInput+pole*previousTubeDcOutput;
-        previousTubeDcInput=voiced;
-        previousTubeDcOutput=y;
-        return y;
+        previousTubeDcInput=stratt::dsp::flushDenormal(voiced);
+        previousTubeDcOutput=stratt::dsp::flushDenormal(y);
+        return stratt::dsp::flushDenormal(y);
     }
 };
 inline float coeff(float ms,float sr) {
     ms=finiteClamp(ms,0.1f,2000.0f,10.0f);
     return std::exp(-1.0f/(0.001f*ms*sr));
+}
+// Fixed 6 dB soft knee, calculated only when rebuilding the gain-reduction LUT.
+inline float compressorGainFromRatio(float linearOver,float ratio) {
+    const float over=finiteClamp(linearOver,0.0f,1.0e12f,0.0f);
+    ratio=finiteClamp(ratio,1.0f,20.0f,1.0f);
+    const float overDb=20.0f*std::log10(std::fmax(over,1.0e-12f));
+    constexpr float kneeDb=6.0f;
+    constexpr float halfKnee=0.5f*kneeDb;
+    const float slope=1.0f-1.0f/ratio;
+    float reductionDb=0.0f;
+    if(overDb>=halfKnee) reductionDb=slope*overDb;
+    else if(overDb>-halfKnee) {
+        const float kneePosition=overDb+halfKnee;
+        reductionDb=slope*kneePosition*kneePosition/(2.0f*kneeDb);
+    }
+    return db(-reductionDb);
+}
+// Gate opening follows Attack; gate closing follows Release.
+inline float gateGainStep(float current,float target,float attackCoefficient,float releaseCoefficient) {
+    current=finiteClamp(current,0.0f,1.0f,1.0f);
+    target=finiteClamp(target,0.0f,1.0f,1.0f);
+    const float coefficient=target>current?attackCoefficient:releaseCoefficient;
+    return coefficient*current+(1.0f-coefficient)*target;
 }
 inline float panL(float p) { return std::cos((p+1.0f)*kHalfPi*0.5f); }
 inline float panR(float p) { return std::sin((p+1.0f)*kHalfPi*0.5f); }
@@ -336,55 +410,55 @@ inline float ptHighAttenFrequency(int i){static const float f[]={5000,10000,2000
 class StrattTrack : public mpc::Plugin {
 public:
     StrattTrack():mpc::Plugin(makeInfo()) {
-        addParam(mpc::floatParam("output","Output",-24,24,0,"dB",1));
+        addParam(mpc::floatParam("output","Output",-24,24,0,"dB",2));
         // Retired Input slot: inert compatibility tombstone; preserve all later VST parameter indices and saved-state IDs.
         mpc::Param legacyInput=mpc::floatParam("input","Unused",0.0f,0.0f,0.0f,"",0);
         legacyInput.automatable=false;
         addParam(legacyInput);
-        addParam(mpc::floatParam("preamp","Preamp",-18,18,0,"dB",1));
+        addParam(mpc::floatParam("preamp","Preamp",-18,18,0,"dB",2));
         addParam(mpc::boolParam("phase_l","Phase L",false));
         addParam(mpc::boolParam("phase_r","Phase R",false));
-        addParam(mpc::floatParam("pan_l","Pan L",-100,100,-100,"%",0));
-        addParam(mpc::floatParam("pan_r","Pan R",-100,100,100,"%",0));
+        addParam(mpc::floatParam("pan_l","Pan L",-100,100,-100,"%",3));
+        addParam(mpc::floatParam("pan_r","Pan R",-100,100,100,"%",3));
         addParam(mpc::logParam("hp_freq","HP Freq",20,1000,20,"Hz",0));
         addParam(mpc::logParam("lp_freq","LP Freq",1000,22000,22000,"Hz",0));
         addParam(mpc::logParam("lf_freq","LF Freq",30,450,100,"Hz",0));
-        addParam(mpc::floatParam("lf_gain","LF Gain",-15,15,0,"dB",1));
+        addParam(mpc::floatParam("lf_gain","LF Gain",-15,15,0,"dB",2));
         addParam(mpc::logParam("lm_freq","LM Freq",100,2000,400,"Hz",0));
-        addParam(mpc::floatParam("lm_gain","LM Gain",-15,15,0,"dB",1));
+        addParam(mpc::floatParam("lm_gain","LM Gain",-15,15,0,"dB",2));
         addParam(mpc::floatParam("lm_q","LM Q",0.4f,4.0f,1.0f,"Q",2));
         addParam(mpc::logParam("hm_freq","HM Freq",500,8000,2500,"Hz",0));
-        addParam(mpc::floatParam("hm_gain","HM Gain",-15,15,0,"dB",1));
+        addParam(mpc::floatParam("hm_gain","HM Gain",-15,15,0,"dB",2));
         addParam(mpc::floatParam("hm_q","HM Q",0.4f,4.0f,1.0f,"Q",2));
         addParam(mpc::logParam("hf_freq","HF Freq",2000,20000,12000,"Hz",0));
-        addParam(mpc::floatParam("hf_gain","HF Gain",-15,15,0,"dB",1));
-        addParam(mpc::floatParam("gate_thresh","Gate Thresh",-80,0,-80,"dB",1));
-        addParam(mpc::floatParam("gate_range","Gate Range",0,80,60,"dB",1));
-        addParam(mpc::floatParam("gate_attack","Gate Attack",0.1f,100,1,"ms",1));
-        addParam(mpc::floatParam("gate_release","Gate Release",5,1000,120,"ms",1));
-        addParam(mpc::floatParam("comp_thresh","Comp Thresh",-40,0,0,"dB",1));
-        addParam(mpc::floatParam("comp_ratio","Comp Ratio",1,20,2," :1",1));
-        addParam(mpc::floatParam("comp_attack","Comp Attack",0.1f,100,10,"ms",1));
-        addParam(mpc::floatParam("comp_release","Comp Release",5,1000,100,"ms",1));
-        addParam(mpc::floatParam("comp_makeup","Comp Makeup",0,24,0,"dB",1));
-        addParam(mpc::floatParam("drive","Drive",0,100,0,"%",0));
-        addParam(mpc::floatParam("circuit_mix","Circuit Mix",0,100,0,"%",0));
-        addParam(mpc::floatParam("out_pan","Out Pan",-100,100,0,"%",0));
+        addParam(mpc::floatParam("hf_gain","HF Gain",-15,15,0,"dB",2));
+        addParam(mpc::floatParam("gate_thresh","Gate Thresh",-80,0,-80,"dB",2));
+        addParam(mpc::floatParam("gate_range","Gate Range",0,80,60,"dB",2));
+        addParam(mpc::floatParam("gate_attack","Gate Attack",0.1f,100,1,"ms",2));
+        addParam(mpc::floatParam("gate_release","Gate Release",5,1000,120,"ms",2));
+        addParam(mpc::floatParam("comp_thresh","Comp Thresh",-40,0,0,"dB",2));
+        addParam(mpc::floatParam("comp_ratio","Comp Ratio",1,20,2," :1",2));
+        addParam(mpc::floatParam("comp_attack","Comp Attack",0.1f,100,10,"ms",2));
+        addParam(mpc::floatParam("comp_release","Comp Release",5,1000,100,"ms",2));
+        addParam(mpc::floatParam("comp_makeup","Comp Makeup",0,24,0,"dB",2));
+        addParam(mpc::floatParam("drive","Drive",0,100,0,"%",2));
+        addParam(mpc::floatParam("circuit_mix","Circuit Mix",0,100,0,"%",2));
+        addParam(mpc::floatParam("out_pan","Out Pan",-100,100,0,"%",3));
         // Pulse Techniques EQP-1A controls appended after the original stable IDs.
         addParam(mpc::choiceParam("pt_lf_freq","PT LF Freq",{"20","30","60","100"},2));
-        addParam(mpc::floatParam("pt_lf_boost","PT LF Boost",0,13.5f,0,"dB",1));
-        addParam(mpc::floatParam("pt_lf_atten","PT LF Atten",0,17.5f,0,"dB",1));
+        addParam(mpc::floatParam("pt_lf_boost","PT LF Boost",0,13.5f,0,"dB",2));
+        addParam(mpc::floatParam("pt_lf_atten","PT LF Atten",0,17.5f,0,"dB",2));
         addParam(mpc::choiceParam("pt_hf_freq","PT HF Freq",{"3k","4k","5k","8k","10k","12k","16k"},2));
-        addParam(mpc::floatParam("pt_hf_boost","PT HF Boost",0,18,0,"dB",1));
-        addParam(mpc::floatParam("pt_bandwidth","PT Bandwidth",0,100,50,"%",0));
+        addParam(mpc::floatParam("pt_hf_boost","PT HF Boost",0,18,0,"dB",2));
+        addParam(mpc::floatParam("pt_bandwidth","PT Bandwidth",0,100,50,"%",2));
         addParam(mpc::choiceParam("pt_hf_atten_freq","PT HF Att",{"5k","10k","20k"},1));
-        addParam(mpc::floatParam("pt_hf_atten","PT HF Atten",0,16,0,"dB",1));
-        addParam(mpc::floatParam("console_fader","Console Fader",0,1,0.772f,"",3));
+        addParam(mpc::floatParam("pt_hf_atten","PT HF Atten",0,16,0,"dB",2));
+        addParam(mpc::floatParam("console_fader","Console Fader",0,1,0.772f,"",4));
         // Appended controls preserve every existing parameter ID and index.
         addParam(mpc::boolParam("invert_lr","Invert L-R",false));
-        addParam(mpc::floatParam("width","Width",0,200,100,"%",0));
-        addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",0));
-        addParam(mpc::logParam("bass_mono","Bass Mono",20,400,120,"Hz",0));
+        addParam(mpc::floatParam("width","Width",0,200,100,"%",3));
+        addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",3));
+        addParam(mpc::logParam("bass_mono","Bass Mono",20,400,120,"Hz",1));
         // Independent second serial filter bank; disabled by default for transparent recall.
         addParam(mpc::boolParam("cs_hp_on","CS HP On",false));
         addParam(mpc::logParam("cs_hp_freq","CS HP Freq",20,11000,20,"Hz",0));
@@ -394,31 +468,37 @@ public:
         addParam(mpc::choiceParam("cs_lp_order","CS LP Ord",{"1","2","3","4","5","6"},0));
         // Appended mono-protection controls preserve all existing parameter indices.
         addParam(mpc::choiceParam("mono_compatibility","Mono Compatibility",{"Off","Auto","Full"},0));
-        addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",0));
+        addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",3));
         // New fixed-frequency graphic EQ controls are appended after the 52 legacy slots.
-        addParam(mpc::floatParam("eq_20","20 Hz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_31_5","31.5 Hz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_50","50 Hz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_80","80 Hz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_125","125 Hz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_200","200 Hz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_315","315 Hz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_500","500 Hz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_800","800 Hz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_1250","1.25 kHz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_2000","2 kHz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_3150","3.15 kHz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_5000","5 kHz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_8000","8 kHz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_12500","12.5 kHz",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("eq_20000","20 kHz",-12,12,0,"dB",1));
+        addParam(mpc::floatParam("eq_20","20 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_31_5","31.5 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_50","50 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_80","80 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_125","125 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_200","200 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_315","315 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_500","500 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_800","800 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_1250","1.25 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_2000","2 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_3150","3.15 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_5000","5 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_8000","8 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_12500","12.5 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_20000","20 kHz",-12,12,0,"dB",2));
         // Non-automatable host telemetry: positive dB magnitude of compressor gain reduction.
         mpc::Param compGr = mpc::floatParam("comp_gr","Comp GR",0,60,0,"dB",1);
         compGr.automatable = false;
         compGr.transient = true;
         addParam(compGr);
-        addProgram("Clean", {0, 0, 0, 0, 0, -100, 100, 20, 22000, 100, 0, 400, 0, 1, 2500, 0, 1, 12000, 0, -80, 60, 1, 120, 0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f});
-        addProgram("Vocal", {0, 0, 0, 0, 0, -100, 100, 80, 18000, 120, 1, 350, -2, 1.2f, 3200, 2, 1.1f, 12000, 1, -45, 35, 1, 100, -18, 3, 8, 90, 2, 12, 25, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f});
+        // Appended broad tone-shaping controls; neutral defaults preserve legacy audio.
+        addParam(mpc::floatParam("tone_warmth","Warmth",0,100,0,"%",2));
+        addParam(mpc::floatParam("tone_clarity","Clarity",0,100,0,"%",2));
+        // Appended controls preserve every historical parameter index and host mapping.
+        addParam(mpc::floatParam("gate_hold","Gate Hold",0,250,40,"ms",2));
+        addParam(mpc::floatParam("comp_mix","Comp Mix",0,100,100,"%",2));
+        addProgram("Clean", {0, 0, 0, 0, 0, -100, 100, 20, 22000, 100, 0, 400, 0, 1, 2500, 0, 1, 12000, 0, -80, 60, 1, 120, 0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100});
+        addProgram("Vocal", {0, 0, 0, 0, 0, -100, 100, 80, 18000, 120, 1, 350, -2, 1.2f, 3200, 2, 1.1f, 12000, 1, -45, 35, 1, 100, -18, 3, 8, 90, 2, 12, 25, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100});
     }
     // Host-facing text formatter; called by the UI, not the real-time audio callback.
     bool formatValue(int index,float plainValue,std::string& out) override {
@@ -431,16 +511,24 @@ public:
     void prepare(double sr,int) override {
         sr_=(std::isfinite(sr)&&sr>=8000.0&&sr<=384000.0)?static_cast<float>(sr):44100.0f;
         valveDcCoef_=std::exp(-2.0f*kPi*3.0f/sr_);
-        tubeHfAlpha_=1.0f-std::exp(-2.0f*kPi*18000.0f/sr_);
+        tubeHfAlpha_=1.0f-std::exp(-2.0f*kPi*std::fmin(18000.0f,0.45f*sr_)/sr_);
         phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));
         phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);
         for(auto &c:ch_) c.console.prepare(sr_);
         reset();
+        // Host/effect pointers are assigned by createEffect() before prepare().
+        // Start the meter worker here, never from the real-time process callback.
+        startMeterThread();
+    }
+    ~StrattTrack() override {
+        stopMeter_.store(true,std::memory_order_release);
+        meterWake_.notify_all();
+        if(meterThread_.joinable()) meterThread_.join();
     }
     void reset() override {
         for(auto &c:ch_) c.reset();
-        detector_=gateDetector_=0.0f; gateGain_=compGain_=1.0f; gateOpen_=true; compRatioCached_=-1.0f;
-        set(kCompGR,0.0f);
+        detector_=gateDetector_=0.0f; gateGain_=compGain_=1.0f; gateOpen_=true; gateHoldRemaining_=0; compRatioCached_=-1.0f;
+        compGrOut_.store(0.0f,std::memory_order_relaxed);
         // Host state can be restored before prepare/reset. Never seed a smoother
         // with NaN/Inf: one invalid initial value would otherwise poison it forever.
         output_.snap(db(finiteClamp(get(kOutput),-24,24,0)));
@@ -452,6 +540,7 @@ public:
         compThreshDb_.snap(finiteClamp(get(kCompThresh),-40,0,0));
         compRatio_.snap(finiteClamp(get(kCompRatio),1,20,2));
         compMakeupDb_.snap(finiteClamp(get(kCompMakeup),0,24,0));
+        compMix_.snap(finiteClamp(get(kCompMix),0,100,100)*0.01f);
         drive_.snap(finiteClamp(get(kDrive),0,100,0)*0.01f);
         panL_.snap(finiteClamp(get(kPanL),-100,100,-100)*0.01f);
         panR_.snap(finiteClamp(get(kPanR),-100,100,100)*0.01f);
@@ -476,10 +565,17 @@ public:
         bassMonoFreq_.snap(finiteClamp(get(kBassMono),20,400,120));
         monoCompatibility_.snap(finiteClamp(static_cast<float>(getInt(kMonoCompatibility)),0,2,0));
         monoThreshold_.snap(finiteClamp(get(kMonoThreshold),0,100,50)*0.01f);
+        toneWarmth_.snap(finiteClamp(get(kToneWarmth),0,100,0)*0.01f);
+        toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f);
         monoSafety_.snap(1.0f);
+        correlationSafety_.snap(1.0f);
         monoCorrPowerL_=monoCorrPowerR_=monoCorrCross_=0.0f;
         bassMonoSideHp_.reset();
         bassMonoSideHp_.pass(sr_,bassMonoFreq_.v,true);
+        for(int c=0;c<2;++c) {
+            correlationDetectorHp_[c].reset();
+            correlationDetectorHp_[c].pass(sr_,bassMonoFreq_.v,true);
+        }
         corrPowerL_=corrPowerR_=corrCross_=0.0f;
         hpFreq_.snap(finiteClamp(get(kHpFreq),20,1000,20));
         lpFreq_.snap(finiteClamp(get(kLpFreq),1000,22000,22000));
@@ -491,48 +587,22 @@ public:
         csHpOrderFade_.snap(1.0f); csLpOrderFade_.snap(1.0f);
     }
     void process(mpc::ProcessContext& ctx) override {
-        const int n=mpc::clamp(ctx.numFrames,0,2048);
+        const int n=ctx.numFrames>0?ctx.numFrames:0; // Process the full host callback; DSP work remains chunked to 64 frames.
         if(ctx.outputs==nullptr||ctx.numOutputs<1||ctx.outputs[0]==nullptr) return;
-        // Smooth::next() is called once per sample below, so its coefficient must
-        // represent one sample of a 10 ms one-pole time constant. Using the whole
-        // host block here made the effective smoothing N times too fast (N=frames).
-        // Block-rate controls need a coefficient for the elapsed host block.
-        const float controlBlockSmooth=1.0f-std::exp(-static_cast<float>(n)/(0.010f*std::fmax(sr_,1.0f)));
-        // Per-sample controls use the same 10 ms time constant at every rate.
+        // Per-sample controls use a 10 ms one-pole time constant; block-rate
+        // controls are advanced in bounded 64-frame chunks below so their glide
+        // does not depend on the host's variable callback size.
         const float sampleSmooth=1.0f-std::exp(-1.0f/(0.010f*std::fmax(sr_,1.0f)));
         const float consoleTarget=finiteClamp(get(kConsoleFader),0,1,0.772f);
         const float consoleSmoothing=1.0f-std::exp(-1.0f/(0.0015f*std::fmax(sr_,1.0f)));
         const float preampGain=db(finiteClamp(get(kPreamp),-18,18,0));
         const float outGain=db(finiteClamp(get(kOutput),-24,24,0));
-        // Smooth dynamics thresholds in dB (log-amplitude domain), not in
-        // linear gain, so a knob move has a perceptually uniform trajectory.
-        const float gateThreshold=db(gateThreshDb_.next(finiteClamp(get(kGateThresh),-80,0,-80),controlBlockSmooth));
-        const float gateFloor=db(-gateRangeDb_.next(finiteClamp(get(kGateRange),0,80,60),controlBlockSmooth));
-        const float compThreshold=db(compThreshDb_.next(finiteClamp(get(kCompThresh),-40,0,0),controlBlockSmooth));
-        const float ratio=compRatio_.next(finiteClamp(get(kCompRatio),1,20,2),controlBlockSmooth);
         const float gateAtk=coeff(get(kGateAttack),sr_), gateRel=coeff(get(kGateRelease),sr_);
+        const int gateHoldSamples=mpc::clamp(static_cast<int>(std::lround(finiteClamp(get(kGateHold),0.0f,250.0f,40.0f)*0.001f*sr_)),0,static_cast<int>(sr_*0.25f));
         const float compAtk=coeff(get(kCompAttack),sr_), compRel=coeff(get(kCompRelease),sr_);
-        // Gate timing belongs to its own detector; a short fixed gain slew only
-        // removes control discontinuities after the hysteretic state decision.
-        const float gateSlew=coeff(2.0f,sr_);
-        const float makeup=db(compMakeupDb_.next(finiteClamp(get(kCompMakeup),0,24,0),controlBlockSmooth));
-        // Rebuild the static compressor curve only when its ratio changes.
-        // A fourth-power overdrive grid gives dense resolution around the knee
-        // while spanning >90 dB above threshold without per-sample log/pow work.
-        // The audio loop maps overdrive to this grid with two hardware square roots.
-        constexpr float kCompCurveMaxOver=8388608.0f;
-        constexpr int kCompCurveIntervals=1024;
-        if(ratio!=compRatioCached_) {
-            const float exponent=-(1.0f-1.0f/ratio);
-            for(int i=0;i<=kCompCurveIntervals;++i) {
-                const float position=static_cast<float>(i)*(1.0f/static_cast<float>(kCompCurveIntervals));
-                const float position2=position*position;
-                const float over=1.0f+(kCompCurveMaxOver-1.0f)*position2*position2;
-                compCurve_[i]=std::pow(over,exponent);
-            }
-            compRatioCached_=ratio;
-        }
-        const float drive=drive_.next(finiteClamp(get(kDrive)*0.01f,0,1,0),controlBlockSmooth);
+        // A fast, fixed detector makes threshold decisions stable; user timing
+        // controls shape the audible gain envelope independently.
+        const float gateDetectAtk=coeff(1.0f,sr_), gateDetectRel=coeff(10.0f,sr_);
         const float cmix=finiteClamp(get(kCircuitMix)*0.01f,0,1,0);
 
         const bool phaseTargetL=getBool(kPhaseL), phaseTargetR=getBool(kPhaseR);
@@ -542,29 +612,69 @@ public:
         const float csLpTarget=finiteClamp(get(kCsLpFreq),20,22000,22000);
         const int csHpOrder=mpc::clamp(getInt(kCsHpOrder)+1,1,6);
         const int csLpOrder=mpc::clamp(getInt(kCsLpOrder)+1,1,6);
-        const float ptLfF=smoothLog(ptLowFreq_.v,ptLowFrequency(getInt(kPtLowFreq)),controlBlockSmooth); ptLowFreq_.snap(ptLfF);
-        const float ptLfBoost=ptLowBoost_.next(finiteClamp(get(kPtLowBoost),0,13.5f,0),controlBlockSmooth), ptLfAtten=ptLowAtten_.next(finiteClamp(get(kPtLowAtten),0,17.5f,0),controlBlockSmooth);
-        const float ptHfF=smoothLog(ptHighFreq_.v,ptHighFrequency(getInt(kPtHighFreq)),controlBlockSmooth); ptHighFreq_.snap(ptHfF);
-        const float ptHfBoost=ptHighBoost_.next(finiteClamp(get(kPtHighBoost),0,18,0),controlBlockSmooth), ptBandwidth=ptBandwidth_.next(finiteClamp(get(kPtBandwidth),0,100,50),controlBlockSmooth);
-        const float ptHfAttF=smoothLog(ptHighAttenFreq_.v,ptHighAttenFrequency(getInt(kPtHighAttenFreq)),controlBlockSmooth); ptHighAttenFreq_.snap(ptHfAttF);
-        const float ptHfAtten=ptHighAtten_.next(finiteClamp(get(kPtHighAtten),0,16,0),controlBlockSmooth);
         const float correlationAlpha=1.0f-std::exp(-1.0f/(0.050f*sr_));
-        const float monoCorrelationAlpha=correlationAlpha;
-        const float ptLowBoostAlpha=1.0f-std::exp(-2.0f*kPi*ptLfF/sr_);
-        const float ptLowAttenAlpha=1.0f-std::exp(-2.0f*kPi*ptLfF*1.41421356f/sr_);
-        const float ptHighAttenAlpha=1.0f-std::exp(-2.0f*kPi*ptHfAttF/sr_);
-        const float ptLowBoostGain=db(ptLfBoost), ptLowAttenGain=db(-ptLfAtten), ptHighAttenGain=db(-ptHfAtten);
-        const float ptInteractionDb=(ptLfBoost>0 && ptLfAtten>0)?5.0f*(1.0f-std::exp(-std::fmin(ptLfBoost,ptLfAtten)/5.0f)):0.0f;
-        const float ptHfQ=1.60f-1.15f*(ptBandwidth*0.01f);
-        for(int c=0;c<2;++c) {
-            ch_[c].ptHighBoost.resonantBoost(sr_,ptHfF,ptHfQ,ptHfBoost*(0.5f+0.5f*(1.0f-ptBandwidth*0.01f)));
-            ch_[c].ptLfInteraction.bell(sr_,finiteClamp(ptLfF*8.0f,100.0f,sr_*0.45f,800.0f),0.70f,-ptInteractionDb);
-        }
+        // Smooth the Side-gain target so the soft knee cannot flutter with programme correlation.
+        const float correlationEngage=1.0f-std::exp(-1.0f/(0.008f*sr_));
+        const float correlationRelease=1.0f-std::exp(-1.0f/(0.120f*sr_));
+        // Dedicated faster estimator for the final mono safeguard; keep the general Correlation control at 50 ms.
+        const float monoCorrelationAlpha=1.0f-std::exp(-1.0f/(0.020f*sr_));
+        // Engage mono protection in 5 ms; restore stereo width over 100 ms.
+        // The asymmetric release prevents rapid image pumping around the Auto threshold.
+        const float monoSafetyEngage=1.0f-std::exp(-1.0f/(0.005f*sr_));
+        const float monoSafetyRelease=1.0f-std::exp(-1.0f/(0.100f*sr_));
         // The shared HP/LP section uses the same 10 ms logarithmic glide and
         // 64-frame coefficient cadence in both Stratt plugins.
         for(int blockStart=0;blockStart<n;blockStart+=64) {
             const int blockFrames=mpc::clamp(n-blockStart,1,64);
             const float filterSmooth=1.0f-std::exp(-static_cast<float>(blockFrames)/(0.010f*std::fmax(sr_,1.0f)));
+            const bool csHpOrderChanged=csHpOrderFade_.v>=0.9999f && ch_[0].csHp.order()!=csHpOrder;
+            const bool csLpOrderChanged=csLpOrderFade_.v>=0.9999f && ch_[0].csLp.order()!=csLpOrder;
+            const int csHpAppliedOrder=csHpOrderChanged?csHpOrder:ch_[0].csHp.order();
+            const int csLpAppliedOrder=csLpOrderChanged?csLpOrder:ch_[0].csLp.order();
+            // Do not restart an order crossfade while it is still active: keep the
+            // current transition intact and apply the latest requested order once
+            // the 10 ms transition has settled. This avoids dropping the old path
+            // when rapid host automation retargets the same filter repeatedly.
+            // Dynamics and Pultec controls advance on this same bounded cadence.
+            // A 512-frame host callback must not collapse a 10 ms glide into one
+            // near-instantaneous parameter jump.
+            const float gateThreshold=db(gateThreshDb_.next(finiteClamp(get(kGateThresh),-80,0,-80),filterSmooth));
+            const float gateFloor=db(-gateRangeDb_.next(finiteClamp(get(kGateRange),0,80,60),filterSmooth));
+            const float compThreshold=db(compThreshDb_.next(finiteClamp(get(kCompThresh),-40,0,0),filterSmooth));
+            const float ratio=compRatio_.next(finiteClamp(get(kCompRatio),1,20,2),filterSmooth);
+            const float makeup=db(compMakeupDb_.next(finiteClamp(get(kCompMakeup),0,24,0),filterSmooth));
+            const float compMix=compMix_.next(finiteClamp(get(kCompMix),0,100,100)*0.01f,filterSmooth);
+            const float drive=drive_.next(finiteClamp(get(kDrive)*0.01f,0,1,0),filterSmooth);
+            constexpr float kCompCurveMinOver=0.5f;
+            constexpr float kCompCurveMaxOver=8388608.0f;
+            constexpr int kCompCurveIntervals=1024;
+            if(ratio!=compRatioCached_) {
+                for(int i=0;i<=kCompCurveIntervals;++i) {
+                    const float position=static_cast<float>(i)*(1.0f/static_cast<float>(kCompCurveIntervals));
+                    const float position2=position*position;
+                    const float over=kCompCurveMinOver+(kCompCurveMaxOver-kCompCurveMinOver)*position2*position2;
+                    compCurve_[i]=compressorGainFromRatio(over,ratio);
+                }
+                compRatioCached_=ratio;
+            }
+            const float ptLfF=smoothLog(ptLowFreq_.v,ptLowFrequency(getInt(kPtLowFreq)),filterSmooth); ptLowFreq_.snap(ptLfF);
+            const float ptLfBoost=ptLowBoost_.next(finiteClamp(get(kPtLowBoost),0,13.5f,0),filterSmooth);
+            const float ptLfAtten=ptLowAtten_.next(finiteClamp(get(kPtLowAtten),0,17.5f,0),filterSmooth);
+            const float ptHfF=smoothLog(ptHighFreq_.v,ptHighFrequency(getInt(kPtHighFreq)),filterSmooth); ptHighFreq_.snap(ptHfF);
+            const float ptHfBoost=ptHighBoost_.next(finiteClamp(get(kPtHighBoost),0,18,0),filterSmooth);
+            const float ptBandwidth=ptBandwidth_.next(finiteClamp(get(kPtBandwidth),0,100,50),filterSmooth);
+            const float ptHfAttF=smoothLog(ptHighAttenFreq_.v,ptHighAttenFrequency(getInt(kPtHighAttenFreq)),filterSmooth); ptHighAttenFreq_.snap(ptHfAttF);
+            const float ptHfAtten=ptHighAtten_.next(finiteClamp(get(kPtHighAtten),0,16,0),filterSmooth);
+            const float ptLowBoostAlpha=onePoleLowpassAlpha(sr_,ptLfF);
+            const float ptLowAttenAlpha=onePoleLowpassAlpha(sr_,ptLfF*1.41421356f);
+            const float ptHighAttenAlpha=onePoleLowpassAlpha(sr_,ptHfAttF);
+            const float ptLowBoostGain=db(ptLfBoost), ptLowAttenGain=db(-ptLfAtten), ptHighAttenGain=db(-ptHfAtten);
+            const float ptInteractionDb=(ptLfBoost>0 && ptLfAtten>0)?5.0f*(1.0f-std::exp(-std::fmin(ptLfBoost,ptLfAtten)/5.0f)):0.0f;
+            const float ptHfQ=1.60f-1.15f*(ptBandwidth*0.01f);
+            for(int c=0;c<2;++c) {
+                ch_[c].ptHighBoost.resonantBoost(sr_,ptHfF,ptHfQ,ptHfBoost*(0.5f+0.5f*(1.0f-ptBandwidth*0.01f)));
+                ch_[c].ptLfInteraction.bell(sr_,finiteClamp(ptLfF*8.0f,100.0f,sr_*0.45f,800.0f),0.70f,-ptInteractionDb);
+            }
             // Refresh stereo-image controls every 64 frames, not once per host callback.
             // This keeps pan, width and M/S inversion automation smooth at large block sizes.
             const float inL=panL_.next(finiteClamp(get(kPanL)*0.01f,-1,1,-1),filterSmooth);
@@ -582,11 +692,23 @@ public:
             const float bassFreq=smoothLog(bassMonoFreq_.v,finiteClamp(get(kBassMono),20,400,120),filterSmooth);
             bassMonoFreq_.snap(bassFreq);
             bassMonoSideHp_.pass(sr_,bassFreq,true);
+            // Correlation is measured above the Bass Mono crossover. Low-frequency
+            // Side is already controlled by the dedicated bass fold-down, so a
+            // low-band phase anomaly must not collapse otherwise healthy upper width.
+            for(int c=0;c<2;++c) correlationDetectorHp_[c].pass(sr_,bassFreq,true);
             float graphicEqGains[16];
             float graphicEqQValues[16];
+            // Warmth adds restrained low-body and softens the top; Clarity trims
+            // low-mid masking while adding a broad presence lift. Both are neutral at 0.
+            const float warmth=toneWarmth_.next(finiteClamp(get(kToneWarmth),0,100,0)*0.01f,filterSmooth);
+            const float clarity=toneClarity_.next(finiteClamp(get(kToneClarity),0,100,0)*0.01f,filterSmooth);
             for(int band=0;band<16;++band) {
-                const float bandFrequency=finiteClamp(kGraphicEqFrequencies[band],10.0f,sr_*0.45f,1000.0f);
-                graphicEqGains[band]=graphicEqGain_[band].next(finiteClamp(get(kGraphicEq01+band),-12.0f,12.0f,0.0f),filterSmooth);
+                const float nominalFrequency=kGraphicEqFrequencies[band];
+                const float bandFrequency=finiteClamp(nominalFrequency,10.0f,sr_*0.45f,1000.0f);
+                const float smoothedGraphicGain=graphicEqGain_[band].next(finiteClamp(get(kGraphicEq01+band),-12.0f,12.0f,0.0f),filterSmooth);
+                // Keep saved values, but do not collapse unavailable upper bands onto
+                // the same Nyquist-clamped centre at low sample rates.
+                graphicEqGains[band]=nominalFrequency<=sr_*0.49f?smoothedGraphicGain:0.0f;
                 const float bandwidth=graphicEqBandwidth(graphicEqGains[band],band,sr_,bandFrequency);
                 graphicEqQValues[band]=graphicEqQ(sr_,bandFrequency,bandwidth);
             }
@@ -594,14 +716,16 @@ public:
             const float lp=smoothLog(lpFreq_.v,lpTarget,filterSmooth); lpFreq_.snap(lp);
             const float csHp=smoothLog(csHpFreq_.v,csHpTarget,filterSmooth); csHpFreq_.snap(csHp);
             const float csLp=smoothLog(csLpFreq_.v,csLpTarget,filterSmooth); csLpFreq_.snap(csLp);
-            const bool csHpOrderChanged=ch_[0].csHp.order()!=csHpOrder;
-            const bool csLpOrderChanged=ch_[0].csLp.order()!=csLpOrder;
             for(int c=0;c<2;++c) {
                 ch_[c].hp.setCutoff(sr_,hp); ch_[c].lp.setCutoff(sr_,lp);
                 for(int band=0;band<16;++band) ch_[c].graphic[band].bell(sr_,kGraphicEqFrequencies[band],graphicEqQValues[band],graphicEqGains[band]);
+                ch_[c].toneWarmthLow.shelf(sr_,180.0f,1.5f*warmth,false);
+                ch_[c].toneWarmthHigh.shelf(sr_,10000.0f,-1.25f*warmth,true);
+                ch_[c].toneClarityLow.bell(sr_,280.0f,0.75f,-1.5f*clarity);
+                ch_[c].toneClarityPresence.bell(sr_,3200.0f,0.80f,1.75f*clarity);
                 if(csHpOrderChanged) ch_[c].csHpOld=ch_[c].csHp;
                 if(csLpOrderChanged) ch_[c].csLpOld=ch_[c].csLp;
-                ch_[c].csHp.set(sr_,csHp,csHpOrder); ch_[c].csLp.set(sr_,csLp,csLpOrder);
+                ch_[c].csHp.set(sr_,csHp,csHpAppliedOrder); ch_[c].csLp.set(sr_,csLp,csLpAppliedOrder);
             }
             if(csHpOrderChanged) csHpOrderFade_.snap(0.0f);
             if(csLpOrderChanged) csLpOrderFade_.snap(0.0f);
@@ -621,33 +745,36 @@ public:
             const float consoleR=ch_[1].console.process(finiteClamp(r,-16,16,0),consoleFader);
             const float a=applyPolarity(consoleL*pg,0,phaseTargetL);
             const float b=applyPolarity(consoleR*pg,1,phaseTargetR);
-            float xL=(a*ilL+b*irL), xR=(a*ilR+b*irR);
+            float xL=stratt::dsp::sumProducts(a,ilL,b,irL), xR=stratt::dsp::sumProducts(a,ilR,b,irR);
             // Exchange channel positions in the M/S domain: keep Mid invariant
             // and smoothly reverse Side. This preserves mono level throughout the
             // transition (unlike an equal-power L/R crossfade, which adds +3 dB
             // to identical dual-mono signals at its midpoint).
             const float swapMid=0.5f*(xL+xR);
             const float swapSide=0.5f*(xL-xR)*swapSideGain;
-            xL=swapMid+swapSide;
-            xR=swapMid-swapSide;
+            stratt::dsp::decodeMidSide(swapMid,swapSide,xL,xR);
             // 50 ms normalized correlation estimate; only sustained negative rho
             // can trigger the optional side-channel safeguard.
-            corrPowerL_+=correlationAlpha*(xL*xL-corrPowerL_);
-            corrPowerR_+=correlationAlpha*(xR*xR-corrPowerR_);
-            corrCross_+=correlationAlpha*(xL*xR-corrCross_);
-            const float corrDenom=std::sqrt(std::fmax(corrPowerL_*corrPowerR_,1.0e-20f));
-            // Do not interpret near-silence / quantization residue as a meaningful stereo relationship.
-            // -90 dBFS RMS corresponds to a mean-square floor of 1e-9 for normalized float audio.
-            const bool correlationActive=corrPowerL_>1.0e-9f && corrPowerR_>1.0e-9f;
-            const float rho=correlationActive?finiteClamp(corrCross_/corrDenom,-1.0f,1.0f,0.0f):0.0f;
-            const float sideSafety=1.0f-correlation*std::fmax(0.0f,-rho);
+            // Estimate correlation only above the Bass Mono crossover. This keeps
+            // anti-phase sub/bass energy from needlessly narrowing wide, in-phase
+            // upper content; the bass Side is independently attenuated below cutoff.
+            const float corrL=correlationDetectorHp_[0].run(xL);
+            const float corrR=correlationDetectorHp_[1].run(xR);
+            corrPowerL_+=correlationAlpha*(corrL*corrL-corrPowerL_);
+            corrPowerR_+=correlationAlpha*(corrR*corrR-corrPowerR_);
+            corrCross_+=correlationAlpha*(corrL*corrR-corrCross_);
+            const float rho=stratt::dsp::normalizedCorrelation(
+                corrCross_,corrPowerL_,corrPowerR_,1.0e-9f);
+            const float correlationTarget=stratt::dsp::correlationSideGain(rho,correlation);
+            const float correlationSafety=stratt::dsp::smoothMonoSideGain(
+                correlationSafety_.v,correlationTarget,correlationEngage,correlationRelease);
+            correlationSafety_.snap(correlationSafety);
             // M/S matrix: Mid is the mono fold-down; Width scales existing Side only.
             const float mid=0.5f*(xL+xR);
             const float side=0.5f*(xL-xR);
             const float bassMonoSide=bassMonoSideHp_.run(side);
-            const float shapedSide=bassMonoSide*width*sideSafety;
-            xL=mid+shapedSide;
-            xR=mid-shapedSide;
+            const float shapedSide=bassMonoSide*width*correlationSafety;
+            stratt::dsp::decodeMidSide(mid,shapedSide,xL,xR);
             float *samples[2]={&xL,&xR};
             // Clean filtering and EQ precede the linked dynamics detector.
             for(int ch=0;ch<2;++ch) {
@@ -656,20 +783,22 @@ public:
                 float csHpWet=s.csHp.process(x);
                 if(csHpOrderMix<0.9999f) {
                     const float old=s.csHpOld.process(x);
-                    csHpWet=old+(csHpWet-old)*csHpOrderMix;
+                    csHpWet=stratt::dsp::linearBlend(old,csHpWet,csHpOrderMix);
                 }
-                x += (csHpWet-x)*csHpMix;
+                x = stratt::dsp::linearBlend(x,csHpWet,csHpMix);
                 float csLpWet=s.csLp.process(x);
                 if(csLpOrderMix<0.9999f) {
                     const float old=s.csLpOld.process(x);
-                    csLpWet=old+(csLpWet-old)*csLpOrderMix;
+                    csLpWet=stratt::dsp::linearBlend(old,csLpWet,csLpOrderMix);
                 }
-                x += (csLpWet-x)*csLpMix;
+                x = stratt::dsp::linearBlend(x,csLpWet,csLpMix);
                 s.ptLowBoostState+=ptLowBoostAlpha*(x-s.ptLowBoostState); x+=(ptLowBoostGain-1.0f)*s.ptLowBoostState;
                 s.ptLowAttenState+=ptLowAttenAlpha*(x-s.ptLowAttenState); x+=(ptLowAttenGain-1.0f)*s.ptLowAttenState;
                 x=s.ptLfInteraction.run(x); x=s.ptHighBoost.run(x);
                 s.ptHighAttenState+=ptHighAttenAlpha*(x-s.ptHighAttenState); x=s.ptHighAttenState+ptHighAttenGain*(x-s.ptHighAttenState);
                 for(int band=0;band<16;++band) x=s.graphic[band].run(x);
+                x=s.toneWarmthLow.run(x); x=s.toneWarmthHigh.run(x);
+                x=s.toneClarityLow.run(x); x=s.toneClarityPresence.run(x);
                 *samples[ch]=x;
             }
             // One linked-stereo dynamics detector/gain computer: both channels
@@ -678,10 +807,10 @@ public:
             const float envCoef=peak>detector_?compAtk:compRel;
             detector_=envCoef*detector_+(1.0f-envCoef)*peak;
             const float over=detector_/std::fmax(compThreshold,1.0e-9f);
-            // Conventional hard-knee compressor law in the amplitude domain.
+            // Soft-knee compressor law from the precomputed amplitude-domain transfer table.
             // The fourth-power grid resolves the knee accurately and keeps the
             // ratio law valid up to 8,388,608x threshold (about +138.5 dB).
-            const float normalizedOver=finiteClamp((over-1.0f)/(kCompCurveMaxOver-1.0f),0.0f,1.0f,0.0f);
+            const float normalizedOver=finiteClamp((over-kCompCurveMinOver)/(kCompCurveMaxOver-kCompCurveMinOver),0.0f,1.0f,0.0f);
             const float curvePos=std::sqrt(std::sqrt(normalizedOver))*static_cast<float>(kCompCurveIntervals);
             const int curveIndex=static_cast<int>(curvePos);
             const float curveFrac=curvePos-static_cast<float>(curveIndex);
@@ -690,49 +819,52 @@ public:
             // Applying a second identical smoother to gain would double its timing.
             compGain_=targetComp;
             // Independent gate envelope: gate timing must not follow compressor timing.
-            const float gateEnvCoef=peak>gateDetector_?gateAtk:gateRel;
-            gateDetector_=gateEnvCoef*gateDetector_+(1.0f-gateEnvCoef)*peak;
+            const float gateDetectCoef=peak>gateDetector_?gateDetectAtk:gateDetectRel;
+            gateDetector_=gateDetectCoef*gateDetector_+(1.0f-gateDetectCoef)*peak;
             // 3 dB hysteresis prevents gate chatter around its opening threshold.
             const float gateClose=gateThreshold*db(-3.0f);
-            if(gateOpen_ ? gateDetector_<gateClose : gateDetector_>gateThreshold) gateOpen_=!gateOpen_;
+            if(gateDetector_>gateThreshold) {
+                gateOpen_=true;
+                gateHoldRemaining_=gateHoldSamples;
+            } else if(gateOpen_ && gateDetector_<gateClose) {
+                if(gateHoldRemaining_>0) --gateHoldRemaining_;
+                else gateOpen_=false;
+            }
             const float gateTarget=gateOpen_?1.0f:gateFloor;
-            gateGain_=gateSlew*gateGain_+(1.0f-gateSlew)*gateTarget;
+            gateGain_=gateGainStep(gateGain_,gateTarget,gateAtk,gateRel);
             for(int ch=0;ch<2;++ch) {
-                *samples[ch]=*samples[ch]*gateGain_*compGain_*makeup;
+                const float gated=*samples[ch]*gateGain_;
+                const float compressed=gated*compGain_*makeup;
+                // Parallel/New-York blend affects compression only; gate remains active on both paths.
+                *samples[ch]=stratt::dsp::linearBlend(gated,compressed,compMix);
                 const float clean=*samples[ch];
                 // User-controlled drive colour remains a separate parallel stage.
                 // Its Mix=0 setting is exactly the clean dynamics signal.
                 float driveWet=clean;
                 if(mix>0.0f && drive>0.0f) driveWet=ch_[ch].circuit.process(clean,drive);
                 else ch_[ch].circuit.reset();
-                *samples[ch]=clean+(driveWet-clean)*mix;
+                *samples[ch]=stratt::dsp::linearBlend(clean,driveWet,mix);
             }
-            // Mono Compatibility is deliberately the final stereo-image stage before Valve.
-            // Estimate correlation after all channel processing, then attenuate only Side.
+            // Permanent, invisible valve-amplifier coloration: independent of
+            // Circuit Mix, after all tone/dynamics stages and before final stereo safety.
+            // The same ADAA triode-inspired stage is used by StrattPultek.
+            for(int ch=0;ch<2;++ch)
+                *samples[ch]=ch_[ch].tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_);
+            // Mono Compatibility is the final stereo-image stage before output balance.
+            // Measure after the nonlinear valve stage so the safeguard reflects the actual output.
             monoCorrPowerL_+=monoCorrelationAlpha*(xL*xL-monoCorrPowerL_);
             monoCorrPowerR_+=monoCorrelationAlpha*(xR*xR-monoCorrPowerR_);
             monoCorrCross_+=monoCorrelationAlpha*(xL*xR-monoCorrCross_);
             const bool monoCorrActive=monoCorrPowerL_>1.0e-9f && monoCorrPowerR_>1.0e-9f;
             const float monoDenom=std::sqrt(std::fmax(monoCorrPowerL_*monoCorrPowerR_,1.0e-20f));
             const float monoRho=monoCorrActive?finiteClamp(monoCorrCross_/monoDenom,-1.0f,1.0f,0.0f):0.0f;
-            float monoSafetyTarget=1.0f;
-            if(monoMode>=1.5f) monoSafetyTarget=0.0f;
-            else if(monoMode>=0.5f && monoCorrActive && monoRho <= -monoThreshold) {
-                const float span=std::fmax(1.0f-monoThreshold,1.0e-4f);
-                monoSafetyTarget=finiteClamp((1.0f+monoRho)/span,0.0f,1.0f,1.0f);
-            }
-            const float monoSafety=monoSafety_.next(monoSafetyTarget,sampleSmooth);
-            const float monoMid=0.5f*(xL+xR);
-            const float monoSide=0.5f*(xL-xR)*monoSafety;
-            xL=monoMid+monoSide;
-            xR=monoMid-monoSide;
-            // Permanent, invisible valve-amplifier coloration: independent of
-            // Circuit Mix, after all tone/dynamics stages and before output gain.
-            // The same ADAA triode-inspired stage is used by StrattPultek.
-            for(int ch=0;ch<2;++ch)
-                *samples[ch]=ch_[ch].tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_);
+            const float monoSafetyTarget=stratt::dsp::monoCompatibilityTarget(
+                monoMode,monoRho,monoCorrActive,monoThreshold);
+            const float monoSafety=stratt::dsp::smoothMonoSideGain(monoSafety_.v,monoSafetyTarget,monoSafetyEngage,monoSafetyRelease);
+            monoSafety_.snap(monoSafety);
+            stratt::dsp::applyMonoSideGain(xL,xR,monoSafety);
             // Output balance is applied before the final master Output gain.
-            if(ctx.numOutputs==1) ctx.outputs[0][i]=0.5f*(xL+xR)*og;
+            if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::monoFoldDown(xL,xR)*og;
             else {
                 if(ctx.outputs[0]) ctx.outputs[0][i]=xL*oL*og;
                 if(ctx.outputs[1]) ctx.outputs[1][i]=xR*oR*og;
@@ -742,14 +874,44 @@ public:
             // Publish once per 64-frame UI refresh, never inside the per-sample loop.
             // This is compressor-only reduction; gate attenuation and makeup are excluded.
             const float compReductionDb = -20.0f*std::log10(finiteClamp(compGain_,1.0e-3f,1.0f,1.0f));
-            set(kCompGR,compReductionDb);
+            // The audio thread publishes only an atomic snapshot. Host callbacks
+            // and parameter/UI notifications are handled by the 30 Hz worker.
+            compGrOut_.store(compReductionDb,std::memory_order_relaxed);
         }
     }
 private:
+    void startMeterThread() {
+        if(meterThread_.joinable()) return;
+        stopMeter_.store(false,std::memory_order_release);
+        try {
+            meterThread_=std::thread([this] { meterLoop(); });
+        } catch(...) {
+            // Meter creation failure must never prevent audio processing.
+            stopMeter_.store(true,std::memory_order_release);
+        }
+    }
+    void meterLoop() {
+        int lastTenths=-1;
+        std::unique_lock<std::mutex> lock(meterMutex_);
+        while(!stopMeter_.load(std::memory_order_acquire)) {
+            meterWake_.wait_for(lock,std::chrono::milliseconds(33),[this] {
+                return stopMeter_.load(std::memory_order_acquire);
+            });
+            if(stopMeter_.load(std::memory_order_acquire)) break;
+            const float reading=finiteClamp(compGrOut_.load(std::memory_order_relaxed),0.0f,60.0f,0.0f);
+            const int tenths=mpc::clamp(static_cast<int>(std::lround(reading*10.0f)),0,600);
+            if(tenths==lastTenths) continue;
+            lastTenths=tenths;
+            lock.unlock();
+            set(kCompGR,static_cast<float>(tenths)*0.1f);
+            notifyHostParameterChanged(kCompGR);
+            lock.lock();
+        }
+    }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1601;
-        x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=1; return x;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1905;
+        x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
         const float desired=invert?-1.0f:1.0f;
@@ -785,24 +947,32 @@ private:
         return x*phaseGain_[channel];
     }
     Channel ch_[2]; float sr_=44100;
+    std::atomic<float> compGrOut_{0.0f};
+    std::atomic<bool> stopMeter_{false};
+    std::mutex meterMutex_;
+    std::condition_variable meterWake_;
+    std::thread meterThread_;
     Smooth output_,preamp_,circuitMix_,consoleFader_;
     Smooth csHpEnable_,csHpFreq_,csLpEnable_,csLpFreq_,csHpOrderFade_,csLpOrderFade_;
-    Smooth gateThreshDb_,gateRangeDb_,compThreshDb_,compRatio_,compMakeupDb_,drive_;
+    Smooth gateThreshDb_,gateRangeDb_,compThreshDb_,compRatio_,compMakeupDb_,compMix_,drive_;
     Smooth panL_,panR_,outPan_;
     float phaseGain_[2]={1.0f,1.0f}, phaseTarget_[2]={1.0f,1.0f}, phasePrevious_[2]={0.0f,0.0f};
     bool phaseHasPrevious_[2]={false,false};
     int phaseWait_[2]={0,0};
     bool phaseFallback_[2]={false,false};
     Smooth invertLR_,width_,correlation_,bassMonoFreq_;
-    Smooth monoCompatibility_,monoThreshold_,monoSafety_;
+    Smooth monoCompatibility_,monoThreshold_,monoSafety_,correlationSafety_;
+    Smooth toneWarmth_,toneClarity_;
     float monoCorrPowerL_=0.0f, monoCorrPowerR_=0.0f, monoCorrCross_=0.0f;
     Biquad bassMonoSideHp_;
+    Biquad correlationDetectorHp_[2];
     float corrPowerL_=0.0f, corrPowerR_=0.0f, corrCross_=0.0f;
     Smooth hpFreq_,lpFreq_;
     Smooth graphicEqGain_[16];
     Smooth ptLowFreq_,ptLowBoost_,ptLowAtten_,ptHighFreq_,ptHighBoost_,ptBandwidth_,ptHighAttenFreq_,ptHighAtten_;
     // Linked dynamics state is separate from per-channel filter/colour state.
     float detector_=0.0f, gateDetector_=0.0f, gateGain_=1.0f, compGain_=1.0f;
+    int gateHoldRemaining_=0;
     bool gateOpen_=true;
     float compCurve_[1025]{};
     float compRatioCached_=-1.0f;

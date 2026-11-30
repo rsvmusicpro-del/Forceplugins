@@ -685,8 +685,8 @@ def make_skins(project, out_dir, params_json, no_ui):
     elif no_ui:
         log("  --no-ui: no Plugin Skins (the MPC shows its generic parameter UI)")
     elif not os.path.isfile(params_json):
-        warn("build/params.json is missing, so gen_ui.py cannot run; no Plugin Skins generated "
-             "(the MPC shows its generic parameter UI)")
+        raise BuildError("build/params.json is missing, so the requested Plugin Skins cannot be generated. "
+                         "Fix the native host_sim parameter dump or pass --no-ui intentionally.")
     else:
         ui_json = os.path.join(project, "ui.json")
         argv = ["--params", params_json, "--out", skins_out, "--kit-cache", os.path.join(project, "build")]
@@ -697,17 +697,21 @@ def make_skins(project, out_dir, params_json, no_ui):
             log("  gen_ui.py (no ui.json: automatic pages) -> Plugin Skins/")
         status, out = run_tool("gen_ui.py", argv)
         if status == "missing":
-            warn("tools/gen_ui.py is missing; no Plugin Skins generated (the MPC shows its generic parameter UI)")
+            raise BuildError("tools/gen_ui.py is missing; refusing to package a plugin without its requested Plugin Skins.")
         elif status != "ok":
             if out.strip():
                 log(out.rstrip())
-            warn("gen_ui.py failed (%s); no Plugin Skins generated (the MPC shows its generic parameter UI)" % status)
             if os.path.isdir(skins_out):
                 shutil.rmtree(skins_out)
-        elif out.strip():
-            for line in out.rstrip().splitlines():
-                if VERBOSE or "NOTE" in line or "WARNING" in line:
-                    log("  " + line)
+            raise BuildError("gen_ui.py failed (%s); refusing to package a plugin without its requested Plugin Skins. "
+                             "Fix the UI generator or ui.json, or pass --no-ui intentionally." % status)
+        else:
+            if not os.path.isfile(os.path.join(skins_out, "TUI.json")):
+                raise BuildError("gen_ui.py exited successfully but did not write Plugin Skins/TUI.json.")
+            if out.strip():
+                for line in out.rstrip().splitlines():
+                    if VERBOSE or "NOTE" in line or "WARNING" in line:
+                        log("  " + line)
 
     assets_src = os.path.join(project, "assets")
     if os.path.isdir(assets_src):
