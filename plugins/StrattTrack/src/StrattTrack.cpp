@@ -16,6 +16,7 @@
 #include "circuit_adaa.h"
 #include "mono_compatibility.h"
 #include "dsp/airwindows_console7.h"
+#include "dsp_numerics.h"
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -161,7 +162,11 @@ struct Biquad {
         const float y=b0*x+z1;
         z1=b1*x-a1*y+z2; z2=b2*x-a2*y;
         if(!std::isfinite(y)||!std::isfinite(z1)||!std::isfinite(z2)){z1=z2=0;return 0;}
-        return y;
+        // Flush recursive tails far below the audio floor: ARM CPUs can otherwise
+        // pay a disproportionate cost when biquad memories enter subnormal range.
+        z1=stratt::dsp::flushDenormal(z1);
+        z2=stratt::dsp::flushDenormal(z2);
+        return stratt::dsp::flushDenormal(y);
     }
     void reset(){z1=z2=0;}
 };
@@ -816,7 +821,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1706;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1707;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=1; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
