@@ -12,24 +12,24 @@ static bool tailIsFlushed(Filter& filter, const char* name)
     for(int i=0;i<250000;++i) {
         const float y=filter.process(0.0f);
         if(!std::isfinite(y)) {
-            std::fprintf(stderr,"%s emitted non-finite tail\\n",name);
+            std::fprintf(stderr,"%s emitted non-finite tail\n",name);
             return false;
         }
         if(std::fabs(y)<1.0e-30f) {
             if(y!=0.0f) {
-                std::fprintf(stderr,"%s retained a sub-threshold nonzero output: %.9g\\n",name,y);
+                std::fprintf(stderr,"%s retained a sub-threshold nonzero output: %.9g\n",name,y);
                 return false;
             }
             reachedZero=true;
             for(int j=0;j<2048;++j)
                 if(filter.process(0.0f)!=0.0f) {
-                    std::fprintf(stderr,"%s did not remain at exact zero\\n",name);
+                    std::fprintf(stderr,"%s did not remain at exact zero\n",name);
                     return false;
                 }
             break;
         }
     }
-    if(!reachedZero) std::fprintf(stderr,"%s did not reach flushed silence\\n",name);
+    if(!reachedZero) std::fprintf(stderr,"%s did not reach flushed silence\n",name);
     return reachedZero;
 }
 
