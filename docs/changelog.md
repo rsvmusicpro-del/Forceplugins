@@ -1,6 +1,6 @@
 ## StrattTrack 1.7.6
 
-- Retain double precision through RBJ resonant-boost, shelf and Butterworth coefficient design before validated float storage, reducing avoidable rounding near Nyquist.
+- Retain double precision through RBJ resonant-boost and shelf coefficient design before validated float storage, reducing avoidable rounding near Nyquist.
 - Add independent response and pole-stability regressions across 8–384 kHz at the supported 0.45 × sample-rate upper design boundary.
 
 ## StrattTrack 1.7.5
