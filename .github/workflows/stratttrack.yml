@@ -91,7 +91,7 @@ jobs:
           /tmp/test_stratttrack_console7_stability
       - name: Verify StrattTrack Cleansweep Butterworth orders and corner response
         run: |
-          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iplugins/StrattTrack/src tools/test_stratttrack_cleansweep.cpp -o /tmp/test_stratttrack_cleansweep
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_cleansweep.cpp -o /tmp/test_stratttrack_cleansweep
           /tmp/test_stratttrack_cleansweep
       - name: Verify shared valve transfer and short-interval ADAA math
         run: python tools/test_strattpultek_valve.py
@@ -99,7 +99,7 @@ jobs:
         run: python tools/test_stratttrack_valve.py
       - name: Verify Drive/Circuit antiderivative ADAA and numerical stability
         run: |
-          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iplugins/StrattTrack/src tools/test_stratttrack_circuit_adaa.cpp -o /tmp/test_stratttrack_circuit_adaa
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_circuit_adaa.cpp -o /tmp/test_stratttrack_circuit_adaa
           /tmp/test_stratttrack_circuit_adaa
       - name: Verify shared second-order Butterworth HP/LP response and stability
         run: |
