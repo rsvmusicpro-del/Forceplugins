@@ -348,7 +348,7 @@ assert len(graphic_page["controls"])==16
 assert [x["param"] for x in graphic_page["controls"]]==graphic_names
 assert all(x["widget"]=="fader" and x["polarity"]=="bipolar" for x in graphic_page["controls"])
 assert all(x.get("overlay","knob")=="knob" for x in graphic_page["controls"])
-assert all(re.search(r'mpc::floatParam\("eq_[^"]+","[^"]+",-12,12,0,"dB",2\)',src,re.M) for _ in [0])
+assert len(re.findall(r'mpc::floatParam\("(eq_[^"]+)","[^"]+",-12,12,0,"dB",2\)',src))==16
 console_fader=next(x for x in ui["pages"][0]["controls"] if isinstance(x,dict) and x.get("param")=="Console Fader")
 assert console_fader["widget"]=="fader" and console_fader["polarity"]=="unipolar" and console_fader["overlay"]=="knob"
 assert 'mpc::floatParam("console_fader","Console Fader",0,1,0.772f,"",4)' in src
