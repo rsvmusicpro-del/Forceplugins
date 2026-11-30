@@ -512,7 +512,7 @@ assert 'addParam(mpc::logParam("bass_mono","Bass Mono",20,400,120,"Hz",1))' in s
 assert "const float mid=0.5f*(xL+xR);" in src and "const float side=0.5f*(xL-xR);" in src
 assert "const float sideSafety=1.0f-correlation*std::fmax(0.0f,-rho);" in src
 assert "bassMonoSideHp_.pass(sr_,bassFreq,true);" in src
-assert "xL=mid+shapedSide;" in src and "xR=mid-shapedSide;" in src
+assert "stratt::dsp::decodeMidSide(mid,shapedSide,xL,xR);" in src
 assert [x["param"] for x in next(p for p in ui["pages"] if p["name"]=="OUTPUT")["controls"] if isinstance(x,dict)]==["Mono Compatibility","Mono Threshold","Circuit Mix","Warmth","Clarity","Out Pan","Output"]
 
 # Independent mid/side invariants: decode round-trip and mono fold-down.
