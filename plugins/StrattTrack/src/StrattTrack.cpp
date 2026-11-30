@@ -74,7 +74,9 @@ inline float finiteClamp(float x,float lo,float hi,float fallback) {
 inline float graphicEqBandwidth(float gainDb,int band,float sr,float frequency) {
     const float amount=finiteClamp(std::fabs(gainDb)/12.0f,0.0f,1.0f,0.0f);
     const float focus=amount*amount*(3.0f-2.0f*amount);
-    const float fc=finiteClamp(frequency,10.0f,sr*0.45f,1000.0f);
+    // Match the graphic-band availability limit below: do not shift an
+    // otherwise representable 20 kHz band down to 0.45 * sample rate.
+    const float fc=finiteClamp(frequency,10.0f,sr*0.49f,1000.0f);
     const float available=2.0f*std::log2((0.5f*sr)/fc);
     const float limit=finiteClamp(available,0.05f,2.0f,0.667f);
     const float broad=std::fmin(kGraphicEqBroadBandwidthOctaves,limit);
@@ -83,7 +85,7 @@ inline float graphicEqBandwidth(float gainDb,int band,float sr,float frequency) 
 }
 // RBJ's exact bilinear-transform bandwidth relation: 1/Q = 2*sinh((ln2/2)*BW*w0/sin(w0)).
 inline float graphicEqQ(float sr,float frequency,float bandwidthOctaves) {
-    const float fc=finiteClamp(frequency,10.0f,sr*0.45f,1000.0f);
+    const float fc=finiteClamp(frequency,10.0f,sr*0.49f,1000.0f);
     // Keep the bilinear-transform inversion in double precision: the upper
     // bands operate close to Nyquist, where float cancellation in sin(w0)
     // needlessly perturbs the adaptive bandwidth and pole locations.
@@ -124,7 +126,10 @@ struct Biquad {
         b0=fb0; b1=fb1; b2=fb2; a1=fa1; a2=fa2;
     }
     void bell(float sr,float f,float q,float gainDb) {
-        f=finiteClamp(f,10.0f,sr*0.45f,1000.0f);
+        // 0.49 * Fs retains valid upper graphic-EQ centres (notably 20 kHz
+        // at 44.1 kHz); the Nyquist-limited bandwidth and Jury guard keep the
+        // resulting digital section bounded and stable.
+        f=finiteClamp(f,10.0f,sr*0.49f,1000.0f);
         q=finiteClamp(q,0.25f,8.0f,0.7071f);
         gainDb=finiteClamp(gainDb,-24.0f,24.0f,0.0f);
         const double A=std::pow(10.0,static_cast<double>(gainDb)/40.0);
@@ -833,7 +838,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1802;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1803;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=1; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {

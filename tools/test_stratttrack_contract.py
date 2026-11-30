@@ -360,7 +360,7 @@ def graphic_band_width(band):
     upper_ratio=graphic_freq[band+1]/graphic_freq[band] if band<15 else lower_ratio
     return 0.5*math.log2(lower_ratio*upper_ratio)
 def graphic_eq_bandwidth(gain_db,band,sr):
-    fc=min(graphic_freq[band],sr*0.45)
+    fc=min(graphic_freq[band],sr*0.49)
     available=min(2.0,2.0*math.log2((sr*0.5)/fc))
     broad=min(1.9,available)
     narrow=min(graphic_band_width(band),available)
@@ -383,7 +383,7 @@ for band in range(16):
     assert 0.64 < graphic_band_width(band) < 0.70
 for sample_rate in (8000.0,44100.0,48000.0,96000.0):
     for band,nominal_centre in enumerate(graphic_freq):
-        centre=min(nominal_centre,sample_rate*0.45)
+        centre=min(nominal_centre,sample_rate*0.49)
         active=nominal_centre<=sample_rate*0.49
         q_curve=[]
         for gain_db in (-12.0,-9.0,-6.0,-3.0,0.0,3.0,6.0,9.0,12.0):
@@ -403,6 +403,16 @@ for sample_rate in (8000.0,44100.0,48000.0,96000.0):
         q_curve=[graphic_eq_q(sample_rate,centre,graphic_eq_bandwidth((g if active else 0.0),band,sample_rate)) for g in (0,3,6,9,12)]
         assert all(left<=right+1.0e-10 for left,right in zip(q_curve,q_curve[1:]))
         assert all(abs(graphic_eq_bandwidth(g,band,sample_rate)-graphic_eq_bandwidth(-g,band,sample_rate))<1.0e-12 for g in (1,3,6,9,12))
+# 20 kHz is representable at 44.1 kHz. Keep its nominal centre instead of
+# silently moving it to 0.45*Fs while leaving the control enabled up to 0.49*Fs.
+sr,band=44100.0,15
+centre=min(graphic_freq[band],sr*0.49)
+assert centre==20000.0
+bw=graphic_eq_bandwidth(12.0,band,sr)
+q=graphic_eq_q(sr,centre,bw)
+b,a,w=graphic_peak(sr,centre,q,12.0)
+assert abs(magnitude(b,a,w)-10.0**(12.0/20.0))<1.0e-7
+assert abs(w-2.0*math.pi*20000.0/sr)<1.0e-12
 # The frequency-warped RBJ Q must reproduce the requested half-gain bandwidth,
 # not merely the centre gain, at a representative upper-mid band and sample rate.
 sr,centre,band=96000.0,graphic_freq[10],10

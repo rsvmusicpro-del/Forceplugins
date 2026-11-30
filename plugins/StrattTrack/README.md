@@ -1,4 +1,7 @@
-# StrattTrack 1.8.2
+# StrattTrack 1.8.3
+
+## 1.8.3 graphic-EQ upper-band frequency accuracy
+The 16-band graphic EQ now keeps the nominal 20 kHz centre active at 44.1 kHz. Previously the availability check allowed it (up to 0.49 × sample rate) while the coefficient design silently clamped it to 0.45 × sample rate, shifting the band to 19.845 kHz. The EQ bandwidth/Q design and peaking biquad now share the 0.49 × sample-rate design boundary; Nyquist-limited bandwidth and the existing post-quantization Jury stability guard remain in force. Parameter IDs, ranges, presets, latency and the other EQ topologies are unchanged. The regression checks the actual 20 kHz centre and peak response at 44.1 kHz.
 
 ## 1.8.2 precision-matched Pultec shelf corners
 The Pultec low-boost, low-attenuation and high-attenuation split filters now use an exact digital one-pole -3 dB corner instead of the exponential analog-frequency approximation. The difference is negligible in the low band but materially corrects the 5/10/20 kHz attenuation controls near Nyquist (for example, the old 10 kHz pole at 44.1 kHz landed near 12.43 kHz). The requested corner is safely limited to 0.45 × sample rate. All 71 parameter identities, control ranges, preset state, filter topology, latency and realtime processing constraints are preserved. Independent regression checks verify the -3 dB corner across all Pultec frequency choices and host rates from 8 to 384 kHz.

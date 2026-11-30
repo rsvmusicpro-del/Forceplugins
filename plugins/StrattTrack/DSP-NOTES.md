@@ -1,3 +1,7 @@
+## StrattTrack 1.8.3 — graphic EQ upper-band centre accuracy
+
+The 20 kHz graphic-EQ band was previously marked available through 0.49 × sample rate but its shared peaking-biquad and Q design clamped the centre to 0.45 × sample rate. At 44.1 kHz this left the control enabled while moving its centre from 20 kHz to 19.845 kHz. The graphic-EQ bandwidth, Q and peaking-biquad design now use the same 0.49 × sample-rate boundary as the availability test. The bandwidth remains explicitly limited by the distance to Nyquist, and the stored float denominator still passes the second-order Jury/Schur stability checks before coefficients are accepted. A regression independently verifies the exact 20 kHz centre and +12 dB peak at 44.1 kHz. No parameter identity, order, range, preset, latency or real-time processing contract changes.
+
 ## StrattTrack 1.8.2 — precision-matched Pultec shelf corners
 
 The Pultec low-boost, low-attenuation and high-attenuation first-order split
