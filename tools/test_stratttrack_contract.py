@@ -534,7 +534,7 @@ assert "const float shapedSide=bassMonoSide*width*sideSafety;" in src
 assert "const float swapMid=0.5f*(xL+xR);" in src
 assert "const float swapSideGain=std::cos(invertLR*kPi);" in src
 assert "const float swapSide=0.5f*(xL-xR)*swapSideGain;" in src
-assert "xL=swapMid+swapSide;" in src and "xR=swapMid-swapSide;" in src
+assert "stratt::dsp::decodeMidSide(swapMid,swapSide,xL,xR);" in src
 for left,right in ((1.0,1.0),(0.25,0.25),(-0.8,-0.8),(1.0,-1.0),(0.3,-0.7)):
     mid=(left+right)*0.5
     side=(left-right)*0.5
