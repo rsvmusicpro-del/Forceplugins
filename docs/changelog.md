@@ -1,3 +1,9 @@
+## StrattTrack 1.8.6 — precision faders and parameter readout
+
+- Give Console Fader a dedicated unipolar horizontal film-strip fader and precision knob overlay.
+- Add precision knob overlays to all sixteen bipolar graphic-EQ faders and display EQ gain to 0.01 dB (from 0.1 dB); Console Fader readout displays four decimal places.
+- Preserve all parameter IDs/order, ranges, defaults, presets, DSP transfer, plugin UID and MPC Sample mappings.
+
 ## StrattTrack 1.8.5 — gate hold and parallel compressor blend
 
 - Add 0–250 ms Gate Hold (40 ms default) after the fast hysteretic detector to preserve short tails and transient gaps.
