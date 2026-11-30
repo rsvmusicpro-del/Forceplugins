@@ -28,7 +28,7 @@ assert "previousDrive_" in circuit and "variableDriveAverage" in circuit
 assert "driveDelta" in circuit and "driveSegment" in circuit
 assert "adaptiveDriveSegment" in circuit and "depth>=6" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.8.0"
+assert manifest["version"]=="1.8.1"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -514,7 +514,7 @@ print("StrattTrack polarity transition checks OK")
 
 
 # Hybrid ECC83/6SN7-inspired curve and exact antiderivative checks.
-W,K,ETA1,ETA2=0.28,1.18,0.032,0.060
+W,K,ETA1,ETA2=0.32,1.18,0.042,0.074
 def fbase(x,eta):
     a=abs(x)
     if a<=1: y=x
