@@ -31,11 +31,12 @@ int main()
     const float engage = 1.0f - std::exp(-1.0f / (0.005f * 48000.0f));
     const float release = 1.0f - std::exp(-1.0f / (0.100f * 48000.0f));
     float safety = 1.0f;
-    safety = smoothMonoSideGain(safety, 0.0f, engage, release);
-    assert(safety < 0.01f); // one 5 ms time constant is effectively engaged
+    for (int i = 0; i < 240; ++i)
+        safety = smoothMonoSideGain(safety, 0.0f, engage, release);
+    assert(safety > 0.36f && safety < 0.38f); // one 5 ms time constant
     const float engaged = safety;
     safety = smoothMonoSideGain(safety, 1.0f, engage, release);
-    assert(safety > engaged && safety < 0.02f); // release is deliberately much slower
+    assert(safety > engaged && safety < 0.38f); // release is deliberately much slower
     for (int i = 0; i < 48000; ++i)
         safety = smoothMonoSideGain(safety, 1.0f, engage, release);
     assert(near(safety, 1.0f, 1.0e-4f));
