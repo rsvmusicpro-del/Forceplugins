@@ -405,8 +405,8 @@ public:
         addParam(mpc::floatParam("preamp","Preamp",-18,18,0,"dB",2));
         addParam(mpc::boolParam("phase_l","Phase L",false));
         addParam(mpc::boolParam("phase_r","Phase R",false));
-        addParam(mpc::floatParam("pan_l","Pan L",-100,100,-100,"%",2));
-        addParam(mpc::floatParam("pan_r","Pan R",-100,100,100,"%",2));
+        addParam(mpc::floatParam("pan_l","Pan L",-100,100,-100,"%",3));
+        addParam(mpc::floatParam("pan_r","Pan R",-100,100,100,"%",3));
         addParam(mpc::logParam("hp_freq","HP Freq",20,1000,20,"Hz",0));
         addParam(mpc::logParam("lp_freq","LP Freq",1000,22000,22000,"Hz",0));
         addParam(mpc::logParam("lf_freq","LF Freq",30,450,100,"Hz",0));
@@ -430,7 +430,7 @@ public:
         addParam(mpc::floatParam("comp_makeup","Comp Makeup",0,24,0,"dB",2));
         addParam(mpc::floatParam("drive","Drive",0,100,0,"%",2));
         addParam(mpc::floatParam("circuit_mix","Circuit Mix",0,100,0,"%",2));
-        addParam(mpc::floatParam("out_pan","Out Pan",-100,100,0,"%",2));
+        addParam(mpc::floatParam("out_pan","Out Pan",-100,100,0,"%",3));
         // Pulse Techniques EQP-1A controls appended after the original stable IDs.
         addParam(mpc::choiceParam("pt_lf_freq","PT LF Freq",{"20","30","60","100"},2));
         addParam(mpc::floatParam("pt_lf_boost","PT LF Boost",0,13.5f,0,"dB",2));
@@ -443,9 +443,9 @@ public:
         addParam(mpc::floatParam("console_fader","Console Fader",0,1,0.772f,"",4));
         // Appended controls preserve every existing parameter ID and index.
         addParam(mpc::boolParam("invert_lr","Invert L-R",false));
-        addParam(mpc::floatParam("width","Width",0,200,100,"%",2));
-        addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",2));
-        addParam(mpc::logParam("bass_mono","Bass Mono",20,400,120,"Hz",0));
+        addParam(mpc::floatParam("width","Width",0,200,100,"%",3));
+        addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",3));
+        addParam(mpc::logParam("bass_mono","Bass Mono",20,400,120,"Hz",1));
         // Independent second serial filter bank; disabled by default for transparent recall.
         addParam(mpc::boolParam("cs_hp_on","CS HP On",false));
         addParam(mpc::logParam("cs_hp_freq","CS HP Freq",20,11000,20,"Hz",0));
@@ -455,7 +455,7 @@ public:
         addParam(mpc::choiceParam("cs_lp_order","CS LP Ord",{"1","2","3","4","5","6"},0));
         // Appended mono-protection controls preserve all existing parameter indices.
         addParam(mpc::choiceParam("mono_compatibility","Mono Compatibility",{"Off","Auto","Full"},0));
-        addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",2));
+        addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",3));
         // New fixed-frequency graphic EQ controls are appended after the 52 legacy slots.
         addParam(mpc::floatParam("eq_20","20 Hz",-12,12,0,"dB",2));
         addParam(mpc::floatParam("eq_31_5","31.5 Hz",-12,12,0,"dB",2));

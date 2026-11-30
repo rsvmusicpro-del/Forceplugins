@@ -1,3 +1,9 @@
+## StrattTrack 1.8.8 — stereo control precision
+
+- Increase Pan L/R, Out Pan, Width, Correlation and Mono Threshold readout precision to three decimal places.
+- Display Bass Mono cutoff frequency to 0.1 Hz while preserving its logarithmic parameter mapping.
+- Keep parameter IDs/order, ranges, defaults, presets, smoothing, DSP transfer and saved-state compatibility unchanged.
+
 ## StrattTrack 1.8.7 — fine-grained control readouts
 
 - Extend two-decimal readout precision across continuous gain, dynamics, pan, mix, width, tone and timing controls.
