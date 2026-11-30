@@ -526,7 +526,9 @@ assert 'addParam(mpc::floatParam("width","Width",0,200,100,"%",3))' in src
 assert 'addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",3))' in src
 assert 'addParam(mpc::logParam("bass_mono","Bass Mono",20,400,120,"Hz",1))' in src
 assert "const float mid=0.5f*(xL+xR);" in src and "const float side=0.5f*(xL-xR);" in src
-assert "const float sideSafety=1.0f-correlation*std::fmax(0.0f,-rho);" in src
+assert "stratt::dsp::correlationSideGain(rho,correlation)" in src
+assert "correlationSafety_.snap(correlationSafety);" in src
+assert "const float shapedSide=bassMonoSide*width*correlationSafety;" in src
 assert "bassMonoSideHp_.pass(sr_,bassFreq,true);" in src
 assert "stratt::dsp::decodeMidSide(mid,shapedSide,xL,xR);" in src
 assert [x["param"] for x in next(p for p in ui["pages"] if p["name"]=="OUTPUT")["controls"] if isinstance(x,dict)]==["Mono Compatibility","Mono Threshold","Circuit Mix","Warmth","Clarity","Out Pan","Output"]
@@ -544,7 +546,7 @@ for left,right in ((1.0,1.0),(1.0,-1.0),(0.25,-0.75),(-0.3,0.8)):
 assert abs((1.0+1.0)*0.5-1.0)<1.0e-12  # mono input has zero Side, so Width cannot invent stereo
 assert "bassMonoSideHp_.pass(sr_,bassFreq,true);" in src
 assert "const float bassMonoSide=bassMonoSideHp_.run(side);" in src
-assert "const float shapedSide=bassMonoSide*width*sideSafety;" in src
+assert "const float shapedSide=bassMonoSide*width*correlationSafety;" in src
 
 # Invert L-R is an M/S Side sign transition: Mid remains exactly invariant.
 assert "const float swapMid=0.5f*(xL+xR);" in src
