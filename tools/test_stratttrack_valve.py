@@ -5,10 +5,10 @@ import pathlib
 import random
 import unittest
 
-BLEND = 0.28
+BLEND = 0.32
 MEDIUM_SCALE = 1.18
-HIGH_ASYM = 0.032
-MEDIUM_ASYM = 0.060
+HIGH_ASYM = 0.042
+MEDIUM_ASYM = 0.074
 
 
 def soft(x):
@@ -119,6 +119,30 @@ class HybridValveTests(unittest.TestCase):
                 actual=quadrature_average(x,previous)
                 expected=reference_simpson(x,previous,steps=1000)
                 self.assertAlmostEqual(actual,expected,delta=3e-9)
+
+    def test_warm_voicing_adds_even_harmonics_without_level_shift(self):
+        # Stay inside the linear-knee region so the second harmonic isolates
+        # the deliberately asymmetric triode term rather than hard-knee effects.
+        count = 4096
+        amplitude = 0.30
+        samples = [transfer(amplitude * math.sin(2.0 * math.pi * i / count))
+                   for i in range(count)]
+
+        def spectral_amplitude(harmonic):
+            real = sum(value * math.cos(2.0 * math.pi * harmonic * i / count)
+                       for i, value in enumerate(samples))
+            imag = sum(value * math.sin(2.0 * math.pi * harmonic * i / count)
+                       for i, value in enumerate(samples))
+            return 2.0 * math.hypot(real, imag) / count
+
+        fundamental = spectral_amplitude(1)
+        second = spectral_amplitude(2) / fundamental
+        expected_eta = ((1.0 - BLEND) * HIGH_ASYM
+                        + BLEND * MEDIUM_ASYM * MEDIUM_SCALE)
+        self.assertAlmostEqual(fundamental, amplitude, delta=1e-10)
+        self.assertAlmostEqual(second, expected_eta * amplitude / 2.0, delta=1e-10)
+        old_eta = (1.0 - 0.28) * 0.032 + 0.28 * 0.060 * MEDIUM_SCALE
+        self.assertGreater(second, old_eta * amplitude / 2.0 * 1.14)
 
     def test_source_keeps_guard_and_realtime_constraints(self):
         root=pathlib.Path(__file__).resolve().parents[1]

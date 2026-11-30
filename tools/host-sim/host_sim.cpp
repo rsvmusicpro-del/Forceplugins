@@ -27,6 +27,7 @@
 #endif
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <chrono>
 #include <cmath>
@@ -176,7 +177,8 @@ struct Host
     AEffect* effect = nullptr;
     int initialDelay = 0;
     long midiOutEvents = 0, midiOutCalls = 0;
-    long automateCalls = 0, updateDisplayCalls = 0, ioChangedCalls = 0;
+    std::atomic<long> automateCalls{0};
+    long updateDisplayCalls = 0, ioChangedCalls = 0;
     long getTimeCalls = 0, unknownCalls = 0;
     std::set<int> unknownOpcodes;
     VstTimeInfo time{};
@@ -1161,8 +1163,10 @@ static int runTest(const std::string& path, const TestOptions& opt)
     if (!main.all.nans && !main.all.infs) rep.pass("main pass: no NaN/Inf in the output");
 
     // ---- (1) block size passes ------------------------------------------------
-    rep.section("Check 1: block sizes 32 and 512 (re-prepare like the MPC)");
-    const int sizes[2] = {32, 512};
+    rep.section("Check 1: every MPC OS block size plus extended stress sizes (re-prepare like the MPC)");
+    // MPC OS offers 32, 64, 96, 128, 192, 256 and 512 frames.
+    // Larger sizes remain useful stress cases for the plugin’s chunked DSP loop.
+    const int sizes[10] = {32, 64, 96, 128, 192, 256, 512, 1024, 2048, 4096};
     for (int bs : sizes)
     {
         mpcReprepare(p, bs);
@@ -1224,6 +1228,35 @@ static int runTest(const std::string& path, const TestOptions& opt)
         if (!mismatches && finalMismatch) rep.info("%d parameter(s) hold a quantised value after the sweep", finalMismatch);
         if (!pr.all.nans && !pr.all.infs) rep.pass("parameter sweep: audio stayed finite while parameters changed");
     }
+
+    // ---- (2b) simultaneous parameter interaction -----------------------------
+    // The random sweep above changes one control at a time. Exercise the full
+    // automatable control surface together as well: filters, EQ, dynamics,
+    // stereo controls and nonlinear stages can interact even when each passes
+    // its isolated test. Alternate two deterministic normalized positions so
+    // both ends of every continuous control and both states of switches are
+    // represented in the same render.
+    rep.section("Check 2b: simultaneous parameter interaction (all automatable controls)");
+    restoreDefaults();
+    int simultaneousSet = 0;
+    for (int i = 0; i < numParams; ++i)
+    {
+        if (!p.automatable[(size_t)i]) continue;
+        const float value = (i % 2) ? 0.8f : 0.2f;
+        setParam(e, i, value);
+        ++simultaneousSet;
+    }
+    {
+        std::vector<MidiEv> ev;
+        if (instrument) ev = noteEvents(opt.notes, 0.0, 0.8);
+        PassResult pr = r.run("render (simultaneous parameter interaction)", 1.0, opt.block,
+                              ev, !instrument, false, false, nullptr);
+        checkAudio(rep, "simultaneous parameter interaction", pr.all, true);
+        if (!pr.all.nans && !pr.all.infs)
+            rep.pass("simultaneous parameter interaction: %d automatable controls active together; audio stayed finite",
+                     simultaneousSet);
+    }
+    restoreDefaults();
 
     // ---- (3) state round trip -------------------------------------------------
     rep.section("Check 3: state round-trip (effGetChunk -> randomise -> effSetChunk)");
@@ -1357,7 +1390,7 @@ static int runTest(const std::string& path, const TestOptions& opt)
     // ---- host callbacks summary --------------------------------------------
     rep.section("Host callbacks seen");
     rep.info("audioMasterGetTime %ld, Automate %ld, UpdateDisplay %ld, IOChanged %ld, ProcessEvents %ld calls (%ld MIDI events out)%s",
-             g.getTimeCalls, g.automateCalls, g.updateDisplayCalls, g.ioChangedCalls, g.midiOutCalls, g.midiOutEvents,
+             g.getTimeCalls, g.automateCalls.load(std::memory_order_relaxed), g.updateDisplayCalls, g.ioChangedCalls, g.midiOutCalls, g.midiOutEvents,
              g.midiOutEvents ? " - note: the MPC ignores plugin MIDI output" : "");
     if (g.unknownCalls)
     {

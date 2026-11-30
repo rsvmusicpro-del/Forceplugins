@@ -5,6 +5,7 @@
 #ifndef STRATTTRACK_CLEANSWEEP_CASCADE_H
 #define STRATTTRACK_CLEANSWEEP_CASCADE_H
 #include <cmath>
+#include "dsp_numerics.h"
 namespace stratt { namespace dsp {
 class CleansweepButterworth {
 public:
@@ -39,9 +40,12 @@ public:
  float process(float x){
   if(!std::isfinite(x)){reset();return 0.0f;}
   if(firstOrder_){const float y=firstB0_*x+firstB1_*firstX1_-firstA1_*firstY1_;
-   if(!std::isfinite(y)){reset();return 0.0f;}firstX1_=x;firstY1_=y;x=y;}
+   if(!std::isfinite(y)){reset();return 0.0f;}
+   firstX1_=stratt::dsp::flushDenormal(x);
+   firstY1_=stratt::dsp::flushDenormal(y);
+   x=stratt::dsp::flushDenormal(y);}
   for(int i=0;i<sectionCount_;++i)x=sections_[i].process(x);
-  return std::isfinite(x)?x:0.0f;
+  return std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;
  }
 private:
  struct Section{
@@ -55,7 +59,8 @@ private:
   }
   float process(float x){const float y=b0*x+z1,n1=b1*x-a1*y+z2,n2=b2*x-a2*y;
    if(!std::isfinite(y)||!std::isfinite(n1)||!std::isfinite(n2)){reset();return 0.0f;}
-   z1=n1;z2=n2;return y;}
+   z1=stratt::dsp::flushDenormal(n1);z2=stratt::dsp::flushDenormal(n2);
+   return stratt::dsp::flushDenormal(y);}
   void reset(){z1=z2=0.0f;}
  };
  Mode mode_;bool firstOrder_=false;int sectionCount_=0,order_=0;

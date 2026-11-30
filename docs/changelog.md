@@ -1,3 +1,108 @@
+## StrattTrack 1.9.4 — musical negative-correlation control
+
+- Replace the linear negative-rho Side reduction with a smooth soft knee: transparent through rho = -0.15, reaching selected maximum depth by rho = -0.90.
+- Smooth Side-gain engagement over 8 ms and recovery over 120 ms to avoid image flutter around the knee; preserve Mid and mono fold-down level.
+- Keep the separate final Mono Compatibility detector and transfer independent; preserve all parameter IDs/order, presets, Q-Link mappings, latency and project-state compatibility.
+
+## StrattTrack 1.9.1 — precision summing
+
+- Evaluate stereo matrix products and parallel/transition blends in double precision before returning to the float audio bus, reducing intermediate rounding and cancellation error.
+- Preserve linear mix laws, exact endpoints, gain staging, parameter IDs/order, presets, Q-Link mappings, latency and project-state compatibility.
+
+## StrattTrack 1.9.0 — faster final mono-compatibility response
+
+- Give the final post-valve Mono Compatibility safeguard its own 20 ms normalized-correlation estimator; retain the general Correlation control’s 50 ms response.
+- Preserve 5 ms Side-protection engagement, 100 ms width recovery, Mid invariance and all existing controls.
+- Update plugin metadata and regression contract to version 1.9.0; no parameter IDs/order, presets, Q-Link mappings, latency or saved-state changes.
+
+## StrattTrack 1.8.9 — complete host-block processing
+
+- Process all positive host callback frames instead of truncating at 2,048 samples; retain 64-frame internal DSP/control chunks and test host blocks through 4,096 frames.
+- Change VST tail metadata from “no tail” to “unknown” to avoid host-side truncation of stateful recursive-filter and dynamics/colour decay.
+- Preserve parameter IDs/order, presets, UI mappings, plugin UID, DSP transfer and reported latency.
+
+## StrattTrack 1.8.8 — stereo control precision
+
+- Increase Pan L/R, Out Pan, Width, Correlation and Mono Threshold readout precision to three decimal places.
+- Display Bass Mono cutoff frequency to 0.1 Hz while preserving its logarithmic parameter mapping.
+- Keep parameter IDs/order, ranges, defaults, presets, smoothing, DSP transfer and saved-state compatibility unchanged.
+
+## StrattTrack 1.8.7 — fine-grained control readouts
+
+- Extend two-decimal readout precision across continuous gain, dynamics, pan, mix, width, tone and timing controls.
+- Preserve the four-decimal Console Fader readout and 0.01 dB graphic-EQ fader readouts.
+- Keep normalized floating-point host mapping, parameter identity/order, ranges, defaults, presets, DSP and automation behavior unchanged.
+
+## StrattTrack 1.8.6 — precision faders and parameter readout
+
+- Give Console Fader a dedicated unipolar horizontal film-strip fader and precision knob overlay.
+- Add precision knob overlays to all sixteen bipolar graphic-EQ faders and display EQ gain to 0.01 dB (from 0.1 dB); Console Fader readout displays four decimal places.
+- Preserve all parameter IDs/order, ranges, defaults, presets, DSP transfer, plugin UID and MPC Sample mappings.
+
+## StrattTrack 1.8.5 — gate hold and parallel compressor blend
+
+- Add 0–250 ms Gate Hold (40 ms default) after the fast hysteretic detector to preserve short tails and transient gaps.
+- Add 0–100% Comp Mix (100% default) for parallel/New-York compression while keeping the gate active on both paths.
+- Append both controls without changing historical parameter IDs/order, UID, presets, telemetry or MPC Sample mappings.
+- Add runtime checks for hold timing and dry/parallel/wet compressor behavior.
+
+## StrattTrack 1.8.2
+
+- Replace the Pultec low/high first-order split-filter exponential approximation with the exact digital one-pole -3 dB corner. This corrects the 5/10/20 kHz high-attenuation frequencies near Nyquist; the 10 kHz setting previously landed near 12.43 kHz at 44.1 kHz. Apply the same mapping consistently to low boost and low attenuation, bounded to 0.45 × sample rate.
+- Add independent frequency-response regression checks for all Pultec frequency selections at sample rates from 8 to 384 kHz; preserve all 71 parameter IDs/order, presets, mappings, topology and latency.
+
+## StrattTrack 1.7.9
+
+- Make Drive/Circuit ADAA automation-aware by integrating the linearly interpolated input and smoothed Drive trajectory with bounded five-point Gauss–Legendre quadrature when Drive changes; retain analytic antiderivative ADAA for steady controls.
+- Split quadrature at input zero crossings and scale its bounded subdivision count with signal magnitude; add independent high-resolution Simpson comparisons for rising/falling Drive ramps and hot signal levels. Preserve the rational static transfer, parameter identities/order, clean bypass, latency and real-time safety.
+
+## StrattTrack 1.7.8
+
+- Extend denormal flushing to shared Butterworth filters, the variable-order Cleansweep cascade, Circuit ADAA history and the permanent valve/DC state; audible transfer, filter coefficients and control ranges remain unchanged above the -600 dBFS threshold.
+- Add a compiled impulse-tail regression proving that recursive filters reach exact silence without retaining sub-threshold nonzero output; preserve UID, all 71 parameter identities/order, presets and MPC Sample mappings.
+
+## StrattTrack 1.7.7
+
+- Flush subnormal recursive biquad delay state and output values below 1e-30 after finite-value checks, avoiding unnecessary ARM denormal slow paths during long decays and near-silence.
+- Add standalone numeric-boundary regression coverage and enforce integration in the StrattTrack source contract test.
+
+## StrattTrack 1.7.6
+
+- Retain double precision through RBJ resonant-boost and shelf coefficient design before validated float storage, reducing avoidable rounding near Nyquist.
+- Add independent response and pole-stability regressions across 8–384 kHz at the supported 0.45 × sample-rate upper design boundary.
+
+## StrattTrack 1.7.5
+
+- Queue the latest HP/LP order request while a Cleansweep crossfade is active; keep the active filter order fixed until the 10 ms one-pole transition settles, preventing rapid automation from discarding the old shadow path and producing a level jump.
+- Add a runtime regression that retargets the order during an active transition and compares the output against an unchanged reference instance.
+
+## StrattTrack 1.7.4
+
+- Advance dynamics thresholds/range/ratio/makeup, Drive and the Pultec control bank in bounded 64-frame chunks; remove host-callback-size-dependent near-instantaneous jumps from nominal 10 ms control smoothing.
+- Refresh the Pultec coefficient bank and compressor ratio LUT at the same bounded cadence; add a real-time regression comparing compressor-makeup automation at 32-, 128- and 512-frame callbacks.
+
+## StrattTrack 1.7.3
+
+- Fix the shared Console7 input-filter sample-rate guard so exactly 8 kHz uses 8 kHz coefficients, consistent with the plugin's supported lower boundary.
+- Preserve all graphic-EQ parameter values but bypass bands above 0.49 × sample rate instead of stacking several inaudible bands at the same Nyquist-clamped frequency; add independent runtime and transfer-function regressions at 8 kHz.
+
+## StrattTrack 1.7.2
+
+- Cap the permanent valve residual-smoothing cutoff and Pultec HF-attenuation smoothing cutoff at 0.45 × sample rate, preventing above-Nyquist one-pole coefficients at low supported rates.
+- Extend full-chain host simulation to 8 kHz and add a deterministic combined-control render that activates every automatable parameter together; preserve all parameter IDs/order and the MPC Sample mappings.
+
+## StrattTrack 1.7.1
+
+- Publish compressor gain-reduction telemetry through an atomic audio-thread snapshot and a bounded 30 Hz host-notification worker; never call the host from the real-time audio callback.
+- Start the worker only after the host has attached the effect during prepare(), stop it cleanly on destruction, and preserve the existing 71 parameter IDs, transient state semantics and audio signal path.
+- Make the UI generator reject editable/discrete readout configurations and exclude readout-only slots from Q-Link focus bounds.
+
+## StrattTrack 1.7.0
+
+- Add neutral-by-default Warmth and Clarity controls: broad low-body/high-shelf contour and low-mid/presence definition contour.
+- Smooth both controls over 10 ms and refresh stereo-linked RBJ biquad coefficients at the existing 64-frame cadence; preserve zero-latency processing and real-time safety.
+- Append both parameter IDs after compressor telemetry, extend presets, and retain every previous parameter index, UID and MPC Sample knob mapping.
+
 ## StrattTrack 1.6.1
 
 - Add a live, non-automatable compressor gain-reduction readout (`Comp GR`) on the DYNAMICS page, expressed as positive dB magnitude and refreshed once per 64-frame chunk.
@@ -30,7 +135,13 @@
 - Keep the Pioneer DEH-P8850MP documented 16-band frequency layout, ±12 dB range, stereo-linked RBJ cascade, 10 ms smoothing, 64-frame coefficient refresh, minimum-phase response and zero added latency.
 - Add independent proportional-Q curve, centre-gain and pole-stability checks across all sixteen bands and 44.1/48/96 kHz sample rates; bump StrattTrack to 1.5.0.
 
-## StrattTrack 1.3.1\n\n- Harden the permanent hybrid triode ADAA stage: non-finite input clears its per-channel nonlinear/DC memory and emits silence for that sample; finite input is bounded to ±64 before antiderivative evaluation.\n- Add an independent numerical regression suite for the hybrid ECC83/6SN7 transfer, antiderivative derivative, ADAA divided differences, all branch knees, and short-interval quadrature stability.\n- Run the new regression suite in the StrattTrack GitHub Actions workflow; preserve all 52 parameter IDs/order, presets, UI and MPC Sample mappings.\n\n## StrattTrack 1.2.9
+## StrattTrack 1.3.1
+
+- Harden the permanent hybrid triode ADAA stage: non-finite input clears its per-channel nonlinear/DC memory and emits silence for that sample; finite input is bounded to ±64 before antiderivative evaluation.
+- Add an independent numerical regression suite for the hybrid ECC83/6SN7 transfer, antiderivative derivative, ADAA divided differences, all branch knees, and short-interval quadrature stability.
+- Run the new regression suite in the StrattTrack GitHub Actions workflow; preserve all 52 parameter IDs/order, presets, UI and MPC Sample mappings.
+
+## StrattTrack 1.2.9
 
 - Replace first-order Bass Mono Side extraction with a dedicated second-order Butterworth Side high-pass (12 dB/octave), leaving Mid and mono fold-down untouched.
 - Refresh input/output Pan, Width, Invert L-R and Bass Mono controls every 64 frames using elapsed-frame 10 ms smoothing, preventing host-block-sized stereo-image automation steps.
@@ -58,6 +169,11 @@
 - Update INPUT Q-Link ordering, documentation and regression assertions for the compatibility slot, absence of the Input gain path and expanded compressor range.
 
 # Changelog
+
+## StrattTrack 1.9.5 — frequency-aware mono-compatible width
+
+The INPUT Correlation safeguard now evaluates L/R correlation above the Bass Mono crossover, so low-frequency anti-phase energy does not collapse healthy upper-band stereo width. Low-frequency Side remains independently controlled by Bass Mono. The normalized detector is finite-safe and activity-gated; the M/S Mid path, parameter identities/order, saved state and host mappings remain unchanged.
+
 
 ## StrattTrack 1.2.5
 

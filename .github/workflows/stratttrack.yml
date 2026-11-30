@@ -1,10 +1,14 @@
-name: StrattTrack validation # PR20 final-head verification
+name: StrattTrack validation # PR38 1.7.8 recursive DSP state verification
 on:
   push:
     branches: ["main", "feature/stratttrack"]
     paths:
       - "plugins/StrattTrack/**"
       - "tools/test_stratttrack_contract.py"
+      - "tools/test_stratttrack_summing.cpp"
+      - "tools/test_stratttrack_biquad_denormals.cpp"
+      - "tools/test_stratttrack_filter_denormals.cpp"
+      - "tools/test_ui_readout.py"
       - "tools/test_stratttrack_cleansweep.cpp"
       - "tools/test_airwindows_console7.py"
       - "tools/test_strattpultek_filters.cpp"
@@ -12,6 +16,8 @@ on:
       - "tools/test_stratttrack_valve.py"
       - "tools/test_stratttrack_console7_stability.cpp"
       - "tools/test_stratttrack_gain_reduction.cpp"
+      - "tools/test_stratttrack_gate_runtime.cpp"
+      - "tools/test_stratttrack_mono_compatibility.cpp"
       - "tools/host-sim/host_sim.cpp"
       - "framework/**"
       - "tools/build.py"
@@ -24,17 +30,21 @@ on:
     branches: ["main", "feature/stratttrack"]
     paths:
       - "plugins/StrattTrack/**"
+      - "tools/test_stratttrack_summing.cpp"
       - "tools/test_stratttrack_contract.py"
       - "tools/test_stratttrack_cleansweep.cpp"
+      - "tools/test_stratttrack_filter_denormals.cpp"
       - "tools/test_airwindows_console7.py"
       - "tools/test_strattpultek_filters.cpp"
       - "tools/test_strattpultek_valve.py"
       - "tools/test_stratttrack_valve.py"
       - "tools/test_stratttrack_console7_stability.cpp"
       - "tools/test_stratttrack_gain_reduction.cpp"
+      - "tools/test_stratttrack_gate_runtime.cpp"
       - "tools/host-sim/host_sim.cpp"
       - "plugins/StrattTrack/src/circuit_adaa.h"
       - "tools/test_stratttrack_circuit_adaa.cpp"
+      - "tools/test_stratttrack_mono_compatibility.cpp"
       - "framework/**"
       - "tools/build.py"
       - "tools/validate.py"
@@ -59,10 +69,32 @@ jobs:
           python-version: "3.11"
       - name: Static parameter and DSP contract
         run: python tools/test_stratttrack_contract.py
+      - name: Verify StrattTrack denormal flush boundaries
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_biquad_denormals.cpp -o /tmp/test_stratttrack_biquad_denormals
+          /tmp/test_stratttrack_biquad_denormals
+      - name: Verify recursive filter denormal tails
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_filter_denormals.cpp -o /tmp/test_stratttrack_filter_denormals
+          /tmp/test_stratttrack_filter_denormals
+      - name: Verify read-only UI telemetry isolation and Q-Link layout
+        run: python tools/test_ui_readout.py
+      - name: Verify StrattTrack precision summing
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iplugins/StrattTrack/src tools/test_stratttrack_summing.cpp -o /tmp/test_stratttrack_summing
+          /tmp/test_stratttrack_summing
+      - name: Verify StrattTrack mono compatibility M/S transfer
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iplugins/StrattTrack/src tools/test_stratttrack_mono_compatibility.cpp -o /tmp/test_stratttrack_mono_compatibility
+          /tmp/test_stratttrack_mono_compatibility
       - name: Verify live compressor gain-reduction telemetry
         run: |
-          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Wno-error=subobject-linkage -Wno-error=format-truncation -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_gain_reduction.cpp -o /tmp/test_stratttrack_gain_reduction
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Wno-error=subobject-linkage -Wno-error=format-truncation -pthread -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_gain_reduction.cpp -o /tmp/test_stratttrack_gain_reduction
           /tmp/test_stratttrack_gain_reduction
+      - name: Verify StrattTrack gate attack and release in the audio path
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Wno-error=subobject-linkage -Wno-error=format-truncation -pthread -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_gate_runtime.cpp -o /tmp/test_stratttrack_gate_runtime
+          /tmp/test_stratttrack_gate_runtime
       - name: Verify Airwindows Console7 transfer, ADAA and integration
         run: python tools/test_airwindows_console7.py
       - name: Verify Console7 stability, malformed-sample recovery and sample-rate range
@@ -71,7 +103,7 @@ jobs:
           /tmp/test_stratttrack_console7_stability
       - name: Verify StrattTrack Cleansweep Butterworth orders and corner response
         run: |
-          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iplugins/StrattTrack/src tools/test_stratttrack_cleansweep.cpp -o /tmp/test_stratttrack_cleansweep
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_cleansweep.cpp -o /tmp/test_stratttrack_cleansweep
           /tmp/test_stratttrack_cleansweep
       - name: Verify shared valve transfer and short-interval ADAA math
         run: python tools/test_strattpultek_valve.py
@@ -79,7 +111,7 @@ jobs:
         run: python tools/test_stratttrack_valve.py
       - name: Verify Drive/Circuit antiderivative ADAA and numerical stability
         run: |
-          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iplugins/StrattTrack/src tools/test_stratttrack_circuit_adaa.cpp -o /tmp/test_stratttrack_circuit_adaa
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_circuit_adaa.cpp -o /tmp/test_stratttrack_circuit_adaa
           /tmp/test_stratttrack_circuit_adaa
       - name: Verify shared second-order Butterworth HP/LP response and stability
         run: |
@@ -92,8 +124,10 @@ jobs:
         run: |
           set -euo pipefail
           plugin="plugins/StrattTrack/build/native/stratttrack.so"
-          for sr in 44100 48000 96000; do
-            for block in 32 128 512; do
+          for sr in 8000 44100 48000 96000; do
+            # MPC OS supported sizes: 32, 64, 96, 128, 192, 256 and 512.
+          # 1024–4096 are additional defensive stress tests, not MPC settings.
+          for block in 32 64 96 128 192 256 512 1024 2048 4096; do
               .sdk-tools/host_sim "$plugin" test --seconds 1 --sr "$sr" --block "$block"
             done
           done
