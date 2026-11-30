@@ -1,0 +1,131 @@
+// Runtime integration regression for StrattTrack gate timing.
+// SPDX-License-Identifier: MIT
+#include "../plugins/StrattTrack/src/StrattTrack.cpp"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
+namespace {
+constexpr int kBlock = 128;
+constexpr double kSampleRate = 48000.0;
+constexpr double kTwoPi = 6.28318530717958647692;
+
+struct RmsPair { double reference = 0.0; double gated = 0.0; };
+
+RmsPair renderSegment(StrattTrack& reference, StrattTrack& gated,
+                      int frames, float amplitude, double& phase,
+                      int measureStart = 0, int measureEnd = 0)
+{
+    float inL[kBlock], inR[kBlock], refL[kBlock], refR[kBlock];
+    float gateL[kBlock], gateR[kBlock];
+    const float* inputs[2] = {inL, inR};
+    float* referenceOutputs[2] = {refL, refR};
+    float* gatedOutputs[2] = {gateL, gateR};
+    double referenceEnergy = 0.0, gatedEnergy = 0.0;
+    int measured = 0;
+
+    for (int offset = 0; offset < frames; offset += kBlock) {
+        const int count = std::min(kBlock, frames - offset);
+        for (int i = 0; i < count; ++i) {
+            const float sample = amplitude * static_cast<float>(std::sin(phase));
+            inL[i] = inR[i] = sample;
+            phase += kTwoPi * 997.0 / kSampleRate;
+            if (phase >= kTwoPi) phase -= kTwoPi;
+        }
+
+        mpc::ProcessContext context;
+        context.inputs = inputs;
+        context.numInputs = 2;
+        context.numOutputs = 2;
+        context.numFrames = count;
+        context.sampleRate = kSampleRate;
+
+        context.outputs = referenceOutputs;
+        reference.process(context);
+        context.outputs = gatedOutputs;
+        gated.process(context);
+
+        for (int i = 0; i < count; ++i) {
+            if (!std::isfinite(refL[i]) || !std::isfinite(gateL[i]) ||
+                !std::isfinite(refR[i]) || !std::isfinite(gateR[i])) {
+                std::fprintf(stderr, "gate runtime regression produced non-finite audio\n");
+                std::exit(1);
+            }
+            const int frame = offset + i;
+            if (frame >= measureStart && frame < measureEnd) {
+                referenceEnergy += static_cast<double>(refL[i]) * refL[i];
+                gatedEnergy += static_cast<double>(gateL[i]) * gateL[i];
+                ++measured;
+            }
+        }
+    }
+
+    if (measured == 0 || !(referenceEnergy > 1.0e-20)) {
+        std::fprintf(stderr, "gate runtime regression measurement window is empty\n");
+        std::exit(1);
+    }
+    return {std::sqrt(referenceEnergy / measured), std::sqrt(gatedEnergy / measured)};
+}
+
+double gainRatio(const RmsPair& pair)
+{
+    return pair.gated / pair.reference;
+}
+
+void configure(StrattTrack& plugin, bool gateEnabled)
+{
+    plugin.set(kOutput, 0.0f);
+    plugin.set(kPreamp, 0.0f);
+    plugin.set(kGateThresh, gateEnabled ? -30.0f : -80.0f);
+    plugin.set(kGateRange, 60.0f);
+    plugin.set(kGateAttack, 10.0f);
+    plugin.set(kGateRelease, 200.0f);
+    plugin.set(kCompThresh, 0.0f);
+    plugin.set(kCompRatio, 1.0f);
+    plugin.set(kCompMakeup, 0.0f);
+    plugin.set(kDrive, 0.0f);
+    plugin.set(kCircuitMix, 0.0f);
+    plugin.prepare(kSampleRate, kBlock);
+}
+
+void checkGateAttackAndRelease()
+{
+    StrattTrack reference, gated;
+    configure(reference, false);
+    configure(gated, true);
+    double phase = 0.0;
+
+    // Keep the signal below threshold long enough for the gate to reach its floor.
+    renderSegment(reference, gated, 14400, 0.005f, phase);
+
+    // Opening should follow the requested 10 ms Attack, not a fixed 2 ms slew.
+    const RmsPair attack = renderSegment(reference, gated, 3840, 0.20f, phase, 480, 720);
+    const double attackGain = gainRatio(attack);
+    if (!std::isfinite(attackGain) || attackGain < 0.48 || attackGain > 0.88) {
+        std::fprintf(stderr, "10 ms gate attack timing mismatch: measured gain %.4f\n", attackGain);
+        std::exit(1);
+    }
+
+    // After the detector's fast 10 ms release and 3 dB hysteresis, the audible
+    // envelope must take the configured 200 ms to close.
+    const RmsPair release = renderSegment(reference, gated, 12000, 0.005f, phase, 10560, 11520);
+    const double releaseGain = gainRatio(release);
+    if (!std::isfinite(releaseGain) || releaseGain < 0.22 || releaseGain > 0.58) {
+        std::fprintf(stderr, "200 ms gate release timing mismatch: measured gain %.4f\n", releaseGain);
+        std::exit(1);
+    }
+
+    if (releaseGain >= attackGain) {
+        std::fprintf(stderr, "gate release did not close below the measured opening envelope\n");
+        std::exit(1);
+    }
+}
+} // namespace
+
+int main()
+{
+    checkGateAttackAndRelease();
+    std::puts("StrattTrack gate runtime attack/release regression: PASS");
+    return 0;
+}
