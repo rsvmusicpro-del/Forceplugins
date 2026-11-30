@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Signal flow: Airwindows Console7 input stage -> preamp -> L/R polarity -> dual input pan ->
 // HP/LP -> serial Cleansweep HP/LP -> Pulse Techniques EQP-1A curve model -> fixed 16-band graphic EQ -> gate ->
-// compressor -> user-controlled drive colour -> Mono Compatibility -> permanent
-// invisible ADAA valve stage -> output balance -> tone-neutral master Output gain.
+// compressor -> user-controlled drive colour -> permanent invisible ADAA valve stage ->
+// Mono Compatibility -> output balance -> tone-neutral master Output gain.
 //
 // All clean stages use linear gain and stable cookbook biquads. The Drive/Circuit
 // control affects only its own parallel colour path; the fixed valve stage is
@@ -893,7 +893,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1900;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1903;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
