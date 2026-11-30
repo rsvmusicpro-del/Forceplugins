@@ -470,8 +470,8 @@ assert [x["param"] for x in input_page["controls"] if isinstance(x,dict)]==["Pre
 assert not any(isinstance(x,dict) and x.get("param")=="Input" for x in input_page["controls"])
 assert "kInvertLR, kWidth, kCorrelation, kBassMono," in src and "kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,\n    kMonoCompatibility, kMonoThreshold," in src and "kGraphicEq01" in src and "kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kCount" in src
 assert 'addParam(mpc::boolParam("invert_lr","Invert L-R",false))' in src
-assert 'addParam(mpc::floatParam("width","Width",0,200,100,"%",0))' in src
-assert 'addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",0))' in src
+assert 'addParam(mpc::floatParam("width","Width",0,200,100,"%",2))' in src
+assert 'addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",2))' in src
 assert 'addParam(mpc::logParam("bass_mono","Bass Mono",20,400,120,"Hz",0))' in src
 assert "const float mid=0.5f*(xL+xR);" in src and "const float side=0.5f*(xL-xR);" in src
 assert "const float sideSafety=1.0f-correlation*std::fmax(0.0f,-rho);" in src
@@ -664,7 +664,7 @@ print("StrattTrack stereo-image refinement checks OK")
 
 # Mono Compatibility controls are appended, live on OUTPUT and run immediately before Valve.
 assert 'addParam(mpc::choiceParam("mono_compatibility","Mono Compatibility",{"Off","Auto","Full"},0))' in src
-assert 'addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",0))' in src
+assert 'addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",2))' in src
 assert "monoSafety_.next(monoSafetyTarget,sampleSmooth)" in src
 assert "stratt::dsp::monoCompatibilityTarget(" in src
 assert "stratt::dsp::applyMonoSideGain(xL,xR,monoSafety);" in src
@@ -732,8 +732,8 @@ assert "all %d automatable parameters restored from the chunk" in host_sim
 
 
 # Warmth / Clarity: parameter identity, placement, smoothing and response design.
-assert 'addParam(mpc::floatParam("tone_warmth","Warmth",0,100,0,"%",0))' in src
-assert 'addParam(mpc::floatParam("tone_clarity","Clarity",0,100,0,"%",0))' in src
+assert 'addParam(mpc::floatParam("tone_warmth","Warmth",0,100,0,"%",2))' in src
+assert 'addParam(mpc::floatParam("tone_clarity","Clarity",0,100,0,"%",2))' in src
 assert "kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kCount" in src
 assert "toneWarmth_.snap(finiteClamp(get(kToneWarmth),0,100,0)*0.01f)" in src
 assert "toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f)" in src
