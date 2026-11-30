@@ -1,4 +1,4 @@
-name: StrattTrack validation # PR37 1.7.7 release candidate verification
+name: StrattTrack validation # PR38 1.7.8 recursive DSP state verification
 on:
   push:
     branches: ["main", "feature/stratttrack"]
@@ -6,6 +6,7 @@ on:
       - "plugins/StrattTrack/**"
       - "tools/test_stratttrack_contract.py"
       - "tools/test_stratttrack_biquad_denormals.cpp"
+      - "tools/test_stratttrack_filter_denormals.cpp"
       - "tools/test_ui_readout.py"
       - "tools/test_stratttrack_cleansweep.cpp"
       - "tools/test_airwindows_console7.py"
@@ -29,6 +30,7 @@ on:
       - "plugins/StrattTrack/**"
       - "tools/test_stratttrack_contract.py"
       - "tools/test_stratttrack_cleansweep.cpp"
+      - "tools/test_stratttrack_filter_denormals.cpp"
       - "tools/test_airwindows_console7.py"
       - "tools/test_strattpultek_filters.cpp"
       - "tools/test_strattpultek_valve.py"
@@ -65,8 +67,12 @@ jobs:
         run: python tools/test_stratttrack_contract.py
       - name: Verify StrattTrack denormal flush boundaries
         run: |
-          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iplugins/StrattTrack/src tools/test_stratttrack_biquad_denormals.cpp -o /tmp/test_stratttrack_biquad_denormals
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_biquad_denormals.cpp -o /tmp/test_stratttrack_biquad_denormals
           /tmp/test_stratttrack_biquad_denormals
+      - name: Verify recursive filter denormal tails
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_filter_denormals.cpp -o /tmp/test_stratttrack_filter_denormals
+          /tmp/test_stratttrack_filter_denormals
       - name: Verify read-only UI telemetry isolation and Q-Link layout
         run: python tools/test_ui_readout.py
       - name: Verify StrattTrack mono compatibility M/S transfer
@@ -85,7 +91,7 @@ jobs:
           /tmp/test_stratttrack_console7_stability
       - name: Verify StrattTrack Cleansweep Butterworth orders and corner response
         run: |
-          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iplugins/StrattTrack/src tools/test_stratttrack_cleansweep.cpp -o /tmp/test_stratttrack_cleansweep
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_cleansweep.cpp -o /tmp/test_stratttrack_cleansweep
           /tmp/test_stratttrack_cleansweep
       - name: Verify shared valve transfer and short-interval ADAA math
         run: python tools/test_strattpultek_valve.py
@@ -93,7 +99,7 @@ jobs:
         run: python tools/test_stratttrack_valve.py
       - name: Verify Drive/Circuit antiderivative ADAA and numerical stability
         run: |
-          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iplugins/StrattTrack/src tools/test_stratttrack_circuit_adaa.cpp -o /tmp/test_stratttrack_circuit_adaa
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_circuit_adaa.cpp -o /tmp/test_stratttrack_circuit_adaa
           /tmp/test_stratttrack_circuit_adaa
       - name: Verify shared second-order Butterworth HP/LP response and stability
         run: |

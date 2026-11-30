@@ -1,5 +1,9 @@
 # StrattTrack tone controls (1.7.0)
 
+## Recursive DSP state hardening (1.7.8)
+
+The shared second-order Butterworth section now flushes its output and both transposed-direct-form delay states below 1e-30 after finite-value checks. StrattTrack's variable-order Cleansweep first-order memory and biquad sections use the same threshold. Circuit ADAA's previous-sample memory and output, plus the permanent valve residual/DC-blocker states, are flushed at the same boundary. This extends the 1.7.7 protection beyond the StrattTrack-local biquad bank and the already-protected Airwindows Console7 stage. The threshold is over 150 dB below normalized full scale; it does not change ordinary audible samples or coefficient design. CI includes a compiled impulse-tail regression for shared Butterworth and Cleansweep filters.
+
 ## Recursive biquad denormal suppression (1.7.7)
 
 After finite-value validation, the StrattTrack biquad recurrence flushes `y`, `z1` and `z2` to exact zero when their magnitude is below 1e-30. This threshold is far below the normalized audio floor and does not alter ordinary signal values or coefficient design. It prevents long decays and near-silence from leaving subnormal recursive state on ARM CPUs. The standalone helper test verifies signed subnormals, values around the threshold, finite ordinary values, NaN and infinity; the source contract test verifies that the active biquad path uses the helper.

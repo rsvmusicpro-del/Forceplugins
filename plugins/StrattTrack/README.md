@@ -1,4 +1,7 @@
-# StrattTrack 1.7.7
+# StrattTrack 1.7.8
+
+## 1.7.8 recursive DSP denormal hardening
+Flush sub-threshold recursive state and outputs in the shared Butterworth filters, variable-order Cleansweep cascade, Circuit ADAA history and permanent valve/DC path. Values below 1e-30 are set to exact zero only after finite-value validation; normal programme material, filter coefficients, latency and control behaviour are unchanged. A compiled impulse-tail regression checks exact-silence recovery for the shared and StrattTrack filter paths. The Airwindows Console7 stage already had its own denormal protection.
 
 ## 1.7.7 denormal-safe recursive filter state
 The StrattTrack biquad bank now flushes recursive delay values and outputs below 1e-30 to exact zero after finite-value validation. This prevents extremely quiet filter tails from entering IEEE-754 subnormal arithmetic on ARM processors. The threshold is over 150 dB below normalized full scale, so normal audible signal and filter coefficients are unchanged. A standalone numerical regression covers positive/negative subnormals, threshold boundaries, ordinary small signals, NaN and infinity; the plugin integration is also checked by the StrattTrack contract suite.

@@ -5,6 +5,7 @@
 #define MPC_DSP_TWO_POLE_FILTER_H
 
 #include <cmath>
+#include "numerics.h"
 
 namespace mpc { namespace dsp {
 
@@ -82,9 +83,9 @@ public:
             reset();
             return 0.0f;
         }
-        z1_ = z1;
-        z2_ = z2;
-        return y;
+        z1_ = flushDenormal(z1);
+        z2_ = flushDenormal(z2);
+        return flushDenormal(y);
     }
 
 private:
