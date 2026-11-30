@@ -361,7 +361,7 @@ precision_ids = [
     "width", "correlation", "mono_threshold", "tone_warmth", "tone_clarity", "gate_hold", "comp_mix",
 ]
 for param_id in precision_ids:
-    pattern = r'addParam\\(mpc::floatParam\\("' + re.escape(param_id) + r'"[^\\n]*,2\\)\\);'
+    pattern = r'addParam\(mpc::floatParam\("' + re.escape(param_id) + r'"[^\n]*,2\)\);'
     assert re.search(pattern, src), f"{param_id} must retain continuous float mapping with two-decimal display precision"
 assert "return min + (max - min) * norm;" in framework
 assert 'std::snprintf(buf, sizeof(buf), "%.*f", decimals, (double)plain);' in framework
