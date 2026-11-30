@@ -1,3 +1,9 @@
+## StrattTrack 1.8.7 — fine-grained control readouts
+
+- Extend two-decimal readout precision across continuous gain, dynamics, pan, mix, width, tone and timing controls.
+- Preserve the four-decimal Console Fader readout and 0.01 dB graphic-EQ fader readouts.
+- Keep normalized floating-point host mapping, parameter identity/order, ranges, defaults, presets, DSP and automation behavior unchanged.
+
 ## StrattTrack 1.8.6 — precision faders and parameter readout
 
 - Give Console Fader a dedicated unipolar horizontal film-strip fader and precision knob overlay.
