@@ -1,3 +1,8 @@
+## StrattTrack 1.9.1 — precision summing
+
+- Evaluate stereo matrix products and parallel/transition blends in double precision before returning to the float audio bus, reducing intermediate rounding and cancellation error.
+- Preserve linear mix laws, exact endpoints, gain staging, parameter IDs/order, presets, Q-Link mappings, latency and project-state compatibility.
+
 ## StrattTrack 1.9.0 — faster final mono-compatibility response
 
 - Give the final post-valve Mono Compatibility safeguard its own 20 ms normalized-correlation estimator; retain the general Correlation control’s 50 ms response.
