@@ -1,9 +1,27 @@
 // SPDX-License-Identifier: MIT
+#include <cmath>
 // Small, allocation-free M/S compatibility primitives shared with unit tests.
 #pragma once
 
 namespace stratt {
 namespace dsp {
+
+// Normalized cross-correlation with an explicit mean-square activity floor.
+// Invalid/quiet windows are neutral instead of producing unstable ratios.
+inline float normalizedCorrelation(float cross, float powerL, float powerR,
+                                   float minimumPower)
+{
+    if (!std::isfinite(cross) || !std::isfinite(powerL) ||
+        !std::isfinite(powerR) || !std::isfinite(minimumPower) ||
+        !(powerL > minimumPower) || !(powerR > minimumPower))
+        return 0.0f;
+    const double denominator = std::sqrt(
+        static_cast<double>(powerL) * static_cast<double>(powerR));
+    if (!(denominator > 0.0) || !std::isfinite(denominator)) return 0.0f;
+    const double rho = static_cast<double>(cross) / denominator;
+    if (!std::isfinite(rho)) return 0.0f;
+    return static_cast<float>(rho < -1.0 ? -1.0 : (rho > 1.0 ? 1.0 : rho));
+}
 
 // A soft-knee negative-correlation guard for the INPUT-page Correlation control.
 // Mild phase differences are left alone; stronger anti-correlation progressively

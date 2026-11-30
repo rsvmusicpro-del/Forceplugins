@@ -170,6 +170,11 @@
 
 # Changelog
 
+## StrattTrack 1.9.5 — frequency-aware mono-compatible width
+
+The INPUT Correlation safeguard now evaluates L/R correlation above the Bass Mono crossover, so low-frequency anti-phase energy does not collapse healthy upper-band stereo width. Low-frequency Side remains independently controlled by Bass Mono. The normalized detector is finite-safe and activity-gated; the M/S Mid path, parameter identities/order, saved state and host mappings remain unchanged.
+
+
 ## StrattTrack 1.2.5
 
 - Precompute the 1 ms polarity-fallback coefficient and 20 ms zero-crossing timeout in `prepare()` using the validated sample rate.
