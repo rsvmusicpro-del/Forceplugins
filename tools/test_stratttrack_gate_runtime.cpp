@@ -97,7 +97,7 @@ void checkGateAttackAndRelease()
     double phase = 0.0;
 
     // Keep the signal below threshold long enough for the gate to reach its floor.
-    renderSegment(reference, gated, 14400, 0.005f, phase);
+    renderSegment(reference, gated, 57600, 0.005f, phase);
 
     // Opening should follow the requested 10 ms Attack, not a fixed 2 ms slew.
     const RmsPair attack = renderSegment(reference, gated, 3840, 0.20f, phase, 480, 720);
