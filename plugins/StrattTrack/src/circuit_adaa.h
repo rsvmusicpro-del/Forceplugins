@@ -79,9 +79,8 @@ private:
         return half*sum;
     }
     static double adaptiveDriveSegment(double x0,double dx,double d0,double dd,
-                                       double ta,double tb,int depth){
+                                       double ta,double tb,double coarse,int depth){
         const double mid=0.5*(ta+tb);
-        const double coarse=driveSegment(x0,dx,d0,dd,ta,tb);
         const double left=driveSegment(x0,dx,d0,dd,ta,mid);
         const double right=driveSegment(x0,dx,d0,dd,mid,tb);
         const double fine=left+right;
@@ -91,8 +90,8 @@ private:
         // A hard depth limit bounds worst-case audio-thread work to 635
         // transfer evaluations per channel, even for pathological full-scale ramps.
         if(depth>=6 || std::fabs(fine-coarse)<=tolerance) return fine;
-        return adaptiveDriveSegment(x0,dx,d0,dd,ta,mid,depth+1)+
-               adaptiveDriveSegment(x0,dx,d0,dd,mid,tb,depth+1);
+        return adaptiveDriveSegment(x0,dx,d0,dd,ta,mid,left,depth+1)+
+               adaptiveDriveSegment(x0,dx,d0,dd,mid,tb,right,depth+1);
     }
     static double variableDriveAverage(double x0,double x1,double d0,double d1){
         const double dx=x1-x0, dd=d1-d0;
@@ -100,10 +99,13 @@ private:
         // subdividing ordinary low-level automation into a fixed number of slices.
         if((x0<0.0 && x1>0.0)||(x0>0.0 && x1<0.0)){
             const double crossing=-x0/dx;
-            return adaptiveDriveSegment(x0,dx,d0,dd,0.0,crossing,0)+
-                   adaptiveDriveSegment(x0,dx,d0,dd,crossing,1.0,0);
+            return adaptiveDriveSegment(x0,dx,d0,dd,0.0,crossing,
+                       driveSegment(x0,dx,d0,dd,0.0,crossing),0)+
+                   adaptiveDriveSegment(x0,dx,d0,dd,crossing,1.0,
+                       driveSegment(x0,dx,d0,dd,crossing,1.0),0);
         }
-        return adaptiveDriveSegment(x0,dx,d0,dd,0.0,1.0,0);
+        return adaptiveDriveSegment(x0,dx,d0,dd,0.0,1.0,
+            driveSegment(x0,dx,d0,dd,0.0,1.0),0);
     }
     // frexp range reduction keeps |t| <= 1/3; atanh terms through t^13
     // approximate log1p to better than 1.3e-8 across the supported range.
