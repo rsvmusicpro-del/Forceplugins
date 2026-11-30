@@ -1,3 +1,10 @@
+## StrattTrack 1.8.5 — gate hold and parallel compressor blend
+
+- Add 0–250 ms Gate Hold (40 ms default) after the fast hysteretic detector to preserve short tails and transient gaps.
+- Add 0–100% Comp Mix (100% default) for parallel/New-York compression while keeping the gate active on both paths.
+- Append both controls without changing historical parameter IDs/order, UID, presets, telemetry or MPC Sample mappings.
+- Add runtime checks for hold timing and dry/parallel/wet compressor behavior.
+
 ## StrattTrack 1.8.2
 
 - Replace the Pultec low/high first-order split-filter exponential approximation with the exact digital one-pole -3 dB corner. This corrects the 5/10/20 kHz high-attenuation frequencies near Nyquist; the 10 kHz setting previously landed near 12.43 kHz at 44.1 kHz. Apply the same mapping consistently to low boost and low attenuation, bounded to 0.45 × sample rate.
