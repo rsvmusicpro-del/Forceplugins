@@ -15,6 +15,7 @@ on:
       - "tools/test_stratttrack_valve.py"
       - "tools/test_stratttrack_console7_stability.cpp"
       - "tools/test_stratttrack_gain_reduction.cpp"
+      - "tools/test_stratttrack_gate_runtime.cpp"
       - "tools/test_stratttrack_mono_compatibility.cpp"
       - "tools/host-sim/host_sim.cpp"
       - "framework/**"
@@ -37,6 +38,7 @@ on:
       - "tools/test_stratttrack_valve.py"
       - "tools/test_stratttrack_console7_stability.cpp"
       - "tools/test_stratttrack_gain_reduction.cpp"
+      - "tools/test_stratttrack_gate_runtime.cpp"
       - "tools/host-sim/host_sim.cpp"
       - "plugins/StrattTrack/src/circuit_adaa.h"
       - "tools/test_stratttrack_circuit_adaa.cpp"
@@ -83,6 +85,10 @@ jobs:
         run: |
           c++ -std=c++11 -O2 -Wall -Wextra -Werror -Wno-error=subobject-linkage -Wno-error=format-truncation -pthread -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_gain_reduction.cpp -o /tmp/test_stratttrack_gain_reduction
           /tmp/test_stratttrack_gain_reduction
+      - name: Verify StrattTrack gate attack and release in the audio path
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Wno-error=subobject-linkage -Wno-error=format-truncation -pthread -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_gate_runtime.cpp -o /tmp/test_stratttrack_gate_runtime
+          /tmp/test_stratttrack_gate_runtime
       - name: Verify Airwindows Console7 transfer, ADAA and integration
         run: python tools/test_airwindows_console7.py
       - name: Verify Console7 stability, malformed-sample recovery and sample-rate range
