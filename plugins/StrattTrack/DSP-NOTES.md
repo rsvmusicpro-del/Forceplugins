@@ -1,5 +1,9 @@
 # StrattTrack tone controls (1.7.0)
 
+## Rapid Cleansweep order automation (1.7.5)
+
+HP/LP order changes are applied only when the previous old/new crossfade has settled. If another order value is requested during an active transition, the active order is held and the latest requested value is queued; this prevents the next update from replacing the shadow filter and abruptly dropping the audible blend. The existing one-pole fade uses a 10 ms time constant (rather than a fixed 10 ms completion window); cutoff automation continues during the transition, and steady-state processing cost is unchanged.
+
 ## Host-block-size-independent control smoothing (1.7.4)
 
 Dynamics thresholds, gate range, compressor ratio and makeup, Drive, and the Pultec control bank now advance at a bounded 64-frame cadence. Their 10 ms one-pole smoothing no longer uses the entire host callback as one update, so a large callback cannot turn a nominal 10 ms glide into an abrupt control step. Pultec filter coefficients and the compressor ratio lookup table refresh at the same bounded cadence. Regression coverage compares real compressor-makeup automation at 32-, 128- and 512-frame host block sizes.
@@ -134,7 +138,7 @@ The implementation provides the bx_cleansweep Pro Butterworth order family as a 
 
 ## Cleansweep order-transition refinement (1.2.3)
 
-When an HP or LP order changes, the old per-channel filter instance is retained as a shadow state and crossfaded against the new cascade over the existing 10 ms sample-rate-aware smoother. Newly activated pole sections are reset before use; cutoff-only changes do not reset state. The shadow filter is evaluated only during the transition, keeping steady-state CPU cost unchanged.
+When an HP or LP order changes, the old per-channel filter instance is retained as a shadow state and crossfaded against the new cascade over the existing 10 ms sample-rate-aware one-pole smoother. The 10 ms value is its time constant, not a fixed completion duration. Further order requests are queued until the current crossfade reaches its completion threshold; the latest requested order is then applied in a new transition. Newly activated pole sections are reset before use; cutoff-only changes do not reset state. The shadow filter is evaluated only during the transition, keeping steady-state CPU cost unchanged.
 
 
 ## Reference and scope
