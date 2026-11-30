@@ -66,6 +66,7 @@ RmsPair renderSegment(StrattTrack& reference, StrattTrack& gated,
         std::exit(1);
     }
     RmsPair result;
+    if (measureEnd <= measureStart) return result;
     result.reference = std::sqrt(referenceEnergy / measured);
     result.gated = std::sqrt(gatedEnergy / measured);
     return result;
