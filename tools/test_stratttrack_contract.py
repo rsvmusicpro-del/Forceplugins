@@ -282,10 +282,10 @@ assert abs(env-(1.0-math.exp(-1.0))) < 1.0e-12
 assert "valveDcCoef_=std::exp(-2.0f*kPi*3.0f/sr_)" in src
 assert "adaaTube(driven,previous)/tubeDrive" in src
 assert "constexpr float tubeDrive=1.15f;" in src
-assert "constexpr double kTriodeBlend=0.28;" in src
+assert "constexpr double kTriodeBlend=0.32;" in src
 assert "constexpr double kMediumMuScale=1.18;" in src
-assert "constexpr double kHighMuAsymmetry=0.032;" in src
-assert "constexpr double kMediumMuAsymmetry=0.060;" in src
+assert "constexpr double kHighMuAsymmetry=0.042;" in src
+assert "constexpr double kMediumMuAsymmetry=0.074;" in src
 assert "tubeIntegral(xd)-tubeIntegral(pd)" in src
 assert "integrateShortTubeInterval(lo,hi)/(hi-lo)" in src
 assert "if(ax<=1.0/kMediumMuScale && ap<=1.0/kMediumMuScale)" in src
