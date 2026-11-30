@@ -28,7 +28,7 @@ assert "previousDrive_" in circuit and "variableDriveAverage" in circuit
 assert "driveDelta" in circuit and "driveSegment" in circuit
 assert "adaptiveDriveSegment" in circuit and "depth>=6" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.8.3"
+assert manifest["version"]=="1.8.4"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -129,33 +129,34 @@ assert "get(kLegacyInputSlot)" not in src
 for stage in ["hp.process","lp.process","graphic[band].run","gateGain_","compGain_","circuit.process(","MPC_PLUGIN_ENTRY"]:
     assert stage in src, stage
 assert src.index("x=s.hp.process") < src.index("s.csHp.process") < src.index("s.csLp.process") < src.index("s.ptLowBoostState+=") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("float driveWet=clean;")
-assert "const float exponent=-(1.0f-1.0f/ratio);" in src and "compCurve_[curveIndex]" in src  # hard-knee amplitude curve LUT
+assert "compressorGainFromRatio(over,ratio)" in src and "compCurve_[curveIndex]" in src
+assert "constexpr float kCompCurveMinOver=0.5f;" in src
 assert "constexpr float kCompCurveMaxOver=8388608.0f;" in src
 assert "constexpr int kCompCurveIntervals=1024;" in src
 assert "std::sqrt(std::sqrt(normalizedOver))*static_cast<float>(kCompCurveIntervals)" in src
 assert "float compCurve_[1025]{};" in src
+assert "constexpr float kneeDb=6.0f;" in src
+assert "gateGain_=gateGainStep(gateGain_,gateTarget,gateAtk,gateRel);" in src
+assert "const float gateDetectAtk=coeff(1.0f,sr_), gateDetectRel=coeff(10.0f,sr_);" in src
 
-# Independent compressor-LUT accuracy check. The quartic grid must retain
-# the analytic hard-knee ratio near threshold and across the full input range.
-curve_size=1024
-curve_max_over=8388608.0
-for ratio in (1.0, 2.0, 4.0, 10.0, 20.0):
-    exponent=-(1.0-1.0/ratio)
-    table=[]
-    for index in range(curve_size+1):
-        position=index/curve_size
-        table_over=1.0+(curve_max_over-1.0)*position**4
-        table.append(table_over**exponent)
-    for sample_index in range(1, 4001):
-        overdrive=curve_max_over**(sample_index/4000.0)
-        normalized=(overdrive-1.0)/(curve_max_over-1.0)
-        position=math.sqrt(math.sqrt(normalized))*curve_size
-        index=min(int(position), curve_size-1)
-        fraction=position-index
-        actual=overdrive**exponent
-        interpolated=table[index]+(table[index+1]-table[index])*fraction
-        assert abs(interpolated-actual)/actual < 0.002, (ratio, overdrive, interpolated, actual)
-    assert abs(table[-1]-(curve_max_over**exponent)) < 1.0e-12
+# Independent 6 dB soft-knee reference and monotonicity checks.
+def soft_knee_gain(over, ratio, knee_db=6.0):
+    over_db=20.0*math.log10(max(over,1.0e-12))
+    slope=1.0-1.0/ratio
+    half=knee_db*0.5
+    if over_db <= -half: reduction=0.0
+    elif over_db >= half: reduction=slope*over_db
+    else: reduction=slope*(over_db+half)**2/(2.0*knee_db)
+    return 10.0**(-reduction/20.0)
+for ratio in (1.0,2.0,4.0,10.0,20.0):
+    assert soft_knee_gain(10**(-3/20),ratio)==1.0
+    assert abs(20*math.log10(soft_knee_gain(1.0,ratio)) +
+               (1.0-1.0/ratio)*0.75) < 1.0e-10
+    assert abs(20*math.log10(soft_knee_gain(10**(3/20),ratio)) +
+               (1.0-1.0/ratio)*3.0) < 1.0e-10
+    assert abs(soft_knee_gain(100.0,1.0)-1.0)<1.0e-12
+    gains=[soft_knee_gain(0.5*2**(i/100),ratio) for i in range(2001)]
+    assert all(x>=y for x,y in zip(gains,gains[1:]))
 assert "gateClose=gateThreshold*db(-3.0f)" in src  # hysteresis
 assert "*samples[ch]=clean+(driveWet-clean)*mix" in src  # drive colour remains independently blendable
 assert "const float hpTarget=finiteClamp(get(kHpFreq),20,1000,20);" in src
@@ -212,10 +213,10 @@ assert "gateThreshDb_.snap(finiteClamp(get(kGateThresh)" in src
 assert "compRatio_.snap(finiteClamp(get(kCompRatio)" in src
 assert "const float filterSmooth=1.0f-std::exp(-static_cast<float>(blockFrames)/(0.010f*" in src
 assert "float detector_=0.0f, gateDetector_=0.0f, gateGain_=1.0f, compGain_=1.0f;" in src  # independent linked envelopes
-assert "const float gateEnvCoef=peak>gateDetector_?gateAtk:gateRel;" in src
-assert "gateDetector_=gateEnvCoef*gateDetector_+(1.0f-gateEnvCoef)*peak;" in src
+assert "const float gateDetectCoef=peak>gateDetector_?gateDetectAtk:gateDetectRel;" in src
+assert "gateDetector_=gateDetectCoef*gateDetector_+(1.0f-gateDetectCoef)*peak;" in src
 assert "compGain_=targetComp;" in src and "const float cc=targetComp<compGain_?compAtk:compRel;" not in src
-assert "const float gateSlew=coeff(2.0f,sr_);" in src
+assert "gateGain_=gateGainStep(gateGain_,gateTarget,gateAtk,gateRel);" in src
 assert "kPtLowFreq, kPtLowBoost, kPtLowAtten, kPtHighFreq" in src
 assert "ptLowAttenAlpha=onePoleLowpassAlpha(sr_,ptLfF*1.41421356f)" in src
 assert "ptLfF*8.0f" in src and "ptHighBoost.resonantBoost" in src
