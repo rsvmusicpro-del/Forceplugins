@@ -475,7 +475,7 @@ void checkDynamicsAutomationBlockInvariant()
 
 
 
-struct FilterTransitionProbe { float first=0.0f, last=0.0f; };
+struct FilterTransitionProbe { float first, last; FilterTransitionProbe(float a,float b):first(a),last(b){} };
 
 FilterTransitionProbe processFilterTransitionBlock(StrattTrack& plugin,double& phase)
 {
