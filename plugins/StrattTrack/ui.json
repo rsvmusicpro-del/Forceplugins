@@ -273,7 +273,10 @@
           "widget": "knob"
         },
         "empty",
-        "empty",
+        {
+          "param": "Comp Mix",
+          "widget": "knob"
+        },
         {
           "param": "Comp Ratio",
           "widget": "knob"
@@ -282,10 +285,7 @@
           "param": "Comp Attack",
           "widget": "knob"
         },
-        {
-          "param": "Comp Mix",
-          "widget": "knob"
-        },
+        "empty",
         {
           "param": "Comp Release",
           "widget": "knob"
