@@ -28,7 +28,7 @@ assert "previousDrive_" in circuit and "variableDriveAverage" in circuit
 assert "driveDelta" in circuit and "driveSegment" in circuit
 assert "adaptiveDriveSegment" in circuit and "depth>=6" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.8.4"
+assert manifest["version"]=="1.8.5"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -43,7 +43,7 @@ assert len(manifest["knobs"])==3 and len(manifest["shiftKnobs"])==3
 assert all(0<=x["parameter"]<41 for x in manifest["knobs"]+manifest["shiftKnobs"])
 assert [p["name"] for p in ui["pages"]]==["INPUT","FILTERS","PULTEC","EQ","DYNAMICS","OUTPUT"]
 # Sparse pages are deliberately distributed over the full four-row surface; active controls are centered within each Q-Link row group.
-expected_rows={"INPUT":[3,3,3,2],"FILTERS":[2,2,2,2],"PULTEC":[2,2,2,2],"DYNAMICS":[3,2,2,3],"OUTPUT":[2,2,2,1]}
+expected_rows={"INPUT":[3,3,3,2],"FILTERS":[2,2,2,2],"PULTEC":[2,2,2,2],"DYNAMICS":[4,2,3,3],"OUTPUT":[2,2,2,1]}
 for page in ui["pages"]:
     assert len(page["controls"])==16, (page["name"],len(page["controls"]))
     if page["name"] in expected_rows:
@@ -51,7 +51,7 @@ for page in ui["pages"]:
         assert counts==expected_rows[page["name"]], (page["name"],counts)
         for row,count in enumerate(counts):
             occupied=[col for col,control in enumerate(page["controls"][row*4:(row+1)*4]) if control!="empty"]
-            expected={3:[0,1,2],2:[1,2],1:[1]}[count]
+            expected={4:[0,1,2,3],3:[0,1,2],2:[1,2],1:[1]}[count]
             assert occupied==expected, (page["name"],row,occupied)
 eq_page=next(page for page in ui["pages"] if page["name"]=="EQ")
 assert all(control!="empty" for control in eq_page["controls"])
@@ -77,13 +77,13 @@ assert "for(int band=0;band<16;++band) x=s.graphic[band].run(x);" in src
 assert "Biquad graphic[16]" in src and "Smooth graphicEqGain_[16]" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1804;" in src
+assert "x.version=1805;" in src
 assert len(ui["pages"])<=6  # MPC six-function-key page limit
 output_page=next(p for p in ui["pages"] if p["name"]=="OUTPUT")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Mono Compatibility","Mono Threshold","Circuit Mix","Warmth","Clarity","Out Pan","Output"]
-assert all(sum(1 for page in ui["pages"] for control in page["controls"] if isinstance(control,dict) and control.get("param")==name)==1 for name in ("Output","Out Pan","Comp GR"))
+assert all(sum(1 for page in ui["pages"] for control in page["controls"] if isinstance(control,dict) and control.get("param")==name)==1 for name in ("Output","Out Pan","Comp GR","Gate Hold","Comp Mix"))
 assert not any(isinstance(control,dict) and control.get("param")=="Fader" for page in ui["pages"] for control in page["controls"])
-assert len(re.findall(r"addParam\(",src))==71
+assert len(re.findall(r"addParam\(",src))==73
 parameter_ids=[]
 for line in src.splitlines():
     if "addParam(legacyInput)" in line:
@@ -104,7 +104,7 @@ assert parameter_ids==[
     "bass_mono","cs_hp_on","cs_hp_freq","cs_hp_order","cs_lp_on","cs_lp_freq","cs_lp_order",
     "mono_compatibility","mono_threshold",
     "eq_20","eq_31_5","eq_50","eq_80","eq_125","eq_200","eq_315","eq_500",
-    "eq_800","eq_1250","eq_2000","eq_3150","eq_5000","eq_8000","eq_12500","eq_20000","comp_gr","tone_warmth","tone_clarity"
+    "eq_800","eq_1250","eq_2000","eq_3150","eq_5000","eq_8000","eq_12500","eq_20000","comp_gr","tone_warmth","tone_clarity","gate_hold","comp_mix"
 ], "Parameter IDs/order are a serialized host-state contract"
 programs=re.findall(r'addProgram\("([^"]+)",\s*\{([^}]*)\}\)',src)
 assert programs and all(len(values.split(","))==len(parameter_ids) for _,values in programs), "Preset values must match the parameter count"
@@ -137,6 +137,10 @@ assert "std::sqrt(std::sqrt(normalizedOver))*static_cast<float>(kCompCurveInterv
 assert "float compCurve_[1025]{};" in src
 assert "constexpr float kneeDb=6.0f;" in src
 assert "gateGain_=gateGainStep(gateGain_,gateTarget,gateAtk,gateRel);" in src
+assert "gateHoldRemaining_=gateHoldSamples;" in src
+assert "if(gateHoldRemaining_>0) --gateHoldRemaining_;" in src
+assert "compMix_.next(finiteClamp(get(kCompMix),0,100,100)*0.01f,filterSmooth)" in src
+assert "*samples[ch]=gated+(compressed-gated)*compMix;" in src
 assert "const float gateDetectAtk=coeff(1.0f,sr_), gateDetectRel=coeff(10.0f,sr_);" in src
 
 # Independent 6 dB soft-knee reference and monotonicity checks.
