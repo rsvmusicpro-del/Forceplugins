@@ -28,7 +28,7 @@ assert "previousDrive_" in circuit and "variableDriveAverage" in circuit
 assert "driveDelta" in circuit and "driveSegment" in circuit
 assert "adaptiveDriveSegment" in circuit and "depth>=6" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.8.5"
+assert manifest["version"]=="1.8.6"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -77,7 +77,7 @@ assert "for(int band=0;band<16;++band) x=s.graphic[band].run(x);" in src
 assert "Biquad graphic[16]" in src and "Smooth graphicEqGain_[16]" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1805;" in src
+assert "x.version=1806;" in src
 assert len(ui["pages"])<=6  # MPC six-function-key page limit
 output_page=next(p for p in ui["pages"] if p["name"]=="OUTPUT")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Mono Compatibility","Mono Threshold","Circuit Mix","Warmth","Clarity","Out Pan","Output"]
@@ -347,6 +347,11 @@ graphic_names=["20 Hz","31.5 Hz","50 Hz","80 Hz","125 Hz","200 Hz","315 Hz","500
 assert len(graphic_page["controls"])==16
 assert [x["param"] for x in graphic_page["controls"]]==graphic_names
 assert all(x["widget"]=="fader" and x["polarity"]=="bipolar" for x in graphic_page["controls"])
+assert all(x.get("overlay","knob")=="knob" for x in graphic_page["controls"])
+assert all(re.search(r'mpc::floatParam\("eq_[^"]+","[^"]+",-12,12,0,"dB",2\)',src,re.M) for _ in [0])
+console_fader=next(x for x in ui["pages"][0]["controls"] if isinstance(x,dict) and x.get("param")=="Console Fader")
+assert console_fader["widget"]=="fader" and console_fader["polarity"]=="unipolar" and console_fader["overlay"]=="knob"
+assert 'mpc::floatParam("console_fader","Console Fader",0,1,0.772f,"",4)' in src
 graphic_freq=[20.,31.5,50.,80.,125.,200.,315.,500.,800.,1250.,2000.,3150.,5000.,8000.,12500.,20000.]
 freq_match=re.search(r"kGraphicEqFrequencies\[16\]\s*=\s*\{([^}]*)\}",src)
 assert freq_match and [float(x.strip().removesuffix("f")) for x in freq_match.group(1).split(",")]==graphic_freq
