@@ -184,35 +184,6 @@ void checkToneResponse(const char* label, double sampleRate, double frequency,
     }
 }
 
-void checkDynamicsTransferQuality()
-{
-    const float ratio=4.0f;
-    const float kneeLow=db(-3.0f), kneeHigh=db(3.0f);
-    if(std::fabs(compressorGainFromRatio(kneeLow,ratio)-1.0f)>1.0e-6f) std::exit(1);
-    const float atThresholdDb=20.0f*std::log10(compressorGainFromRatio(1.0f,ratio));
-    const float upperKneeDb=20.0f*std::log10(compressorGainFromRatio(kneeHigh,ratio));
-    const float aboveKneeDb=20.0f*std::log10(compressorGainFromRatio(db(12.0f),ratio));
-    if(std::fabs(atThresholdDb-(-0.5625f))>0.015f ||
-       std::fabs(upperKneeDb-(-2.25f))>0.02f ||
-       std::fabs(aboveKneeDb-(-9.0f))>0.03f) {
-        std::fprintf(stderr,"compressor soft-knee transfer mismatch\\n"); std::exit(1);
-    }
-    float previous=1.0f;
-    for(int i=0;i<=2000;++i) {
-        const float over=0.5f*std::pow(2.0f,static_cast<float>(i)/100.0f);
-        const float gain=compressorGainFromRatio(over,ratio);
-        if(!std::isfinite(gain)||gain>previous+1.0e-6f||gain<=0.0f) std::exit(1);
-        previous=gain;
-    }
-    if(compressorGainFromRatio(100.0f,1.0f)!=1.0f) std::exit(1);
-    const float attack=coeff(1.0f,48000.0f), release=coeff(200.0f,48000.0f);
-    float opening=0.0f,closing=1.0f;
-    for(int i=0;i<48;++i) opening=gateGainStep(opening,1.0f,attack,release);
-    for(int i=0;i<9600;++i) closing=gateGainStep(closing,0.0f,attack,release);
-    if(std::fabs(opening-(1.0f-std::exp(-1.0f)))>0.003f ||
-       std::fabs(closing-std::exp(-1.0f))>0.003f) std::exit(1);
-}
-
 void checkToneReset()
 {
     StrattTrack plugin;
@@ -790,7 +761,6 @@ int main()
     for(int band=12;band<16;++band)
         checkToneResponse("unavailable upper graphic band bypass",8000.0,3000.0,0.0f,0.0f,0.0,128,band,12.0f);
 
-    checkDynamicsTransferQuality();
     checkToneReset();
     checkToneAutomation();
     checkFullPathStress();

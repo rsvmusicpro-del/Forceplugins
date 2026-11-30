@@ -768,7 +768,7 @@ public:
             const float envCoef=peak>detector_?compAtk:compRel;
             detector_=envCoef*detector_+(1.0f-envCoef)*peak;
             const float over=detector_/std::fmax(compThreshold,1.0e-9f);
-            // Conventional hard-knee compressor law in the amplitude domain.
+            // Soft-knee compressor law from the precomputed amplitude-domain transfer table.
             // The fourth-power grid resolves the knee accurately and keeps the
             // ratio law valid up to 8,388,608x threshold (about +138.5 dB).
             const float normalizedOver=finiteClamp((over-kCompCurveMinOver)/(kCompCurveMaxOver-kCompCurveMinOver),0.0f,1.0f,0.0f);
@@ -861,7 +861,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1803;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1804;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=1; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
