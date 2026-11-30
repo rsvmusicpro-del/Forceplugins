@@ -569,7 +569,7 @@ public:
         csHpOrderFade_.snap(1.0f); csLpOrderFade_.snap(1.0f);
     }
     void process(mpc::ProcessContext& ctx) override {
-        const int n=mpc::clamp(ctx.numFrames,0,2048);
+        const int n=ctx.numFrames>0?ctx.numFrames:0; // Process the full host callback; DSP work remains chunked to 64 frames.
         if(ctx.outputs==nullptr||ctx.numOutputs<1||ctx.outputs[0]==nullptr) return;
         // Per-sample controls use a 10 ms one-pole time constant; block-rate
         // controls are advanced in bounded 64-frame chunks below so their glide
@@ -881,8 +881,8 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1806;
-        x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=1; return x;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1809;
+        x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
         const float desired=invert?-1.0f:1.0f;

@@ -1,4 +1,8 @@
-# StrattTrack 1.8.8
+# StrattTrack 1.8.9
+
+## 1.8.9 full host-block processing and tail metadata
+The audio callback now processes every frame supplied by the host, including blocks up to the 4,096-frame size exercised by the host simulator. Internal DSP/control refresh remains bounded to 64-frame chunks. The VST tail declaration is changed from “no tail” to “unknown”, because the channel strip contains recursive filters and stateful dynamics/colour stages. Existing parameter IDs/order, presets, mappings, signal flow and latency remain unchanged.
+
 
 ## 1.8.8 stereo control precision
 

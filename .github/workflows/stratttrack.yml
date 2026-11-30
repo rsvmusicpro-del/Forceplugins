@@ -119,7 +119,7 @@ jobs:
           set -euo pipefail
           plugin="plugins/StrattTrack/build/native/stratttrack.so"
           for sr in 8000 44100 48000 96000; do
-            for block in 32 128 512; do
+            for block in 32 128 512 2048 4096; do
               .sdk-tools/host_sim "$plugin" test --seconds 1 --sr "$sr" --block "$block"
             done
           done

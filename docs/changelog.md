@@ -1,3 +1,9 @@
+## StrattTrack 1.8.9 — complete host-block processing
+
+- Process all positive host callback frames instead of truncating at 2,048 samples; retain 64-frame internal DSP/control chunks and test host blocks through 4,096 frames.
+- Change VST tail metadata from “no tail” to “unknown” to avoid host-side truncation of stateful recursive-filter and dynamics/colour decay.
+- Preserve parameter IDs/order, presets, UI mappings, plugin UID, DSP transfer and reported latency.
+
 ## StrattTrack 1.8.8 — stereo control precision
 
 - Increase Pan L/R, Out Pan, Width, Correlation and Mono Threshold readout precision to three decimal places.

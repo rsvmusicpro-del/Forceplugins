@@ -1163,8 +1163,8 @@ static int runTest(const std::string& path, const TestOptions& opt)
     if (!main.all.nans && !main.all.infs) rep.pass("main pass: no NaN/Inf in the output");
 
     // ---- (1) block size passes ------------------------------------------------
-    rep.section("Check 1: block sizes 32 and 512 (re-prepare like the MPC)");
-    const int sizes[2] = {32, 512};
+    rep.section("Check 1: block sizes 32, 512, 2048 and 4096 (re-prepare like the MPC)");
+    const int sizes[4] = {32, 512, 2048, 4096};
     for (int bs : sizes)
     {
         mpcReprepare(p, bs);

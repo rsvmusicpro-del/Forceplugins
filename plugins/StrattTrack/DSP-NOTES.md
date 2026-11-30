@@ -395,3 +395,8 @@ A non-automatable, transient `Comp GR` telemetry parameter publishes the linked 
 ## StrattTrack — post-valve Mono Compatibility safeguard
 
 Mono Compatibility now measures the 50 ms normalized correlation **after** the permanent nonlinear valve stage and attenuates Side immediately afterwards, before output balance and master gain. This closes a subtle gap in the earlier placement: a channel-wise nonlinear stage can alter the L/R relationship after an upstream mono-safety decision. The safeguard therefore responds to the signal that actually reaches the output, while preserving Mid at that final point. The 5 ms engagement / 100 ms recovery smoothing remains unchanged. Output Pan stays downstream and can intentionally alter the final mono fold-down when used away from centre. No parameter IDs, serialized state, presets, UI mappings, latency or sample-rate behavior change.
+
+
+## StrattTrack 1.8.9 — host-block coverage and tail declaration
+
+Process the complete positive `ProcessContext::numFrames` supplied by the host instead of truncating callbacks at 2,048 samples. The existing 64-frame internal chunking still bounds control smoothing and coefficient refresh, including a partial final chunk. The VST metadata now reports an unknown tail (`tailSamples=0`) rather than incorrectly claiming no tail (`1`), because the plugin contains recursive filters and stateful envelope/nonlinear stages. No parameter identity, preset, UI mapping, signal-flow or latency change is made.
