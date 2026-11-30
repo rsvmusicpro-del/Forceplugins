@@ -476,12 +476,12 @@ void checkDynamicsAutomationBlockInvariant()
 
 
 
-void processFilterTransitionBlock(StrattTrack& plugin,double& phase,float* captured)
+void processFilterTransitionBlock(StrattTrack& plugin,double& phase,float* captured,double frequency=3000.0)
 {
     float inL[64],inR[64],outL[64],outR[64];
     const float* inputs[2]={inL,inR};
     float* outputs[2]={outL,outR};
-    constexpr double step=6.28318530717958647692*3000.0/48000.0;
+    const double step=6.28318530717958647692*frequency/48000.0;
     for(int i=0;i<64;++i) {
         const float sample=0.5f*static_cast<float>(std::sin(phase));
         inL[i]=inR[i]=sample;
@@ -496,7 +496,9 @@ void processFilterTransitionBlock(StrattTrack& plugin,double& phase,float* captu
     for(int i=0;i<64;++i) captured[i]=outL[i];
 }
 
-void checkRapidCleansweepOrderAutomation()
+void checkRapidCleansweepOrderAutomationFor(int enableParam,int frequencyParam,
+                                              int orderParam,double testFrequency,
+                                              const char* label)
 {
     StrattTrack changing,reference;
     for(StrattTrack* plugin:{&changing,&reference}) {
@@ -506,35 +508,61 @@ void checkRapidCleansweepOrderAutomation()
         plugin->set(kCompMakeup,0.0f);
         plugin->set(kDrive,0.0f);
         plugin->set(kCircuitMix,0.0f);
-        plugin->set(kCsHpEnable,1.0f);
-        plugin->set(kCsHpFreq,1000.0f);
-        plugin->set(kCsHpOrder,0.0f);
+        plugin->set(enableParam,1.0f);
+        plugin->set(frequencyParam,1000.0f);
+        plugin->set(orderParam,0.0f);
         plugin->prepare(48000.0,64);
     }
     double changingPhase=0.0,referencePhase=0.0;
     float changingOut[64],referenceOut[64];
-    for(int i=0;i<75;++i) {
-        processFilterTransitionBlock(changing,changingPhase,changingOut);
-        processFilterTransitionBlock(reference,referencePhase,referenceOut);
-    }
-    changing.set(kCsHpOrder,5.0f);
-    reference.set(kCsHpOrder,5.0f);
-    processFilterTransitionBlock(changing,changingPhase,changingOut);
-    processFilterTransitionBlock(reference,referencePhase,referenceOut);
-    // Retarget only one instance before the first order crossfade settles.
-    changing.set(kCsHpOrder,1.0f);
-    processFilterTransitionBlock(changing,changingPhase,changingOut);
-    processFilterTransitionBlock(reference,referencePhase,referenceOut);
+    auto processPair=[&](double frequency) {
+        processFilterTransitionBlock(changing,changingPhase,changingOut,frequency);
+        processFilterTransitionBlock(reference,referencePhase,referenceOut,frequency);
+    };
+    for(int i=0;i<75;++i) processPair(testFrequency);
+
+    changing.set(orderParam,5.0f);
+    reference.set(orderParam,5.0f);
+    processPair(testFrequency);
+
+    // Retarget during the active fade. The old/new pair must remain untouched.
+    changing.set(orderParam,1.0f);
+    processPair(testFrequency);
     double maximumDifference=0.0;
     for(int i=0;i<64;++i)
         maximumDifference=std::max(maximumDifference,
             std::fabs(static_cast<double>(changingOut[i])-referenceOut[i]));
     if(!std::isfinite(maximumDifference)||maximumDifference>1.0e-6) {
         std::fprintf(stderr,
-            "rapid Cleansweep order retarget interrupted an active crossfade: max reference delta %.8g\n",
-            maximumDifference);
+            "rapid Cleansweep %s retarget interrupted an active crossfade: max reference delta %.8g\n",
+            label,maximumDifference);
         std::exit(1);
     }
+
+    // Replace the queued target again before the first fade settles. The latest
+    // request (order 4) must be applied at the same transition boundary as a
+    // reference instance that receives order 4 only after the original fade.
+    changing.set(orderParam,4.0f);
+    for(int i=0;i<68;++i) processPair(testFrequency);
+    reference.set(orderParam,4.0f);
+    processPair(testFrequency);
+
+    maximumDifference=0.0;
+    for(int i=0;i<64;++i)
+        maximumDifference=std::max(maximumDifference,
+            std::fabs(static_cast<double>(changingOut[i])-referenceOut[i]));
+    if(!std::isfinite(maximumDifference)||maximumDifference>1.0e-6) {
+        std::fprintf(stderr,
+            "rapid Cleansweep %s latest-order queue mismatch: max reference delta %.8g\n",
+            label,maximumDifference);
+        std::exit(1);
+    }
+}
+
+void checkRapidCleansweepOrderAutomation()
+{
+    checkRapidCleansweepOrderAutomationFor(kCsHpEnable,kCsHpFreq,kCsHpOrder,3000.0,"HP");
+    checkRapidCleansweepOrderAutomationFor(kCsLpEnable,kCsLpFreq,kCsLpOrder,300.0,"LP");
 }
 
 struct StereoMetrics { double leftRms=0.0, rightRms=0.0, differenceRms=0.0; };
