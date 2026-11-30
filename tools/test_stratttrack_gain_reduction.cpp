@@ -475,9 +475,8 @@ void checkDynamicsAutomationBlockInvariant()
 
 
 
-struct FilterTransitionProbe { float first, last; FilterTransitionProbe(float a,float b):first(a),last(b){} };
 
-FilterTransitionProbe processFilterTransitionBlock(StrattTrack& plugin,double& phase)
+void processFilterTransitionBlock(StrattTrack& plugin,double& phase,float* captured)
 {
     float inL[64],inR[64],outL[64],outR[64];
     const float* inputs[2]={inL,inR};
@@ -494,7 +493,7 @@ FilterTransitionProbe processFilterTransitionBlock(StrattTrack& plugin,double& p
     context.numInputs=2; context.numOutputs=2;
     context.numFrames=64; context.sampleRate=48000.0;
     plugin.process(context);
-    return {outL[0],outL[63]};
+    for(int i=0;i<64;++i) captured[i]=outL[i];
 }
 
 void checkRapidCleansweepOrderAutomation()
@@ -513,23 +512,27 @@ void checkRapidCleansweepOrderAutomation()
         plugin->prepare(48000.0,64);
     }
     double changingPhase=0.0,referencePhase=0.0;
+    float changingOut[64],referenceOut[64];
     for(int i=0;i<75;++i) {
-        processFilterTransitionBlock(changing,changingPhase);
-        processFilterTransitionBlock(reference,referencePhase);
+        processFilterTransitionBlock(changing,changingPhase,changingOut);
+        processFilterTransitionBlock(reference,referencePhase,referenceOut);
     }
-    changing.set(kCsHpOrder,5.0f); // Start a 1st -> 6th order transition.
-    const FilterTransitionProbe beforeChanging=processFilterTransitionBlock(changing,changingPhase);
-    const FilterTransitionProbe beforeReference=processFilterTransitionBlock(reference,referencePhase);
-    changing.set(kCsHpOrder,1.0f); // Retarget to 2nd order before the first fade settles.
-    const FilterTransitionProbe afterChanging=processFilterTransitionBlock(changing,changingPhase);
-    const FilterTransitionProbe afterReference=processFilterTransitionBlock(reference,referencePhase);
-    const double differenceBefore=static_cast<double>(beforeChanging.last)-beforeReference.last;
-    const double differenceAfter=static_cast<double>(afterChanging.first)-afterReference.first;
-    const double discontinuity=std::fabs(differenceAfter-differenceBefore);
-    if(!std::isfinite(discontinuity)||discontinuity>0.01) {
+    changing.set(kCsHpOrder,5.0f);
+    reference.set(kCsHpOrder,5.0f);
+    processFilterTransitionBlock(changing,changingPhase,changingOut);
+    processFilterTransitionBlock(reference,referencePhase,referenceOut);
+    // Retarget only one instance before the first order crossfade settles.
+    changing.set(kCsHpOrder,1.0f);
+    processFilterTransitionBlock(changing,changingPhase,changingOut);
+    processFilterTransitionBlock(reference,referencePhase,referenceOut);
+    double maximumDifference=0.0;
+    for(int i=0;i<64;++i)
+        maximumDifference=std::max(maximumDifference,
+            std::fabs(static_cast<double>(changingOut[i])-referenceOut[i]));
+    if(!std::isfinite(maximumDifference)||maximumDifference>1.0e-6) {
         std::fprintf(stderr,
-            "rapid Cleansweep order retarget restarted an active crossfade: before %.8g after %.8g jump %.8g\n",
-            differenceBefore,differenceAfter,discontinuity);
+            "rapid Cleansweep order retarget interrupted an active crossfade: max reference delta %.8g\n",
+            maximumDifference);
         std::exit(1);
     }
 }
