@@ -618,12 +618,16 @@ print("StrattTrack stereo-image refinement checks OK")
 assert 'addParam(mpc::choiceParam("mono_compatibility","Mono Compatibility",{"Off","Auto","Full"},0))' in src
 assert 'addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",0))' in src
 assert "monoSafety_.next(monoSafetyTarget,sampleSmooth)" in src
-assert "monoRho <= -monoThreshold" in src
-assert "if(monoMode>=1.5f) monoSafetyTarget=0.0f;" in src
+assert "stratt::dsp::monoCompatibilityTarget(" in src
+assert "stratt::dsp::applyMonoSideGain(xL,xR,monoSafety);" in src
+mono_helper=(root/"src"/"mono_compatibility.h").read_text()
+assert "if (mode >= 1.5f) return 0.0f;" in mono_helper
+assert "correlation <= -threshold" in mono_helper
+assert "left = mid + side;" in mono_helper and "right = mid - side;" in mono_helper
 mono_stage=src.index("// Mono Compatibility is deliberately the final stereo-image stage before Valve.")
 valve_stage=src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)")
 assert mono_stage < valve_stage
-assert src.index("xL=monoMid+monoSide;",mono_stage) < valve_stage
+assert src.index("applyMonoSideGain(xL,xR,monoSafety);",mono_stage) < valve_stage
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Mono Compatibility","Mono Threshold","Circuit Mix","Warmth","Clarity","Out Pan","Output"]
 
 # Independent Auto transfer checks: no action above threshold, gradual Side reduction below it.

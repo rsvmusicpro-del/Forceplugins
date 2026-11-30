@@ -37,6 +37,7 @@ on:
       - "tools/host-sim/host_sim.cpp"
       - "plugins/StrattTrack/src/circuit_adaa.h"
       - "tools/test_stratttrack_circuit_adaa.cpp"
+      - "tools/test_stratttrack_mono_compatibility.cpp"
       - "framework/**"
       - "tools/build.py"
       - "tools/validate.py"
