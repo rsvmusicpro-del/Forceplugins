@@ -259,7 +259,10 @@
           "param": "Gate Attack",
           "widget": "knob"
         },
-        "empty",
+        {
+          "param": "Gate Hold",
+          "widget": "knob"
+        },
         "empty",
         {
           "param": "Gate Release",
@@ -270,7 +273,10 @@
           "widget": "knob"
         },
         "empty",
-        "empty",
+        {
+          "param": "Comp Mix",
+          "widget": "knob"
+        },
         {
           "param": "Comp Ratio",
           "widget": "knob"

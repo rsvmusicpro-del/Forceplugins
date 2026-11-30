@@ -807,7 +807,7 @@ int main()
     plugin.effect_=&fakeEffect;
     plugin.host_=&telemetryHostCallback;
     plugin.prepare(48000.0, kFrames);
-    if (plugin.numParams() != 71 || plugin.param(kCompGR).automatable || !plugin.param(kCompGR).transient) {
+    if (plugin.numParams() != 73 || plugin.param(kCompGR).automatable || !plugin.param(kCompGR).transient) {
         std::fprintf(stderr, "Comp GR must remain non-automatable transient telemetry\n");
         return 1;
     }

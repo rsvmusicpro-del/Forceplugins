@@ -1,8 +1,24 @@
+## Design references
+
+The combined gate/compressor workflow takes conceptual inspiration from Airwindows **Dynamics**, which describes source-triggered gating with compression applied to the gated programme, and the parallel/New-York blending approach commonly used with compressors. The Airwindows **Gate** description also explores a negative-saturation transition toward silence; StrattTrack deliberately retains its clean gain-envelope gate rather than importing that nonlinear coloration. The Open-MPC Airwindows Collection is a useful reference for how these dynamics tools are exposed on MPC hardware. No Airwindows DSP source code is copied into these new dynamics stages; the implementation is original and follows this repository's linked-stereo, zero-latency, no-allocation audio-thread constraints.
+
+References:
+- Airwindows Dynamics: https://www.airwindows.com/dynamics/
+- Airwindows Gate: https://www.airwindows.com/gate/
+- Airwindows source repository (MIT): https://github.com/airwindows/airwindows
+- Open-MPC Airwindows Collection: https://open-mpc.github.io/p/c/airwindows-collection.html
+
+## StrattTrack 1.8.5 — gate hold and parallel compressor blend
+
+Gate Hold adds a sample-count hold stage after the independent 1 ms attack / 10 ms release detector and 3 dB hysteresis. Once the detector has opened the gate, brief level dips below the closing threshold no longer trigger immediate attenuation: the gate waits for the selected 0–250 ms hold interval before applying the existing Gate Release envelope. The default is 40 ms. The timer is bounded by the validated sample rate, uses integer state only in the audio loop, and adds no allocation, lock or per-sample transcendental work.
+
+Comp Mix adds a smoothed 0–100% parallel blend between the gate-processed dry signal and the compressor-plus-makeup signal. At 100% the previous fully compressed signal is preserved; at 0% the compressor is inaudible while the gate remains active; intermediate values provide New-York-style parallel compression. The compressor detector still listens to the pre-gate source, stereo linking is unchanged, and the Comp GR meter continues to report compressor reduction independently of gate attenuation, makeup and parallel mix. Both parameters are appended after all existing controls, preserving all historic parameter IDs/order, project state, presets, UID S4X3 and MPC Sample knob mappings.
+
 ## StrattTrack 1.8.4 — compressor soft knee and gate envelope
 
 The compressor transfer now uses a fixed 6 dB soft knee in the level domain. Its gain curve is precomputed into the existing 1025-point quartic-grid LUT whenever the smoothed ratio changes, so the real-time sample loop remains free of logarithms, exponentials and allocation. Below the lower knee boundary the gain is exactly unity; above the upper boundary the selected ratio is exact. The 1:1 setting remains transparent. Stereo linking, detector attack/release, makeup gain and the existing gain-reduction telemetry remain unchanged.
 
-The gate now separates threshold tracking from the audible gain envelope. A fast 1 ms attack / 10 ms release detector feeds the existing 3 dB hysteresis, while the actual gain opens with the Gate Attack coefficient and closes with Gate Release. This fixes the former fixed 2 ms gain slew, which made the user timing controls ineffective at the output. Gate Range and all parameter IDs/defaults are preserved. The 6 dB knee width is intentionally fixed rather than adding another control, keeping the MPC control surface and automation map unchanged.
+The gate now separates threshold tracking from the audible gain envelope. A fast 1 ms attack / 10 ms release detector feeds the existing 3 dB hysteresis, while the actual gain opens with the Gate Attack coefficient and closes with Gate Release. Gate Hold now supplies the short transient-gap protection; the audible opening/closing time constants remain user-controlled. The 6 dB knee width remains fixed.
 
 ## StrattTrack 1.8.3 — graphic EQ upper-band centre accuracy
 
@@ -106,12 +122,12 @@ StrattTrack and StrattPultek use the same TwoPoleButterworth implementation from
   - Controls are smoothed in log-frequency or linear gain space; coefficients refresh at the bounded 64-frame cadence; filter memory is per channel.
 - Gate threshold/range, compressor threshold/ratio/makeup and circuit drive use 10 ms control smoothing advanced in bounded 64-frame chunks, independent of host callback size; dynamics thresholds and makeup glide in dB space before conversion to linear amplitude. The compressor curve LUT is rebuilt only when the smoothed ratio changes at that cadence, avoiding abrupt gain-computer changes without adding per-sample transcendental math.
 - Graphic EQ: sixteen stereo-linked RBJ peaking/bell biquads at fixed centres 20, 31.5, 50, 80, 125, 200, 315, 500, 800, 1250, 2000, 3150, 5000, 8000, 12500 and 20000 Hz; each is ±12 dB and unity at 0 dB. Gain-adaptive proportional-Q is now designed in octave bandwidth rather than by linearly interpolating Q: a smoothstep focus curve moves from 1.9 octaves at small moves toward each band's actual fractional-octave spacing at ±12 dB. The RBJ bilinear-transform relation `1/Q = 2 sinh((ln 2 / 2) BW ω0 / sin ω0)` converts this bandwidth to Q with sample-rate and centre-frequency warping; bandwidth is additionally limited by the available Nyquist margin. This preserves symmetric boost/cut and broad low-level tone shaping while giving high-gain corrections a predictable band-relative width. Gain smoothing is 10 ms and coefficients refresh every 64 frames. The former four-band filter objects and processing path are removed; their parameter IDs remain inert at original indices and sixteen gain-only parameters are appended.
-- Dynamics: linked-stereo peak sensing, independent exponential gate/compressor detectors, 3 dB gate hysteresis, 2 ms gate gain slew, hard-knee compressor amplitude law and post-reduction makeup.
+- Dynamics: linked-stereo peak sensing, independent exponential gate/compressor detectors, 3 dB gate hysteresis, sample-count gate hold, user-controlled gate attack/release, 6 dB soft-knee compressor law, parallel compressor blend and post-reduction makeup.
 - Circuit: bounded rational Drive/Circuit colour is parallel-blended and fully bypassed at 0%; the separate fixed ADAA valve-inspired stage and 3 Hz DC blocker remain active independently after the blend.
 - Output: tone-neutral master trim and smoothed stereo balance.
 
 ## Verification equations
-CI independently checks Butterworth corner magnitude, neutral RBJ peak response, equal-power pan identity, hard-knee compressor ratio, one-pole time constant, DC-blocker zero at DC, Pultec shelf endpoints, neutral Pultec transparency, bounded LF interaction, parameter identity and stage order.
+CI independently checks Butterworth corner magnitude, neutral RBJ peak response, equal-power pan identity, 6 dB soft-knee compressor ratio, one-pole time constant, DC-blocker zero at DC, Pultec shelf endpoints, neutral Pultec transparency, bounded LF interaction, parameter identity and stage order.
 
 ## References
 - Pulse Techniques, EQP-1A product specifications: https://pulsetechniques.com/products/tube-equalizers/eqp-1a/
