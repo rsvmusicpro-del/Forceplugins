@@ -474,6 +474,66 @@ void checkDynamicsAutomationBlockInvariant()
 }
 
 
+
+struct FilterTransitionProbe { float first=0.0f, last=0.0f; };
+
+FilterTransitionProbe processFilterTransitionBlock(StrattTrack& plugin,double& phase)
+{
+    float inL[64],inR[64],outL[64],outR[64];
+    const float* inputs[2]={inL,inR};
+    float* outputs[2]={outL,outR};
+    constexpr double step=6.28318530717958647692*3000.0/48000.0;
+    for(int i=0;i<64;++i) {
+        const float sample=0.5f*static_cast<float>(std::sin(phase));
+        inL[i]=inR[i]=sample;
+        phase+=step;
+        if(phase>=6.28318530717958647692) phase-=6.28318530717958647692;
+    }
+    mpc::ProcessContext context;
+    context.inputs=inputs; context.outputs=outputs;
+    context.numInputs=2; context.numOutputs=2;
+    context.numFrames=64; context.sampleRate=48000.0;
+    plugin.process(context);
+    return {outL[0],outL[63]};
+}
+
+void checkRapidCleansweepOrderAutomation()
+{
+    StrattTrack changing,reference;
+    for(StrattTrack* plugin:{&changing,&reference}) {
+        plugin->set(kGateThresh,-80.0f);
+        plugin->set(kCompThresh,0.0f);
+        plugin->set(kCompRatio,1.0f);
+        plugin->set(kCompMakeup,0.0f);
+        plugin->set(kDrive,0.0f);
+        plugin->set(kCircuitMix,0.0f);
+        plugin->set(kCsHpEnable,1.0f);
+        plugin->set(kCsHpFreq,1000.0f);
+        plugin->set(kCsHpOrder,0.0f);
+        plugin->prepare(48000.0,64);
+    }
+    double changingPhase=0.0,referencePhase=0.0;
+    for(int i=0;i<75;++i) {
+        processFilterTransitionBlock(changing,changingPhase);
+        processFilterTransitionBlock(reference,referencePhase);
+    }
+    changing.set(kCsHpOrder,5.0f); // Start a 1st -> 6th order transition.
+    const FilterTransitionProbe beforeChanging=processFilterTransitionBlock(changing,changingPhase);
+    const FilterTransitionProbe beforeReference=processFilterTransitionBlock(reference,referencePhase);
+    changing.set(kCsHpOrder,1.0f); // Retarget to 2nd order before the first fade settles.
+    const FilterTransitionProbe afterChanging=processFilterTransitionBlock(changing,changingPhase);
+    const FilterTransitionProbe afterReference=processFilterTransitionBlock(reference,referencePhase);
+    const double differenceBefore=static_cast<double>(beforeChanging.last)-beforeReference.last;
+    const double differenceAfter=static_cast<double>(afterChanging.first)-afterReference.first;
+    const double discontinuity=std::fabs(differenceAfter-differenceBefore);
+    if(!std::isfinite(discontinuity)||discontinuity>0.01) {
+        std::fprintf(stderr,
+            "rapid Cleansweep order retarget restarted an active crossfade: before %.8g after %.8g jump %.8g\n",
+            differenceBefore,differenceAfter,discontinuity);
+        std::exit(1);
+    }
+}
+
 struct StereoMetrics { double leftRms=0.0, rightRms=0.0, differenceRms=0.0; };
 
 StereoMetrics measureStereoScenario(float width,float correlation,float bassMono,
@@ -648,6 +708,7 @@ int main()
     checkMonoCompatibilityFull();
     checkStereoControlIntegration();
     checkDynamicsAutomationBlockInvariant();
+    checkRapidCleansweepOrderAutomation();
 
     StrattTrack plugin;
     AEffect fakeEffect{};
