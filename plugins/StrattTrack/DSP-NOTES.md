@@ -1,3 +1,19 @@
+## StrattTrack 1.8.2 — precision-matched Pultec shelf corners
+
+The Pultec low-boost, low-attenuation and high-attenuation first-order split
+filters now derive their smoothing coefficient from the exact digital -3 dB
+corner of the one-pole transfer function. For
+y[n] = a x[n] + (1-a)y[n-1], with d = 1-cos(2πf/Fs), the coefficient
+is a = sqrt(d² + 2d) - d. This replaces 1-exp(-2πf/Fs), whose
+analogue-frequency approximation shifts the corner upward at high frequencies:
+the nominal 10 kHz high-attenuation setting previously landed near 12.43 kHz
+at 44.1 kHz sample rate. The cutoff is bounded to 0.45 × sample rate before
+coefficient design. The same exact mapping is used for the 20/30/60/100 Hz
+low boost and the 1.414× low-attenuation turnover, retaining their intended
+relationship. The regression independently checks the -3 dB magnitude at
+every selectable frequency over 8–384 kHz. No parameter identity, control
+range, topology, latency, or audio-thread behaviour changes.
+
 ## StrattTrack 1.8.1 — warm valve voicing
 
 The permanent hybrid triode stage keeps its existing transfer topology, analytic

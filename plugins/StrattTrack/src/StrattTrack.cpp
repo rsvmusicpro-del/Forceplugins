@@ -57,6 +57,18 @@ inline float db(float x) { return std::pow(10.0f, x*0.05f); }
 inline float finiteClamp(float x,float lo,float hi,float fallback) {
     return std::isfinite(x) ? mpc::clamp(x,lo,hi) : fallback;
 }
+ // Exact digital -3 dB corner for y[n]=a*x[n]+(1-a)*y[n-1].
+ // The exponential approximation increasingly shifts high-frequency shelves
+ // upward as the requested corner approaches Nyquist.
+ inline float onePoleLowpassAlpha(float sampleRate,float cutoff) {
+     if(!std::isfinite(sampleRate)||sampleRate<=0.0f) return 0.0f;
+     const double sr=sampleRate;
+     const double fc=finiteClamp(cutoff,0.0f,sampleRate*0.45f,0.0f);
+     const double omega=2.0*static_cast<double>(kPi)*fc/sr;
+     const double d=1.0-std::cos(omega);
+     const double alpha=std::sqrt(d*d+2.0*d)-d;
+     return static_cast<float>(std::isfinite(alpha)?std::fmax(0.0,std::fmin(1.0,alpha)):0.0);
+ }
 // Smooth proportional-Q law expressed as bandwidth in octaves. Small moves stay broad;
 // full-scale moves converge on each band's actual fractional-octave spacing.
 inline float graphicEqBandwidth(float gainDb,int band,float sr,float frequency) {
@@ -593,9 +605,9 @@ public:
             const float ptBandwidth=ptBandwidth_.next(finiteClamp(get(kPtBandwidth),0,100,50),filterSmooth);
             const float ptHfAttF=smoothLog(ptHighAttenFreq_.v,ptHighAttenFrequency(getInt(kPtHighAttenFreq)),filterSmooth); ptHighAttenFreq_.snap(ptHfAttF);
             const float ptHfAtten=ptHighAtten_.next(finiteClamp(get(kPtHighAtten),0,16,0),filterSmooth);
-            const float ptLowBoostAlpha=1.0f-std::exp(-2.0f*kPi*ptLfF/sr_);
-            const float ptLowAttenAlpha=1.0f-std::exp(-2.0f*kPi*ptLfF*1.41421356f/sr_);
-            const float ptHighAttenAlpha=1.0f-std::exp(-2.0f*kPi*std::fmin(ptHfAttF,0.45f*sr_)/sr_);
+            const float ptLowBoostAlpha=onePoleLowpassAlpha(sr_,ptLfF);
+            const float ptLowAttenAlpha=onePoleLowpassAlpha(sr_,ptLfF*1.41421356f);
+            const float ptHighAttenAlpha=onePoleLowpassAlpha(sr_,ptHfAttF);
             const float ptLowBoostGain=db(ptLfBoost), ptLowAttenGain=db(-ptLfAtten), ptHighAttenGain=db(-ptHfAtten);
             const float ptInteractionDb=(ptLfBoost>0 && ptLfAtten>0)?5.0f*(1.0f-std::exp(-std::fmin(ptLfBoost,ptLfAtten)/5.0f)):0.0f;
             const float ptHfQ=1.60f-1.15f*(ptBandwidth*0.01f);
@@ -821,7 +833,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1801;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1802;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=1; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {

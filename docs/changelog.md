@@ -1,3 +1,8 @@
+## StrattTrack 1.8.2
+
+- Replace the Pultec low/high first-order split-filter exponential approximation with the exact digital one-pole -3 dB corner. This corrects the 5/10/20 kHz high-attenuation frequencies near Nyquist; the 10 kHz setting previously landed near 12.43 kHz at 44.1 kHz. Apply the same mapping consistently to low boost and low attenuation, bounded to 0.45 × sample rate.
+- Add independent frequency-response regression checks for all Pultec frequency selections at sample rates from 8 to 384 kHz; preserve all 71 parameter IDs/order, presets, mappings, topology and latency.
+
 ## StrattTrack 1.7.9
 
 - Make Drive/Circuit ADAA automation-aware by integrating the linearly interpolated input and smoothed Drive trajectory with bounded five-point Gauss–Legendre quadrature when Drive changes; retain analytic antiderivative ADAA for steady controls.

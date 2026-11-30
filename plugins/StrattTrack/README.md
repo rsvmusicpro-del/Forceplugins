@@ -1,5 +1,9 @@
-# StrattTrack 1.8.1
+# StrattTrack 1.8.2
 
+## 1.8.2 precision-matched Pultec shelf corners
+The Pultec low-boost, low-attenuation and high-attenuation split filters now use an exact digital one-pole -3 dB corner instead of the exponential analog-frequency approximation. The difference is negligible in the low band but materially corrects the 5/10/20 kHz attenuation controls near Nyquist (for example, the old 10 kHz pole at 44.1 kHz landed near 12.43 kHz). The requested corner is safely limited to 0.45 × sample rate. All 71 parameter identities, control ranges, preset state, filter topology, latency and realtime processing constraints are preserved. Independent regression checks verify the -3 dB corner across all Pultec frequency choices and host rates from 8 to 384 kHz.
+
+## 1.8.1 warm valve voicing
 ## 1.8.1 warm valve voicing
 The permanent hybrid triode stage keeps its existing transfer topology, analytic antiderivative, first-order ADAA, short-interval Gauss-Legendre fallback, DC blocker, sample guards and real-time state layout. The ECC83/12AX7 and 6SN7 blend is gently re-voiced for slightly stronger even-harmonic warmth while retaining unity small-signal fundamental gain. No parameter, UI mapping, latency, oversampling, allocation or per-sample transcendental operation is added. Independent valve regression checks cover the primitive/transfer relationship, ADAA against quadrature, short intervals at every knee, and the second-harmonic/level-neutrality target. This is a controlled DSP voicing change, not a claim of measured hardware emulation.
 
