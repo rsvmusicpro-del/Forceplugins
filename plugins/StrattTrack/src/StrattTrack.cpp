@@ -221,10 +221,10 @@ static inline double softClipTransfer(double x, double asymmetry)
     return shaped + asymmetry * shaped * shaped;
 }
 
-constexpr double kTriodeBlend=0.28;
+constexpr double kTriodeBlend=0.32;
 constexpr double kMediumMuScale=1.18;
-constexpr double kHighMuAsymmetry=0.032;
-constexpr double kMediumMuAsymmetry=0.060;
+constexpr double kHighMuAsymmetry=0.042;
+constexpr double kMediumMuAsymmetry=0.074;
 
 // Normalized ECC83-like high-mu + 6SN7-like medium-mu curve blend.
 static inline double tubeTransfer(double x)
