@@ -1,6 +1,8 @@
 // Antiderivative antialiasing for StrattTrack's Drive/Circuit saturator.
 // The static transfer preserves the established rational curve. Drive automation
 // is integrated over both the input and smoothed parameter trajectory.
+// Adaptive Gauss-Legendre integration bounds automation cost while retaining
+// accuracy for large signal/parameter excursions.
 // SPDX-License-Identifier: MIT
 #pragma once
 #include <algorithm>
@@ -38,8 +40,8 @@ public:
         const double driveScale=std::max(1.0,std::max(std::fabs(d),std::fabs(previousDrive_)));
         double y;
         if(std::fabs(driveDelta)>1.0e-5*driveScale){
-            // Integrate the time-varying transfer with bounded 5-point
-            // Gauss-Legendre segments; split each segment at x=0 (the |x| cusp).
+            // Integrate the time-varying transfer with adaptive 5-point
+            // Gauss-Legendre quadrature. Split at x=0, where |x| changes branch.
             y=variableDriveAverage(previous_,x,previousDrive_,d);
         }else{
             // Midpoint Drive removes first-order automation bias while retaining
@@ -76,22 +78,32 @@ private:
         }
         return half*sum;
     }
+    static double adaptiveDriveSegment(double x0,double dx,double d0,double dd,
+                                       double ta,double tb,int depth){
+        const double mid=0.5*(ta+tb);
+        const double coarse=driveSegment(x0,dx,d0,dd,ta,tb);
+        const double left=driveSegment(x0,dx,d0,dd,ta,mid);
+        const double right=driveSegment(x0,dx,d0,dd,mid,tb);
+        const double fine=left+right;
+        const double xa=x0+ta*dx, xb=x0+tb*dx;
+        const double tolerance=1.0e-9*(tb-ta)*
+            std::max(1.0,std::max(std::fabs(xa),std::fabs(xb)));
+        // A hard depth limit bounds worst-case audio-thread work to 635
+        // transfer evaluations per channel, even for pathological full-scale ramps.
+        if(depth>=6 || std::fabs(fine-coarse)<=tolerance) return fine;
+        return adaptiveDriveSegment(x0,dx,d0,dd,ta,mid,depth+1)+
+               adaptiveDriveSegment(x0,dx,d0,dd,mid,tb,depth+1);
+    }
     static double variableDriveAverage(double x0,double x1,double d0,double d1){
         const double dx=x1-x0, dd=d1-d0;
-        const double maxInput=std::max(std::fabs(x0),std::fabs(x1));
-        const int segments=std::max(1,std::min(64,static_cast<int>(maxInput)+1));
-        double integral=0.0;
-        for(int i=0;i<segments;++i){
-            const double ta=static_cast<double>(i)/segments;
-            const double tb=static_cast<double>(i+1)/segments;
-            const double xa=x0+ta*dx, xb=x0+tb*dx;
-            if((xa<0.0 && xb>0.0)||(xa>0.0 && xb<0.0)){
-                const double crossing=ta+(tb-ta)*(-xa/(xb-xa));
-                integral+=driveSegment(x0,dx,d0,dd,ta,crossing);
-                integral+=driveSegment(x0,dx,d0,dd,crossing,tb);
-            }else integral+=driveSegment(x0,dx,d0,dd,ta,tb);
+        // Splitting at the transfer's |x| cusp improves convergence without
+        // subdividing ordinary low-level automation into a fixed number of slices.
+        if((x0<0.0 && x1>0.0)||(x0>0.0 && x1<0.0)){
+            const double crossing=-x0/dx;
+            return adaptiveDriveSegment(x0,dx,d0,dd,0.0,crossing,0)+
+                   adaptiveDriveSegment(x0,dx,d0,dd,crossing,1.0,0);
         }
-        return integral;
+        return adaptiveDriveSegment(x0,dx,d0,dd,0.0,1.0,0);
     }
     // frexp range reduction keeps |t| <= 1/3; atanh terms through t^13
     // approximate log1p to better than 1.3e-8 across the supported range.
