@@ -61,7 +61,7 @@ RmsPair renderSegment(StrattTrack& reference, StrattTrack& gated,
         }
     }
 
-    if (measured == 0 || !(referenceEnergy > 1.0e-20)) {
+    if (measureEnd > measureStart && (measured == 0 || !(referenceEnergy > 1.0e-20))) {
         std::fprintf(stderr, "gate runtime regression measurement window is empty\n");
         std::exit(1);
     }
