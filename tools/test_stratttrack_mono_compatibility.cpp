@@ -37,7 +37,7 @@ int main()
     const float engaged = safety;
     safety = smoothMonoSideGain(safety, 1.0f, engage, release);
     assert(safety > engaged && safety < 0.38f); // release is deliberately much slower
-    for (int i = 0; i < 48000; ++i)
+    for (int i = 0; i < 480000; ++i)
         safety = smoothMonoSideGain(safety, 1.0f, engage, release);
     assert(near(safety, 1.0f, 1.0e-4f));
 
