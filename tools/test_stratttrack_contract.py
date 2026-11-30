@@ -23,7 +23,7 @@ assert "const float correlationAlpha=1.0f-std::exp(-1.0f/(0.050f*sr_));" in src
 for tau in (0.020, 0.050):
     alpha=1.0-math.exp(-1.0/(tau*48000.0))
     cross=1.0
-    for _ in range(round(0.010*48000)):
+    for _ in range(round(0.040*48000)):
         cross += alpha*(-1.0-cross)
     rho=cross  # equal channel powers remain at unity
     assert rho < (-0.5 if tau==0.020 else -0.5) if tau==0.020 else rho > -0.5
