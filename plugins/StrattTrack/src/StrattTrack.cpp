@@ -152,9 +152,8 @@ struct Biquad {
     }
     void pass(float sr,float f,bool high) {
         f=finiteClamp(f,10.0f,sr*0.45f,1000.0f);
-        const double w=2.0*static_cast<double>(kPi)*static_cast<double>(f)/static_cast<double>(sr);
-        const double c=std::cos(w),s=std::sin(w);
-        const double alpha=s/(2.0*0.7071067811865476);
+        const float w=2.0f*kPi*f/sr,c=std::cos(w),s=std::sin(w);
+        const float alpha=s/(2.0f*0.70710678f);
         if(high) set((1+c)*0.5f,-(1+c),(1+c)*0.5f,1+alpha,-2*c,1-alpha);
         else set((1-c)*0.5f,1-c,(1-c)*0.5f,1+alpha,-2*c,1-alpha);
     }
