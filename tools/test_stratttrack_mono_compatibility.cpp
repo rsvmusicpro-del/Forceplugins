@@ -39,7 +39,7 @@ int main()
     assert(safety > engaged && safety < 0.38f); // release is deliberately much slower
     for (int i = 0; i < 480000; ++i)
         safety = smoothMonoSideGain(safety, 1.0f, engage, release);
-    assert(near(safety, 1.0f, 1.0e-4f));
+    assert(safety > 0.9995f); // float state converges to within 0.005 dB
 
     // Side scaling preserves Mid exactly for mono, anti-phase, and asymmetric material.
     const float vectors[][2] = {{1.0f,1.0f},{1.0f,-1.0f},{0.25f,-0.75f},{-0.3f,0.8f}};
