@@ -140,7 +140,7 @@ void checkGateHold()
     const RmsPair held = renderSegment(reference, gated, 4800, 0.005f, phase, 1680, 2640);
     const double heldGain = gainRatio(held);
     if (!std::isfinite(heldGain) || heldGain < 0.90) {
-        std::fprintf(stderr, "80 ms gate hold released too early: gain %.4f\\n", heldGain);
+        std::fprintf(stderr, "80 ms gate hold released too early: gain %.4f\n", heldGain);
         std::exit(1);
     }
     const RmsPair closed = renderSegment(reference, gated, 9600, 0.005f, phase, 7200, 8400);
@@ -163,19 +163,35 @@ void configureParallel(StrattTrack& plugin, float mix)
     plugin.reset();
 }
 
+
+void configureParallelReference(StrattTrack& plugin)
+{
+    configure(plugin, false);
+    plugin.set(kGateHold, 0.0f);
+    plugin.set(kCompThresh, -20.0f);
+    plugin.set(kCompRatio, 1.0f);
+    plugin.set(kCompAttack, 1.0f);
+    plugin.set(kCompRelease, 100.0f);
+    plugin.set(kCompMix, 0.0f);
+    plugin.reset();
+}
+
 void checkParallelCompression()
 {
-    StrattTrack dry, half, wet;
+    StrattTrack dryReference, halfReference, wetReference, dry, half, wet;
+    configureParallelReference(dryReference);
+    configureParallelReference(halfReference);
+    configureParallelReference(wetReference);
     configureParallel(dry, 0.0f);
     configureParallel(half, 50.0f);
     configureParallel(wet, 100.0f);
     double phaseDry = 0.0, phaseHalf = 0.0, phaseWet = 0.0;
-    const RmsPair dryLevel = renderSegment(dry, dry, 48000, 0.50f, phaseDry, 24000, 48000);
-    const RmsPair halfLevel = renderSegment(half, half, 48000, 0.50f, phaseHalf, 24000, 48000);
-    const RmsPair wetLevel = renderSegment(wet, wet, 48000, 0.50f, phaseWet, 24000, 48000);
-    const double dryRms = dryLevel.reference;
-    const double halfRms = halfLevel.reference;
-    const double wetRms = wetLevel.reference;
+    const RmsPair dryLevel = renderSegment(dryReference, dry, 48000, 0.50f, phaseDry, 24000, 48000);
+    const RmsPair halfLevel = renderSegment(halfReference, half, 48000, 0.50f, phaseHalf, 24000, 48000);
+    const RmsPair wetLevel = renderSegment(wetReference, wet, 48000, 0.50f, phaseWet, 24000, 48000);
+    const double dryRms = dryLevel.gated;
+    const double halfRms = halfLevel.gated;
+    const double wetRms = wetLevel.gated;
     if (!(wetRms < dryRms * 0.60 && halfRms < dryRms * 0.90 &&
           halfRms > wetRms * 1.10 && std::isfinite(halfRms))) {
         std::fprintf(stderr, "parallel compressor blend mismatch: dry %.4f half %.4f wet %.4f\\n",
