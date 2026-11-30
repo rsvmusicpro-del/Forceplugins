@@ -1,3 +1,8 @@
+## StrattTrack 1.7.9
+
+- Make Drive/Circuit ADAA automation-aware by integrating the linearly interpolated input and smoothed Drive trajectory with bounded five-point Gauss–Legendre quadrature when Drive changes; retain analytic antiderivative ADAA for steady controls.
+- Split quadrature at input zero crossings and scale its bounded subdivision count with signal magnitude; add independent high-resolution Simpson comparisons for rising/falling Drive ramps and hot signal levels. Preserve the rational static transfer, parameter identities/order, clean bypass, latency and real-time safety.
+
 ## StrattTrack 1.7.8
 
 - Extend denormal flushing to shared Butterworth filters, the variable-order Cleansweep cascade, Circuit ADAA history and the permanent valve/DC state; audible transfer, filter coefficients and control ranges remain unchanged above the -600 dBFS threshold.

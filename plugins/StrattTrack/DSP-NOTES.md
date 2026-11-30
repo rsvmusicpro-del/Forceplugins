@@ -1,5 +1,9 @@
 # StrattTrack tone controls (1.7.0)
 
+## Drive automation integration (1.7.9)
+
+The Drive/Circuit stage retains the previous smoothed Drive value alongside the previous input sample. For material parameter movement, it integrates the time-varying rational transfer along the linear input/Drive trajectory using bounded five-point Gauss–Legendre quadrature. Each interval is subdivided according to signal magnitude and split at input zero crossings because the transfer contains |x|; the maximum subdivision count is fixed at 64. When Drive is steady, the analytic antiderivative ADAA remains in use with the interval-midpoint parameter, preserving the established static transfer and low-cost path. No per-sample transcendental calls, allocation, locks, I/O or added latency are introduced. A compiled regression compares automated intervals against independent high-resolution Simpson integration over normal and hot signal levels.
+
 ## Recursive DSP state hardening (1.7.8)
 
 The shared second-order Butterworth section now flushes its output and both transposed-direct-form delay states below 1e-30 after finite-value checks. StrattTrack's variable-order Cleansweep first-order memory and biquad sections use the same threshold. Circuit ADAA's previous-sample memory and output, plus the permanent valve residual/DC-blocker states, are flushed at the same boundary. This extends the 1.7.7 protection beyond the StrattTrack-local biquad bank and the already-protected Airwindows Console7 stage. The threshold is over 150 dB below normalized full scale; it does not change ordinary audible samples or coefficient design. CI includes a compiled impulse-tail regression for shared Butterworth and Cleansweep filters.
