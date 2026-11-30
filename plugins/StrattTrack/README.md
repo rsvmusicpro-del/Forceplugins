@@ -3,6 +3,9 @@
 ## 1.7.5 Cleansweep order automation correction
 Rapid HP/LP order changes no longer restart an active old/new filter crossfade. The latest requested slope is queued until the current 10 ms one-pole transition settles, preventing the old filter path from being discarded mid-fade.
 
+## 1.7.5 regression coverage
+The runtime suite exercises rapid retargeting of both the serial HP and LP order controls while a 10 ms one-pole crossfade is active. It verifies that the active old/new filter pair remains unchanged, that the latest queued order is applied at the transition boundary, and that the retargeted render matches a reference instance.
+
 ## 1.7.4 host-block smoothing correction
 Dynamics thresholds, range, ratio, makeup and Drive, along with the Pultec control bank, now advance in bounded 64-frame chunks rather than one update per host callback. Large callback sizes can no longer collapse the intended 10 ms glide into a near-instantaneous jump; the new runtime regression compares compressor-makeup automation at 32-, 128- and 512-frame host blocks.
 
