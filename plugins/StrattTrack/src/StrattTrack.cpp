@@ -330,16 +330,16 @@ struct Channel {
         const float driven=x*tubeDrive;
         const float previous=hasPreviousTubeInput?previousTubeInput:driven;
         const float shaped=adaaTube(driven,previous)/tubeDrive;
-        previousTubeInput=driven;
+        previousTubeInput=stratt::dsp::flushDenormal(driven);
         hasPreviousTubeInput=true;
         // Filter only the nonlinear residual; preserve the unity small-signal path.
         const float color=shaped-x;
-        previousTubeColor+=hfAlpha*(color-previousTubeColor);
+        previousTubeColor=stratt::dsp::flushDenormal(previousTubeColor+hfAlpha*(color-previousTubeColor));
         const float voiced=x+0.72f*previousTubeColor+0.28f*color;
         const float y=voiced-previousTubeDcInput+pole*previousTubeDcOutput;
-        previousTubeDcInput=voiced;
-        previousTubeDcOutput=y;
-        return y;
+        previousTubeDcInput=stratt::dsp::flushDenormal(voiced);
+        previousTubeDcOutput=stratt::dsp::flushDenormal(y);
+        return stratt::dsp::flushDenormal(y);
     }
 };
 inline float coeff(float ms,float sr) {
@@ -821,7 +821,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1707;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1708;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=1; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
