@@ -2,7 +2,7 @@
 
 ## RBJ coefficient precision (1.7.6)
 
-Pultec resonant boost, Warmth shelves and the local Butterworth biquad helper now compute frequency, trigonometric, gain and normalization intermediates in double precision before the validated float storage boundary. The filter topology and parameter behavior are unchanged. Independent response and Jury/Schur stability checks cover 8–384 kHz, including the 0.45 × sample-rate design boundary.
+Pultec resonant boost and Warmth shelves now compute frequency, trigonometric, gain and normalization intermediates in double precision before the validated float storage boundary. The filter topology and parameter behavior are unchanged. Independent response and Jury/Schur stability checks cover 8–384 kHz, including the 0.45 × sample-rate design boundary.
 
 ## Rapid Cleansweep order automation (1.7.5)
 
