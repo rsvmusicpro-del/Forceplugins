@@ -2,7 +2,8 @@
 #include "mono_compatibility.h"
 #include <cassert>
 #include <cmath>
-#include <cstdio>\n#include <limits>
+#include <cstdio>
+#include <limits>
 #include <initializer_list>
 
 static bool near(float a, float b, float tolerance = 1.0e-6f)
