@@ -65,7 +65,10 @@ RmsPair renderSegment(StrattTrack& reference, StrattTrack& gated,
         std::fprintf(stderr, "gate runtime regression measurement window is empty\n");
         std::exit(1);
     }
-    return {std::sqrt(referenceEnergy / measured), std::sqrt(gatedEnergy / measured)};
+    RmsPair result;
+    result.reference = std::sqrt(referenceEnergy / measured);
+    result.gated = std::sqrt(gatedEnergy / measured);
+    return result;
 }
 
 double gainRatio(const RmsPair& pair)
