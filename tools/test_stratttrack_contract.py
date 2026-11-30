@@ -5,6 +5,7 @@ root=pathlib.Path(__file__).resolve().parents[1]/"plugins"/"StrattTrack"
 manifest=json.loads((root/"plugin.json").read_text())
 ui=json.loads((root/"ui.json").read_text())
 src=(root/"src"/"StrattTrack.cpp").read_text()
+summing=(root/"src"/"dsp_summing.h").read_text()
 framework=(root.parents[1]/"framework"/"mpc_plugin.h").read_text()
 host_sim=(root.parents[1]/"tools"/"host-sim"/"host_sim.cpp").read_text()
 reset_match=re.search(r"void reset\(\) override \{(.*?)\n    \}\n    void process",src,re.S)
@@ -14,6 +15,19 @@ for line in reset_body.splitlines():
     if ".snap(" in line:
         assert any(token in line for token in ("finiteClamp(", "getBool(", "mpc::clamp(", ".snap(1.0f)")), line
 assert "sr_=(std::isfinite(sr)&&sr>=8000.0&&sr<=384000.0)?" in src
+# Double-precision accumulation at stereo matrix and parallel dry/wet summing points.
+assert '#include "dsp_summing.h"' in src
+assert "stratt::dsp::sumProducts(a,ilL,b,irL)" in src
+assert "stratt::dsp::sumProducts(a,ilR,b,irR)" in src
+assert "stratt::dsp::linearBlend(gated,compressed,compMix)" in src
+assert "stratt::dsp::linearBlend(clean,driveWet,mix)" in src
+assert "stratt::dsp::linearBlend(x,csHpWet,csHpMix)" in src
+assert "stratt::dsp::linearBlend(x,csLpWet,csLpMix)" in src
+assert "stratt::dsp::monoFoldDown(xL,xR)" in src
+assert "static_cast<double>(a)*static_cast<double>(gainA)" in summing
+assert "static_cast<double>(dry)*(1.0-m)" in summing
+assert "static_cast<double>(left)+static_cast<double>(right)" in summing
+
 assert "const int n=ctx.numFrames>0?ctx.numFrames:0;" in src
 assert "ctx.numFrames,0,2048" not in src
 assert "x.tailSamples=0;" in src
