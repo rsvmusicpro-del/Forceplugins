@@ -6,7 +6,6 @@ on:
       - "plugins/StrattTrack/**"
       - "tools/test_stratttrack_contract.py"
       - "tools/test_stratttrack_summing.cpp"
-      - "tools/test_stratttrack_summing.cpp"
       - "tools/test_stratttrack_biquad_denormals.cpp"
       - "tools/test_stratttrack_filter_denormals.cpp"
       - "tools/test_ui_readout.py"
@@ -31,6 +30,7 @@ on:
     branches: ["main", "feature/stratttrack"]
     paths:
       - "plugins/StrattTrack/**"
+      - "tools/test_stratttrack_summing.cpp"
       - "tools/test_stratttrack_contract.py"
       - "tools/test_stratttrack_cleansweep.cpp"
       - "tools/test_stratttrack_filter_denormals.cpp"
