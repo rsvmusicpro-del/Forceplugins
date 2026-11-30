@@ -146,7 +146,7 @@ void checkGateHold()
     const RmsPair closed = renderSegment(reference, gated, 9600, 0.005f, phase, 7200, 8400);
     const double closedGain = gainRatio(closed);
     if (!std::isfinite(closedGain) || closedGain > 0.80) {
-        std::fprintf(stderr, "gate did not begin closing after hold: gain %.4f\\n", closedGain);
+        std::fprintf(stderr, "gate did not begin closing after hold: gain %.4f\n", closedGain);
         std::exit(1);
     }
 }
@@ -194,7 +194,7 @@ void checkParallelCompression()
     const double wetRms = wetLevel.gated;
     if (!(wetRms < dryRms * 0.60 && halfRms < dryRms * 0.90 &&
           halfRms > wetRms * 1.10 && std::isfinite(halfRms))) {
-        std::fprintf(stderr, "parallel compressor blend mismatch: dry %.4f half %.4f wet %.4f\\n",
+        std::fprintf(stderr, "parallel compressor blend mismatch: dry %.4f half %.4f wet %.4f\n",
                      dryRms, halfRms, wetRms);
         std::exit(1);
     }
