@@ -1,4 +1,7 @@
-# StrattTrack 1.7.4
+# StrattTrack 1.7.5
+
+## 1.7.5 Cleansweep order automation correction
+Rapid HP/LP order changes no longer restart an active old/new filter crossfade. The latest requested slope is queued until the current 10 ms one-pole transition settles, preventing the old filter path from being discarded mid-fade.
 
 ## 1.7.4 host-block smoothing correction
 Dynamics thresholds, range, ratio, makeup and Drive, along with the Pultec control bank, now advance in bounded 64-frame chunks rather than one update per host callback. Large callback sizes can no longer collapse the intended 10 ms glide into a near-instantaneous jump; the new runtime regression compares compressor-makeup automation at 32-, 128- and 512-frame host blocks.
@@ -66,7 +69,7 @@ Phase L/R are discrete polarity inversions, not continuous phase rotation. A swi
 
 ## Serial Cleansweep stage (1.2.2)
 
-A second, independent HP/LP bank follows the original channel HP/LP pair and precedes the Pultec and 16-band graphic EQ. Both filters have independent enable, logarithmically smoothed cutoff and 1st–6th-order Butterworth slope. Order changes use a 10 ms old/new filter crossfade to avoid clicks. The 1st-order setting is the gentle 6 dB/octave Butterworth baseline of bx_cleansweep Pro; higher orders use bilinear-transform Butterworth pole pairs (and a first-order section for odd orders), double-precision coefficient design, stable second-order sections and 64-frame coefficient refresh. The clean-room stage is disabled by default and runs its filter state while bypassed, with a 10 ms wet transition when enabled, preserving the existing signal path by default. This implements the Pro Butterworth order family, not proprietary Anti-Crush processing, Bessel/Chebyshev/Elliptic curves or spectrum-analysis UI.
+A second, independent HP/LP bank follows the original channel HP/LP pair and precedes the Pultec and 16-band graphic EQ. Both filters have independent enable, logarithmically smoothed cutoff and 1st–6th-order Butterworth slope. Order changes use a 10 ms one-pole old/new filter crossfade; if another order request arrives before it settles, the latest requested order is queued until the active transition completes, avoiding an abrupt loss of the old filter path. The 1st-order setting is the gentle 6 dB/octave Butterworth baseline of bx_cleansweep Pro; higher orders use bilinear-transform Butterworth pole pairs (and a first-order section for odd orders), double-precision coefficient design, stable second-order sections and 64-frame coefficient refresh. The clean-room stage is disabled by default and runs its filter state while bypassed, with a 10 ms wet transition when enabled, preserving the existing signal path by default. This implements the Pro Butterworth order family, not proprietary Anti-Crush processing, Bessel/Chebyshev/Elliptic curves or spectrum-analysis UI.
 
 The output path now uses Out Pan followed by the single Output master trim; the redundant Fader parameter and gain stage have been removed. LF and HF channel EQ bands now use bell/peaking responses with fixed Q=0.7071 rather than shelves.
 
