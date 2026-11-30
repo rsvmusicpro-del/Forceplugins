@@ -15,8 +15,11 @@ for line in reset_body.splitlines():
         assert any(token in line for token in ("finiteClamp(", "getBool(", "mpc::clamp(", ".snap(1.0f)")), line
 assert "sr_=(std::isfinite(sr)&&sr>=8000.0&&sr<=384000.0)?" in src
 assert "void snap(float x) { v=std::isfinite(x)?x:0.0f; }" in src
+assert '#include "dsp_numerics.h"' in src
+assert "z1=stratt::dsp::flushDenormal(z1)" in src and "z2=stratt::dsp::flushDenormal(z2)" in src
+assert "return stratt::dsp::flushDenormal(y)" in src
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.7.6"
+assert manifest["version"]=="1.7.7"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
