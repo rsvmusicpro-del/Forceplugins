@@ -1,4 +1,7 @@
-# StrattTrack 1.7.5
+# StrattTrack 1.7.6
+
+## 1.7.6 double-precision tone-filter design
+RBJ shelf and resonant-boost coefficient design now retain double-precision trigonometric and gain intermediates until the existing validated float-coefficient storage boundary. This reduces avoidable rounding in the Pultec resonant boost and tone shelves near the supported Nyquist limit without changing parameter ranges, topology, latency or neutral settings. Regression checks cover endpoint/centre response and pole stability from 8 to 384 kHz.
 
 ## 1.7.5 Cleansweep order automation correction
 Rapid HP/LP order changes no longer restart an active old/new filter crossfade. The latest requested slope is queued until the current 10 ms one-pole transition settles, preventing the old filter path from being discarded mid-fade.

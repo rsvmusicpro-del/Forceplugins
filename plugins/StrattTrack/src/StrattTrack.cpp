@@ -123,16 +123,24 @@ struct Biquad {
     void resonantBoost(float sr,float f,float q,float gainDb) {
         f=finiteClamp(f,10.0f,sr*0.45f,1000.0f);
         q=finiteClamp(q,0.25f,8.0f,0.7071f);
-        const float w=2.0f*kPi*f/sr, c=std::cos(w), s=std::sin(w);
-        const float alpha=s/(2.0f*q), a0=1.0f+alpha, a1=-2.0f*c, a2=1.0f-alpha;
-        const float branch=std::pow(10.0f,gainDb/20.0f)-1.0f;
+        // Keep the entire resonant branch design in double precision. This
+        // matters most for the upper Pultec bands near Nyquist, where float
+        // trigonometry and normalization needlessly perturb the pole locations.
+        const double w=2.0*static_cast<double>(kPi)*static_cast<double>(f)/static_cast<double>(sr);
+        const double c=std::cos(w), s=std::sin(w);
+        const double alpha=s/(2.0*static_cast<double>(q));
+        const double a0=1.0+alpha, a1=-2.0*c, a2=1.0-alpha;
+        const double branch=std::pow(10.0,static_cast<double>(gainDb)/20.0)-1.0;
         set(a0+branch*alpha,a1,a2-branch*alpha,a0,a1,a2);
     }
     void shelf(float sr,float f,float gainDb,bool high) {
         f=finiteClamp(f,10.0f,sr*0.45f,1000.0f);
-        const float A=std::pow(10.0f,gainDb/40.0f);
-        const float w=2.0f*kPi*f/sr, c=std::cos(w), s=std::sin(w);
-        const float alpha=s*0.5f*1.41421356237f, beta=2.0f*std::sqrt(A)*alpha;
+        // RBJ shelf coefficients are designed in double precision and only
+        // quantized once by set(), matching the bell-filter stability path.
+        const double A=std::pow(10.0,static_cast<double>(gainDb)/40.0);
+        const double w=2.0*static_cast<double>(kPi)*static_cast<double>(f)/static_cast<double>(sr);
+        const double c=std::cos(w), s=std::sin(w);
+        const double alpha=s*0.5*1.4142135623730951, beta=2.0*std::sqrt(A)*alpha;
         if (!high)
             set(A*((A+1)-(A-1)*c+beta),2*A*((A-1)-(A+1)*c),
                 A*((A+1)-(A-1)*c-beta),(A+1)+(A-1)*c+beta,
@@ -808,7 +816,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1705;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1706;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=1; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
