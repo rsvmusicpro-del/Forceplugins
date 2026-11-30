@@ -596,6 +596,10 @@ public:
         const int csLpOrder=mpc::clamp(getInt(kCsLpOrder)+1,1,6);
         const float correlationAlpha=1.0f-std::exp(-1.0f/(0.050f*sr_));
         const float monoCorrelationAlpha=correlationAlpha;
+        // Engage mono protection in 5 ms; restore stereo width over 100 ms.
+        // The asymmetric release prevents rapid image pumping around the Auto threshold.
+        const float monoSafetyEngage=1.0f-std::exp(-1.0f/(0.005f*sr_));
+        const float monoSafetyRelease=1.0f-std::exp(-1.0f/(0.100f*sr_));
         // The shared HP/LP section uses the same 10 ms logarithmic glide and
         // 64-frame coefficient cadence in both Stratt plugins.
         for(int blockStart=0;blockStart<n;blockStart+=64) {
@@ -822,7 +826,8 @@ public:
             const float monoRho=monoCorrActive?finiteClamp(monoCorrCross_/monoDenom,-1.0f,1.0f,0.0f):0.0f;
             const float monoSafetyTarget=stratt::dsp::monoCompatibilityTarget(
                 monoMode,monoRho,monoCorrActive,monoThreshold);
-            const float monoSafety=monoSafety_.next(monoSafetyTarget,sampleSmooth);
+            const float monoSafety=stratt::dsp::smoothMonoSideGain(monoSafety_.v,monoSafetyTarget,monoSafetyEngage,monoSafetyRelease);
+            monoSafety_.snap(monoSafety);
             stratt::dsp::applyMonoSideGain(xL,xR,monoSafety);
             // Permanent, invisible valve-amplifier coloration: independent of
             // Circuit Mix, after all tone/dynamics stages and before output gain.

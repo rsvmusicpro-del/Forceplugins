@@ -1,3 +1,9 @@
+
+
+## StrattTrack 1.8.9 — asymmetric mono-protection recovery
+
+Mono Compatibility Auto now uses asymmetric Side-gain smoothing: protection engages with a 5 ms time constant, while stereo width recovers over 100 ms. The correlation estimator and threshold transfer remain unchanged. This responds quickly to sustained anti-correlated material but avoids rapid width pumping when the 50 ms correlation estimate moves around the threshold. Mid and the mono fold-down remain invariant; Off and Full retain their previous target behavior. The two coefficients are calculated once per host callback, with no added per-sample transcendental work, parameters, latency, allocation or project-state changes. A compiled helper regression checks fast engagement, slow recovery and eventual convergence.
+
 ## Design references
 
 The combined gate/compressor workflow takes conceptual inspiration from Airwindows **Dynamics**, which describes source-triggered gating with compression applied to the gated programme, and the parallel/New-York blending approach commonly used with compressors. The Airwindows **Gate** description also explores a negative-saturation transition toward silence; StrattTrack deliberately retains its clean gain-envelope gate rather than importing that nonlinear coloration. The Open-MPC Airwindows Collection is a useful reference for how these dynamics tools are exposed on MPC hardware. No Airwindows DSP source code is copied into these new dynamics stages; the implementation is original and follows this repository's linked-stereo, zero-latency, no-allocation audio-thread constraints.

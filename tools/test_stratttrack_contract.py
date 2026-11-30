@@ -671,7 +671,7 @@ print("StrattTrack stereo-image refinement checks OK")
 # Mono Compatibility controls are appended, live on OUTPUT and run immediately before Valve.
 assert 'addParam(mpc::choiceParam("mono_compatibility","Mono Compatibility",{"Off","Auto","Full"},0))' in src
 assert 'addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",3))' in src
-assert "monoSafety_.next(monoSafetyTarget,sampleSmooth)" in src
+assert "stratt::dsp::smoothMonoSideGain(monoSafety_.v,monoSafetyTarget,monoSafetyEngage,monoSafetyRelease)" in src
 assert "stratt::dsp::monoCompatibilityTarget(" in src
 assert "stratt::dsp::applyMonoSideGain(xL,xR,monoSafety);" in src
 mono_helper=(root/"src"/"mono_compatibility.h").read_text()

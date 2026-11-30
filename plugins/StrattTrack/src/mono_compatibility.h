@@ -21,6 +21,15 @@ inline float monoCompatibilityTarget(float mode, float correlation,
 }
 
 // Scale only Side; Mid and therefore the mono fold-down remain unchanged.
+// Asymmetric smoothing: engage protection promptly, then restore width gently.
+// This avoids audible image pumping when the correlation estimate hovers near its threshold.
+inline float smoothMonoSideGain(float current, float target,
+                                float engageAlpha, float releaseAlpha)
+{
+    if (!(target < current)) return current + releaseAlpha * (target - current);
+    return current + engageAlpha * (target - current);
+}
+
 inline void applyMonoSideGain(float& left, float& right, float sideGain)
 {
     const float mid = 0.5f * (left + right);
