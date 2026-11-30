@@ -1,3 +1,8 @@
+# StrattTrack 1.9.1
+
+## 1.9.1 precision summing for stereo and parallel paths
+The stereo input-pan matrix, M/S reconstruction, serial filter-order/wet blends, parallel compressor and Drive/Circuit blends, and mono fold-down now use double-precision products/accumulation before returning to the 32-bit audio bus. This reduces rounding error and cancellation loss at summing points while retaining the MPC/VST float interface, existing signal flow, mix laws, gain staging, parameters, presets and latency. No oversampling or hidden gain compensation is introduced; mix endpoints remain exact.
+
 # StrattTrack 1.9.0
 
 ## 1.9.0 faster final mono-compatibility response
