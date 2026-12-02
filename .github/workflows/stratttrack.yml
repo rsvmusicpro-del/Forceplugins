@@ -18,6 +18,7 @@ on:
       - "tools/test_stratttrack_gain_reduction.cpp"
       - "tools/test_stratttrack_gate_runtime.cpp"
       - "tools/test_stratttrack_mono_compatibility.cpp"
+      - "tools/test_stratttrack_audio_simulation.py"
       - "tools/host-sim/host_sim.cpp"
       - "framework/**"
       - "tools/build.py"
@@ -45,6 +46,7 @@ on:
       - "plugins/StrattTrack/src/circuit_adaa.h"
       - "tools/test_stratttrack_circuit_adaa.cpp"
       - "tools/test_stratttrack_mono_compatibility.cpp"
+      - "tools/test_stratttrack_audio_simulation.py"
       - "framework/**"
       - "tools/build.py"
       - "tools/validate.py"
@@ -135,6 +137,8 @@ jobs:
         run: python tools/validate.py plugins/StrattTrack
       - name: Render stereo reference WAV
         run: .sdk-tools/host_sim plugins/StrattTrack/build/native/stratttrack.so test --seconds 5 --sr 44100 --block 128 --wav plugins/StrattTrack/build/test.wav
+      - name: Run mathematical stereo audio simulation and inspect real plugin render
+        run: python tools/test_stratttrack_audio_simulation.py --render plugins/StrattTrack/build/test.wav
       - name: Package installable ZIP
         run: python tools/package.py plugins/StrattTrack
       - uses: actions/upload-artifact@v4
@@ -143,4 +147,6 @@ jobs:
           path: |
             plugins/StrattTrack/dist/*.zip
             plugins/StrattTrack/build/test.wav
+            plugins/StrattTrack/build/audio-simulation/*.wav
+            plugins/StrattTrack/build/audio-simulation/*.json
           if-no-files-found: error
