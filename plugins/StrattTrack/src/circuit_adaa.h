@@ -131,7 +131,7 @@ private:
         if(k<=1.0e-12) return std::copysign(a*a*a/3.0,x);
         const double z=k*a;
         double value;
-        if(z<0.01){
+        if(z<0.1){
             // Integral t^2/(1+k*t)^2 dt, expanded without cancellation.
             const double z2=z*z, z3=z2*z, z4=z3*z, z5=z4*z, z6=z5*z;
             value=a*a*a*(1.0/3.0-z/2.0+3.0*z2/5.0-2.0*z3/3.0
