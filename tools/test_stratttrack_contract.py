@@ -94,7 +94,7 @@ assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
 assert manifest["version"]=="1.9.29"
-assert "x.version=1929;" in src, "Host PluginInfo version must match manifest 1.9.28"
+assert "x.version=1929;" in src, "Host PluginInfo version must match manifest 1.9.29"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -184,7 +184,7 @@ assert "z1=z2=0.0f;" in src and "active=false;" in src and "active=true;" in src
 assert "if(!active) return std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1928;" in src
+assert "x.version=1929;" in src
 assert len(ui["pages"])==8  # eight functional pages requested
 output_page=next(p for p in ui["pages"] if p["name"]=="Output")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
@@ -414,10 +414,10 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192200.0):
         assert 0.0 < alpha < 1.0
         assert cutoff < 0.5 * sample_rate
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
-assert "x.version=1928;" in src
+assert "x.version=1929;" in src
 assert "previousTubeDcInput=stratt::dsp::flushDenormal(voiced);" in src and "previousTubeDcOutput=stratt::dsp::flushDenormal(y);" in src
 assert "Circuit Mix -> fixed ADAA valve stage -> output balance" not in src
-assert src.index("*samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix)") < src.index("Circuit Mix includes the legacy fixed, low-level ADAA valve") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);")
+assert src.index("*samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix)") < src.index("Circuit Mix includes the legacy fixed, low-level ADAA valve") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("velvetStage(*samples[ch],velvetColor,velvetHfAlpha_,valveDcCoef_)") < src.index("ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);")
 r=math.exp(-2.0*math.pi*3.0/44100.0)
 y, x_prev = 0.0, 0.0
 for _ in range(100000):
@@ -511,7 +511,7 @@ precision_ids = [
     "gate_thresh", "gate_range", "gate_attack", "gate_release", "comp_thresh", "comp_ratio",
     "comp_attack", "comp_release", "comp_makeup", "drive", "circuit_mix",
     "pt_lf_boost", "pt_lf_atten", "pt_hf_boost", "pt_bandwidth", "pt_hf_atten",
-    "tone_warmth", "tone_clarity", "gate_hold", "comp_mix",
+    "tone_warmth", "tone_clarity", "gate_hold", "comp_mix", "velvet_color",
 ]
 for param_id in precision_ids:
     pattern = r'addParam\(mpc::floatParam\("' + re.escape(param_id) + r'"[^\n]*,2\)\);'
@@ -696,7 +696,7 @@ for sr in (44100,48000,96000):
     for _ in range(round(0.001*sr)):
         gain += alpha*(-1.0-gain)
     assert abs(gain-(-1.0+2.0*math.exp(-1.0)))<0.002
-assert "x.version=1928;" in src
+assert "x.version=1929;" in src
 assert "phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));" in src
 assert "phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);" in src
 assert "phaseWait_[channel]>=phaseWaitLimit_" in src
@@ -912,18 +912,18 @@ assert 'addParam(mpc::floatParam("tone_clarity","Clarity",0,100,0,"%",2))' in sr
 assert "kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kCount" in src
 assert "toneWarmth_.snap(finiteClamp(get(kToneWarmth),0,100,0)*0.01f)" in src
 assert "toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f)" in src
-assert "toneWarmth_.next(" in src and "toneClarity_.next(" in src
+assert "toneWarmth_.next(" in src and "toneClarity_.next(" in src and "velvetColor_.next(" in src
 assert "ch_[c].toneWarmthLow.shelf(sr_,180.0f,1.5f*warmth,false)" in src
 assert "ch_[c].toneWarmthHigh.shelf(sr_,10000.0f,-1.25f*warmth,true)" in src
 assert "ch_[c].toneClarityLow.bell(sr_,280.0f,0.75f,-1.5f*clarity)" in src
 assert "ch_[c].toneClarityPresence.bell(sr_,3200.0f,0.80f,1.75f*clarity)" in src
 assert "cleanTone=tone.toneWarmthLow.run(cleanTone);" in src and "driveTone=tone.driveToneWarmthLow.run(driveTone);" in src
 assert "cleanTone=tone.toneClarityLow.run(cleanTone);" in src and "driveTone=tone.driveToneClarityLow.run(driveTone);" in src
-assert "Smooth toneWarmth_,toneClarity_;" in src
+assert "Smooth toneWarmth_,toneClarity_,velvetColor_;" in src
 assert src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert src.index("ch_[c].toneWarmthLow.shelf") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)")
-assert all(len(values.split(","))==73 for _,values in programs)
-assert "x.version=1928;" in src
+assert all(len(values.split(","))==74 for _,values in programs)
+assert "x.version=1929;" in src
 assert "At 0% both paths are exactly neutral" in readme
 # Independent centre-gain targets for the RBJ peaking sections.
 for amount in (0.0,0.25,0.5,1.0):
