@@ -1,6 +1,6 @@
 ## StrattTrack 1.9.29 — Velvet warm-shaded coloration
 
-Adds an independent **Velvet** control to the Coloration page. Its allocation-free rational saturation adds a restrained even-harmonic component, a DC servo removes the generated offset, and a 13.5 kHz one-pole softens the upper edge in a parallel blend. The amount is smoothed, stereo channels keep independent filter/DC memories, and 0% is an exact bypass. The effect is inspired by the subtlety, tone-colour and saturation families represented in Airwindows Collections; it is an original StrattTrack DSP design, not copied Airwindows code. The new parameter is appended after all existing IDs, defaults to 0, and is appended as neutral to both factory programs.
+Adds an independent **Velvet** control to the Coloration page. Its allocation-free, antiderivative-antialiased rational saturation adds restrained even harmonics; a DC servo removes the generated offset, and a 13.5 kHz one-pole softens the upper edge in a parallel blend. The amount is smoothed, stereo channels keep independent filter/DC memories, and 0% is an exact bypass. The effect is inspired by the subtlety, tone-colour and saturation families represented in Airwindows Collections; it is an original StrattTrack DSP design, not copied Airwindows code. The new parameter is appended after all existing IDs, defaults to 0, and is appended as neutral to both factory programs.
 
 ## StrattTrack 1.9.28 — cached Coloration coefficient design
 

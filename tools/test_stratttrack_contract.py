@@ -1145,12 +1145,10 @@ print("StrattTrack requested end-to-end DSP signal order checks OK")
 # Velvet: original Airwindows-inspired subtle colour. Verify small-signal unity,
 # even-harmonic asymmetry, finite bounded behaviour and the top-softening pole.
 def velvet_transfer(sample, amount):
-    amount=max(0.0,min(1.0,amount))
-    drive=1.0+1.25*amount
-    driven=max(-8.0,min(8.0,sample))*drive
-    biased=driven+(0.035*amount*driven*driven)/(1.0+0.25*abs(driven))
-    square=biased*biased
-    return (biased*(1.0+0.12*square)/(1.0+0.42*square))/drive
+    drive=0.28*max(0.0,min(1.0,amount))
+    k=0.22*drive*(1.0+5.0*drive)
+    base=sample/(1.0+k*abs(sample))
+    return base+0.055*drive*base*base
 
 assert velvet_transfer(0.0,1.0)==0.0
 assert abs((velvet_transfer(1.0e-5,1.0)-velvet_transfer(-1.0e-5,1.0))/2.0e-5-1.0)<1.0e-4
@@ -1165,5 +1163,7 @@ for sample_rate in (44100.0,48000.0,96000.0,192000.0):
     magnitude=alpha/math.sqrt(alpha*alpha+2.0*(1.0-alpha)*d)
     assert abs(magnitude-1.0/math.sqrt(2.0))<1.0e-12
 assert "return x+(velvetLowpass-x)*(0.48f*amount);" in src
+assert "velvetCircuit.process(x,0.28f*amount)" in src
+assert "stratt::dsp::CircuitAdaa velvetCircuit;" in src
 print("StrattTrack Velvet harmonic, boundedness and exact 13.5 kHz pole checks OK")
 
