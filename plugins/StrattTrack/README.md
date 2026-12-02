@@ -278,3 +278,5 @@ Full Mono Compatibility attenuates the Side component at the Imager stage and ag
 ## 1.9.19 lower-cost Drive automation integration
 
 The Drive/Circuit ADAA retains the same rational transfer, input/Drive trajectory, adaptive five-point Gauss–Legendre integrator and maximum recursion depth. Its relative refinement threshold is relaxed from 1e-9 to 1e-7 after independent full-range Simpson comparisons showed the tested automation ramps remain within 2e-6 absolute error (worst observed error below 3e-7). This avoids unnecessary recursive subdivisions on already-converged intervals, reducing quadrature work on the deterministic full-range automation sweep without changing the steady-Drive analytic ADAA, control smoothing, parameters, presets, latency or signal flow. The hard worst-case evaluation budget remains 310 transfer evaluations per channel for a zero-crossing interval.
+
+Validation target: StrattTrack 1.9.22.
