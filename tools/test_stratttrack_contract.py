@@ -756,8 +756,14 @@ assert "const float shapedSide=imageSide*correlationSafety*fullMonoSideGain*widt
 mono_helper=(root/"src"/"mono_compatibility.h").read_text()
 assert "if (mode >= 1.5f) return 0.0f;" in mono_helper
 assert "correlation <= -threshold" in mono_helper
-assert "const double mid = 0.5 * (l + r);" in mono_helper and "const double side = 0.5 * (l - r) * static_cast<double>(sideGain);" in mono_helper
-assert "left = static_cast<float>(mid + side);" in mono_helper and "right = static_cast<float>(mid - side);" in mono_helper
+assert "const double l = std::isfinite(left) ? static_cast<double>(left) : 0.0;" in mono_helper
+assert "const double r = std::isfinite(right) ? static_cast<double>(right) : 0.0;" in mono_helper
+assert "const double gain = std::isfinite(sideGain)" in mono_helper
+assert "sideGain > 2.0f ? 2.0 : sideGain" in mono_helper
+assert "const double mid = 0.5 * (l + r);" in mono_helper and "const double side = 0.5 * (l - r) * gain;" in mono_helper
+assert "std::numeric_limits<float>::max()" in mono_helper
+assert "left = static_cast<float>(std::fmax(-maxFloat, std::fmin(maxFloat, outL)));" in mono_helper
+assert "right = static_cast<float>(std::fmax(-maxFloat, std::fmin(maxFloat, outR)));" in mono_helper
 bass_stage=src.index("const float bassMonoSide=bassMonoSideHp_.run(bassSide);")
 correlation_stage=src.index("stratt::dsp::normalizedCorrelation(",bass_stage)
 mono_stage=src.index("stratt::dsp::monoCompatibilityTarget(",correlation_stage)
