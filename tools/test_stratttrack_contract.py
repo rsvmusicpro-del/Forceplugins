@@ -68,10 +68,10 @@ circuit=(root/"src"/"circuit_adaa.h").read_text()
 assert "flushDenormal" in circuit
 assert "previousDrive_" in circuit and "variableDriveAverage" in circuit
 assert "driveDelta" in circuit and "driveSegment" in circuit
-assert "adaptiveDriveSegment" in circuit and "depth>=6" in circuit
+assert "adaptiveDriveSegment" in circuit and "depth>=3" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.6"
-assert "x.version=1906;" in src, "Host PluginInfo version must match manifest 1.9.6"
+assert manifest["version"]=="1.9.7"
+assert "x.version=1907;" in src, "Host PluginInfo version must match manifest 1.9.6"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
