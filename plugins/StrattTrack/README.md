@@ -1,8 +1,8 @@
-# StrattTrack 1.9.17
+# StrattTrack 1.9.18
 
-## 1.9.17 Pultec control labels
+## 1.9.18 UAD Pultec control naming
 
-Removed the redundant `PT` prefix from the eight Pultec control labels on EQ1. Parameter IDs, DSP processing, parameter order, ranges, defaults, presets, saved-state compatibility and Q-Link assignments are unchanged.
+Renamed the eight EQ1 Pultec labels to match Universal Audio's documented EQP-1A terminology: Low Frequency, LF Boost, LF Attenuation, High Frequency, HF Boost, HF Bandwidth (Q), HF Attenuation Frequency and HF Attenuation. This is a display-label and version update only; parameter IDs, DSP processing, parameter order, ranges, defaults, presets, saved-state compatibility and Q-Link assignments are unchanged.
 
 ## 1.9.16 Dynamics Q-Link grouping
 
