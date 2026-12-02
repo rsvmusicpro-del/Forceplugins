@@ -146,7 +146,7 @@
       "controls": [
         "empty",
         {
-          "param": "LF Freq",
+          "param": "Low Frequency",
           "widget": "knob",
           "overlay": "menu"
         },
@@ -157,11 +157,11 @@
         "empty",
         "empty",
         {
-          "param": "LF Atten",
+          "param": "LF Attenuation",
           "widget": "knob"
         },
         {
-          "param": "HF Freq",
+          "param": "High Frequency",
           "widget": "knob",
           "overlay": "menu"
         },
@@ -172,18 +172,18 @@
           "widget": "knob"
         },
         {
-          "param": "Bandwidth",
+          "param": "HF Bandwidth (Q)",
           "widget": "knob"
         },
         "empty",
         "empty",
         {
-          "param": "HF Att",
+          "param": "HF Attenuation Frequency",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "HF Atten",
+          "param": "HF Attenuation",
           "widget": "knob"
         },
         "empty"
