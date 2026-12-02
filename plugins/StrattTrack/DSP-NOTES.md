@@ -1,3 +1,7 @@
+## StrattTrack 1.9.27 — Pultec low-frequency interaction calibration
+
+The fitted EQP-1A low-frequency interaction contour is centred at 10 × the selected 20/30/60/100 CPS frequency, following Pulse Techniques' published description of the lift-and-dip feature approximately one decade above the selected low shelf. The independent boost and attenuation shelves keep their √2 corner-frequency offset. Their control laws, maximum depth, HF boost Q/gain relationship, HF attenuation shelf, per-channel state, 64-frame coefficient cadence and signal-chain placement are unchanged. The updated numerical contract checks the low-shelf split, decade-centred contour, HF resonant peak and high-shelf endpoints. This is a curve-informed digital approximation; it does not claim component-level or bit-exact UAD emulation.
+
 ## StrattTrack 1.9.26 — covariance-bounded stereo width
 
 The Width control retains its Mid/Side matrix, so the mono fold-down reference (Mid) remains unchanged. For expansion above 100%, a block-rate ceiling is derived from the measured high-passed L/R covariance: widening cannot create negative output cross-covariance from a non-negative starting point; already negative covariance is not made worse because expansion is capped to unity. Positively correlated material can still widen up to the covariance limit; neutral or anti-correlated material is not pushed further toward phase opposition. Narrowing and 100% width remain unchanged. The correlation detector continues updating sample-by-sample; only the square-root ceiling is evaluated once per 64-frame chunk. No parameter IDs/order, defaults, presets, Q-Link mappings, latency or saved-state layout change. Compiled regressions cover positive, zero and negative correlation, unequal channel powers, quiet/invalid detector windows and the covariance inequality.
@@ -190,7 +194,7 @@ StrattTrack and StrattPultek use the same TwoPoleButterworth implementation from
 - Pulse Techniques EQP-1A stage (after filters, before the 16-band graphic EQ):
   - LF boost and attenuation use first-order low shelves with selectable 20/30/60/100 Hz turnovers.
   - The attenuation turnover is offset by sqrt(2), matching the approximately half-octave higher corner visible in EQP-1A3 response sweeps.
-  - A broad LF boost/attenuation interaction bell approximates the measured combined lift-and-dip contour; its depth is bounded and saturating, centred at 8× the selected LF frequency.
+  - A broad LF boost/attenuation interaction bell approximates the measured combined lift-and-dip contour; its depth is bounded and saturating, centred at 10× the selected LF frequency.
   - HF boost uses an RBJ peaking section at 3/4/5/8/10/12/16 kHz; Q maps from 1.60 (sharp) to 0.45 (broad); the maximum peak gain is reduced by 9 dB from sharp to broad, matching the published measurement comparison.
   - HF attenuation is a first-order high shelf at 5/10/20 kHz.
   - Controls are smoothed in log-frequency or linear gain space; coefficients refresh at the bounded 64-frame cadence; filter memory is per channel.
