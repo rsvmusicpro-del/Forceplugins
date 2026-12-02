@@ -90,6 +90,21 @@ assert manifest["uid"]=="S4X3" and manifest["numInputs"]==2 and manifest["numOut
 assert len(manifest["knobs"])==3 and len(manifest["shiftKnobs"])==3
 assert all(0<=x["parameter"]<41 for x in manifest["knobs"]+manifest["shiftKnobs"])
 assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","EQ1","EQ2","Dynamics","Coloration","Output"]
+# Keep every requested page's visible parameter order aligned with the signal-flow design.
+expected_page_controls = {
+    "Input": ["Preamp", "Phase L", "Phase R", "Invert L-R", "Console Fader"],
+    "Imager": ["Pan L", "Pan R", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold", "Width"],
+    "Filters": ["HP Freq", "LP Freq", "CS HP On", "CS HP Freq", "CS HP Ord", "CS LP On", "CS LP Freq", "CS LP Ord"],
+    "EQ1": ["PT LF Freq", "PT LF Boost", "PT LF Atten", "PT HF Freq", "PT HF Boost", "PT Bandwidth", "PT HF Att", "PT HF Atten"],
+    "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp Mix", "Comp GR", "Comp Makeup"],
+    "Coloration": ["Drive", "Warmth", "Clarity", "Circuit Mix"],
+    "Output": ["Out Pan", "Output"],
+}
+for page in ui["pages"]:
+    visible = [control["param"] for control in page["controls"] if isinstance(control, dict) and "param" in control]
+    if page["name"] in expected_page_controls:
+        assert visible == expected_page_controls[page["name"]], (page["name"], visible)
+assert ui["qlinkGroups"] == "rows"
 # Sparse pages are deliberately distributed over the full four-row surface; active controls are centered within each Q-Link row group.
 expected_rows={"Input":[1,2,1,1],"Imager":[2,2,2,1],"Filters":[2,3,3,0],"EQ1":[2,2,2,2],"EQ2":[4,4,4,4],"Dynamics":[4,4,4,0],"Coloration":[4,0,0,0],"Output":[0,2,0,0]}
 for page in ui["pages"]:
