@@ -913,3 +913,12 @@ for host_block in (32, 64, 96, 128, 192, 256, 512, 1024, 2048, 4096):
     chunks = [min(64, host_block - start) for start in range(0, host_block, 64)]
     assert sum(chunks) == host_block
     assert all(1 <= chunk <= 64 for chunk in chunks)
+
+# The Full-mode safety pass is deliberately repeated after channel-local colour
+# state, so independent filter/valve memories cannot recreate a Side residual.
+mono_lock=src.index("if(monoMode>=1.5f)")
+tube_stage=src.index("tubeStage(*samples[ch]")
+output_balance=src.index("if(ctx.numOutputs==1)")
+assert tube_stage < mono_lock < output_balance
+assert "stratt::dsp::applyMonoSideGain(xL,xR,monoSafety);" in src
+assert src.index("correlationSafety*monoSafety*width") < mono_lock

@@ -889,10 +889,7 @@ public:
             // Reuse that same smoothed gain here: no second detector or state,
             // and the output lock follows the existing 5 ms engage / 100 ms release.
             if(monoMode>=1.5f) {
-                const float finalMid=0.5f*(xL+xR);
-                const float finalSide=0.5f*(xL-xR)*monoSafety;
-                xL=finalMid+finalSide;
-                xR=finalMid-finalSide;
+                stratt::dsp::applyMonoSideGain(xL,xR,monoSafety);
             }
             // Output balance is applied before the final master Output gain.
             if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::monoFoldDown(xL,xR)*og;
