@@ -909,7 +909,7 @@ assert "all %d automatable parameters restored from the chunk" in host_sim
 # Warmth / Clarity: parameter identity, placement, smoothing and response design.
 assert 'addParam(mpc::floatParam("tone_warmth","Warmth",0,100,0,"%",2))' in src
 assert 'addParam(mpc::floatParam("tone_clarity","Clarity",0,100,0,"%",2))' in src
-assert "kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kCount" in src
+assert "kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kCount" in src
 assert "toneWarmth_.snap(finiteClamp(get(kToneWarmth),0,100,0)*0.01f)" in src
 assert "toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f)" in src
 assert "toneWarmth_.next(" in src and "toneClarity_.next(" in src and "velvetColor_.next(" in src
