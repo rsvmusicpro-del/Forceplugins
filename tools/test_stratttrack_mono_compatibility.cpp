@@ -79,6 +79,9 @@ int main()
     corrGain=smoothMonoSideGain(corrGain,1.0f,corrEngage,corrRelease);
     assert(corrGain>corrEngaged && corrGain<0.38f);
 
+    // Protection engages faster than it releases, preventing threshold chatter/pumping.
+    const float engage = 1.0f - std::exp(-1.0f / (0.005f * 48000.0f));
+    const float release = 1.0f - std::exp(-1.0f / (0.100f * 48000.0f));
     // Corrupted detector state/targets and malformed coefficients fail safely:
     // no NaN, overshoot, or negative Side gain may escape the smoothing helper.
     const float nan=std::numeric_limits<float>::quiet_NaN();
@@ -91,9 +94,7 @@ int main()
     assert(near(smoothMonoSideGain(1.5f,-1.0f,1.0f,1.0f),0.0f));
     assert(near(smoothMonoSideGain(-1.0f,2.0f,1.0f,1.0f),1.0f));
 
-    // Protection engages faster than it releases, preventing threshold chatter/pumping.
-    const float engage = 1.0f - std::exp(-1.0f / (0.005f * 48000.0f));
-    const float release = 1.0f - std::exp(-1.0f / (0.100f * 48000.0f));
+
     float safety = 1.0f;
     for (int i = 0; i < 240; ++i)
         safety = smoothMonoSideGain(safety, 0.0f, engage, release);
