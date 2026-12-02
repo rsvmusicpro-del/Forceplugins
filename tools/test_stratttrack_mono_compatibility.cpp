@@ -33,6 +33,10 @@ int main()
     // Correlation estimation is scale-invariant, bounded and quiet/invalid-safe.
     assert(near(normalizedCorrelation(-0.5f,1.0f,1.0f,1.0e-9f),-0.5f));
     assert(near(normalizedCorrelation(-0.5e-6f,1.0e-6f,1.0e-6f,1.0e-9f),-0.5f));
+    // Large but finite power values must not overflow an intermediate float product.
+    assert(near(normalizedCorrelation(5.0e29f,1.0e30f,1.0e30f,1.0e-9f),0.5f));
+    // Asymmetric channel powers retain the normalized coefficient in double precision.
+    assert(near(normalizedCorrelation(-1.5e20f,1.0e20f,9.0e20f,1.0e-9f),-0.5f));
     assert(near(normalizedCorrelation(0.0f,1.0f,1.0f,1.0e-9f),0.0f));
     assert(near(normalizedCorrelation(2.0f,1.0f,1.0f,1.0e-9f),1.0f));
     assert(near(normalizedCorrelation(-2.0f,1.0f,1.0f,1.0e-9f),-1.0f));

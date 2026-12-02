@@ -1,3 +1,7 @@
+## StrattTrack 1.9.20 — shared normalized correlation
+
+The dedicated 20 ms Mono Compatibility estimator now calls `normalizedCorrelation()` rather than forming `sqrt(powerL * powerR)` in float. The shared helper promotes the product and division to double precision, rejects non-finite and below-floor windows, and clamps rho to [-1, +1]. This removes a duplicate estimator implementation and makes the general Correlation and Auto Mono Compatibility paths numerically consistent. No audible transfer is changed for ordinary bounded programme levels; detector time constants, thresholds, parameter/state identities, presets and latency remain unchanged. Regression vectors include very large finite powers whose float product would overflow, plus asymmetric power normalization.
+
 ## StrattTrack 1.9.19 — lower-cost Drive automation integration
 
 The adaptive five-point Gauss–Legendre Drive/Circuit integrator now uses a 1e-7 relative refinement threshold rather than 1e-9. The transfer function, input/Drive interpolation, depth-three recursion cap, zero-crossing split and steady-Drive analytic ADAA are unchanged. Independent Simpson-reference regressions retain the 2e-6 absolute acceptance limit; tested full-range ramps remain below 3e-7 absolute error. This reduces unnecessary subdivisions in converged intervals while retaining the same strict worst-case bound and real-time-safe bounded work.

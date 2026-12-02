@@ -1,4 +1,8 @@
-# StrattTrack 1.9.19
+## StrattTrack 1.9.20 — robust shared mono-correlation estimator
+
+The Auto Mono Compatibility detector now uses the same normalized-correlation helper as the general Correlation control. This keeps both estimators on one guarded double-precision denominator path, avoids float-product overflow for large finite channel powers, clamps the coefficient to its physical [-1, +1] range, and returns a neutral value for invalid or below-floor windows. The activity threshold, 20 ms detector window, protection curve, smoothing, audio routing, parameter IDs/order, presets and UI are unchanged.
+
+# StrattTrack 1.9.20
 
 ## 1.9.18 UAD Pultec control naming
 

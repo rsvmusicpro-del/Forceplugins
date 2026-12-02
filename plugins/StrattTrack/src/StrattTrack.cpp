@@ -784,8 +784,8 @@ public:
             monoCorrPowerR_+=monoCorrelationAlpha*(corrR*corrR-monoCorrPowerR_);
             monoCorrCross_+=monoCorrelationAlpha*(corrL*corrR-monoCorrCross_);
             const bool monoCorrActive=monoCorrPowerL_>1.0e-9f && monoCorrPowerR_>1.0e-9f;
-            const float monoDenom=std::sqrt(std::fmax(monoCorrPowerL_*monoCorrPowerR_,1.0e-20f));
-            const float monoRho=monoCorrActive?finiteClamp(monoCorrCross_/monoDenom,-1.0f,1.0f,0.0f):0.0f;
+            const float monoRho=stratt::dsp::normalizedCorrelation(
+                monoCorrCross_,monoCorrPowerL_,monoCorrPowerR_,1.0e-9f);
             const float monoSafetyTarget=stratt::dsp::monoCompatibilityTarget(
                 monoMode,monoRho,monoCorrActive,monoThreshold);
             const float monoSafety=stratt::dsp::smoothMonoSideGain(
@@ -950,7 +950,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1919;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1920;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {

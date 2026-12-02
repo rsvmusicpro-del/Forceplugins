@@ -1,3 +1,9 @@
+## StrattTrack 1.9.20 — robust mono-correlation math
+
+- Route the 20 ms Auto Mono Compatibility detector through the shared normalized-correlation helper.
+- Use double-precision denominator arithmetic, finite/quiet-window guards and physical rho clamping consistently across both correlation controls.
+- Add regression vectors for large finite powers and asymmetric channel energy; preserve the detector threshold, timing, parameter identities and signal path.
+
 ## StrattTrack 1.9.19 — lower-cost Drive automation integration
 
 - Relax the adaptive ADAA refinement tolerance from 1e-9 to 1e-7 to avoid needless Gauss–Legendre subdivisions on already-converged Drive automation intervals.
