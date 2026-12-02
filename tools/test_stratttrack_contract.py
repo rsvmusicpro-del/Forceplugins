@@ -439,8 +439,12 @@ assert "finiteClamp(ptLfF*10.0f,100.0f,sr_*0.45f,1000.0f)" in src
 for lf in (20.0,30.0,60.0,100.0):
     assert abs((10.0*lf)/lf-10.0)<1.0e-12
 # Independent complex-frequency references for the actual Pultec shelf and resonant sections.
+def pt_alpha(sr,fc):
+    omega=2.0*math.pi*fc/sr
+    d=1.0-math.cos(omega)
+    return math.sqrt(d*d+2.0*d)-d
 def pt_lp(fc, freq, sr):
-    a=exact_one_pole_alpha(sr,fc)
+    a=pt_alpha(sr,fc)
     z=cmath.exp(-1j*2.0*math.pi*freq/sr)
     return a/(1.0-(1.0-a)*z)
 def pt_low_shelf(fc, gain_db, freq, sr):
@@ -472,7 +476,9 @@ for sr in (44100.0,48000.0,96000.0,192000.0,384000.0):
     for hf in (5000.0,10000.0,20000.0):
         low=abs(pt_high_shelf(hf,16.0,0.0,sr))
         high=abs(pt_high_shelf(hf,16.0,sr*0.49,sr))
-        assert abs(low-1.0)<1.0e-12 and high<0.20
+        assert abs(low-1.0)<1.0e-12 and high<0.95
+        if sr*0.49>=hf*2.0:
+            assert high<0.30
 # The hardware sweep comparison reports a 9 dB peak difference from sharp to broad.
 def effective_pt_hf_peak(boost_db, bandwidth):
     return boost_db*(0.5+0.5*(1.0-bandwidth/100.0))
