@@ -18,4 +18,9 @@ inline void decodeMidSide(float mid,float side,float &left,float &right) {
 inline float monoFoldDown(float left,float right) {
  return static_cast<float>(0.5*(static_cast<double>(left)+static_cast<double>(right)));
 }
+// Final host-bus guard: DSP state is already protected locally, but never let
+// a malformed/non-finite intermediate escape into the MPC audio output.
+inline float finiteAudioOutput(float sample) {
+ return std::isfinite(sample) ? sample : 0.0f;
+}
 }} // namespace stratt::dsp
