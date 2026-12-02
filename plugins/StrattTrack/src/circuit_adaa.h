@@ -1,8 +1,10 @@
 // Antiderivative antialiasing for StrattTrack's Drive/Circuit saturator.
-// The static transfer preserves the established rational curve. Drive automation
+// The static transfer extends the rational curve with restrained Drive-scaled
+// even harmonics. Drive automation
 // is integrated over both the input and smoothed parameter trajectory.
 // Adaptive Gauss-Legendre integration bounds automation cost while retaining
-// accuracy for large signal/parameter excursions.
+// accuracy for large signal/parameter excursions. The relative refinement threshold
+// avoids unnecessary subdivisions when the five-point estimate is already converged.
 // SPDX-License-Identifier: MIT
 #pragma once
 #include <algorithm>
@@ -14,17 +16,23 @@ public:
     void reset(){previous_=0.0;previousDrive_=0.0;hasPrevious_=false;}
     static double staticTransfer(double x,double drive){
         const double d=clampDrive(drive), k=0.22*d*(1.0+5.0*d);
-        return x/(1.0+k*std::fabs(x));
+        const double base=x/(1.0+k*std::fabs(x));
+        // A small Drive-scaled even-harmonic component models asymmetric valve
+        // loading. It is exactly zero at Drive=0 and remains DC-blocked downstream.
+        return base+0.055*d*base*base;
     }
     static double antiderivative(double x,double drive){
         const double d=clampDrive(drive), k=0.22*d*(1.0+5.0*d);
-        if(k<=1.0e-12) return 0.5*x*x;
         const double a=std::fabs(x), z=k*a;
-        if(z<0.01){
+        double oddPrimitive;
+        if(k<=1.0e-12) oddPrimitive=0.5*a*a;
+        else if(z<0.01){
             const double g=0.5+z*(-1.0/3.0+z*(0.25+z*(-0.2+z*(1.0/6.0))));
-            return a*a*g;
-        }
-        return (z-fastLog1p(z))/(k*k);
+            oddPrimitive=a*a*g;
+        } else oddPrimitive=(z-fastLog1p(z))/(k*k);
+        // Integral of (x / (1 + k|x|))^2 is odd; include it in the
+        // ADAA primitive so even harmonics are antialiased as well.
+        return oddPrimitive+0.055*d*squarePrimitive(x,k);
     }
     float process(float input,float drive){
         if(!std::isfinite(input)){reset();return 0.0f;}
@@ -85,12 +93,12 @@ private:
         const double right=driveSegment(x0,dx,d0,dd,mid,tb);
         const double fine=left+right;
         const double xa=x0+ta*dx, xb=x0+tb*dx;
-        const double tolerance=1.0e-9*(tb-ta)*
+        const double tolerance=1.0e-7*(tb-ta)*
             std::max(1.0,std::max(std::fabs(xa),std::fabs(xb)));
-        // At depth six, one interval evaluates at most 1,275 transfers: 1,270
+        // At depth three, one interval evaluates at most 155 transfers: 150
         // in recursive refinements plus its initial coarse estimate. A zero-crossing
-        // split can require two intervals, so the true worst case is 2,550 per channel.
-        if(depth>=6 || std::fabs(fine-coarse)<=tolerance) return fine;
+        // split can require two intervals, so the hard worst case is 310 per channel.
+        if(depth>=3 || std::fabs(fine-coarse)<=tolerance) return fine;
         return adaptiveDriveSegment(x0,dx,d0,dd,ta,mid,left,depth+1)+
                adaptiveDriveSegment(x0,dx,d0,dd,mid,tb,right,depth+1);
     }
@@ -116,6 +124,22 @@ private:
         const double lm=2.0*t*(1.0+t2*(1.0/3.0+t2*(1.0/5.0+t2*(1.0/7.0
             +t2*(1.0/9.0+t2*(1.0/11.0+t2*(1.0/13.0)))))));
         return static_cast<double>(e)*0.69314718055994530942+lm;
+    }
+    static double squarePrimitive(double x,double k){
+        const double a=std::fabs(x);
+        if(a==0.0) return 0.0;
+        if(k<=1.0e-12) return std::copysign(a*a*a/3.0,x);
+        const double z=k*a;
+        double value;
+        if(z<0.1){
+            // Integral t^2/(1+k*t)^2 dt, expanded without cancellation.
+            const double z2=z*z, z3=z2*z, z4=z3*z, z5=z4*z, z6=z5*z;
+            value=a*a*a*(1.0/3.0-z/2.0+3.0*z2/5.0-2.0*z3/3.0
+                +5.0*z4/7.0-3.0*z5/4.0+7.0*z6/9.0);
+        } else {
+            value=(z-2.0*fastLog1p(z)+z/(1.0+z))/(k*k*k);
+        }
+        return std::copysign(value,x);
     }
     double previous_=0.0,previousDrive_=0.0;
     bool hasPrevious_=false;

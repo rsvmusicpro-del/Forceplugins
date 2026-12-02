@@ -3,7 +3,7 @@
   "qlinkGroups": "rows",
   "style": {
     "background": "ff1e1d1e",
-    "accent": "ffd31145",
+    "accent": "ff123b70",
     "text": "ffffffff",
     "muted": "ff85878a"
   },
@@ -16,17 +16,17 @@
           "param": "Preamp",
           "widget": "knob"
         },
+        "empty",
+        "empty",
+        "empty",
         {
           "param": "Phase L",
           "widget": "switch"
         },
-        "empty",
-        "empty",
         {
           "param": "Phase R",
           "widget": "switch"
         },
-        "empty",
         "empty",
         "empty",
         {
@@ -44,7 +44,8 @@
         },
         "empty",
         "empty"
-      ]
+      ],
+      "background": "Fond.png"
     },
     {
       "name": "Imager",
@@ -89,11 +90,13 @@
         },
         "empty",
         "empty"
-      ]
+      ],
+      "background": "Fond.png"
     },
     {
-      "name": "EQ1",
+      "name": "Filters",
       "controls": [
+        "empty",
         {
           "param": "HP Freq",
           "widget": "knob"
@@ -102,6 +105,7 @@
           "param": "LP Freq",
           "widget": "knob"
         },
+        "empty",
         {
           "param": "CS HP On",
           "widget": "switch"
@@ -115,6 +119,7 @@
           "widget": "knob",
           "overlay": "menu"
         },
+        "empty",
         {
           "param": "CS LP On",
           "widget": "switch"
@@ -128,42 +133,62 @@
           "widget": "knob",
           "overlay": "menu"
         },
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty"
+      ],
+      "background": "Fond.png"
+    },
+    {
+      "name": "EQ1",
+      "controls": [
+        "empty",
         {
-          "param": "PT LF Freq",
+          "param": "Low Frequency",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "PT LF Boost",
+          "param": "LF Boost",
+          "widget": "knob"
+        },
+        "empty",
+        "empty",
+        {
+          "param": "LF Attenuation",
           "widget": "knob"
         },
         {
-          "param": "PT LF Atten",
+          "param": "High Frequency",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        "empty",
+        "empty",
+        {
+          "param": "HF Boost",
           "widget": "knob"
         },
         {
-          "param": "PT HF Freq",
+          "param": "HF Bandwidth (Q)",
+          "widget": "knob"
+        },
+        "empty",
+        "empty",
+        {
+          "param": "HF Attenuation Frequency",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "PT HF Boost",
+          "param": "HF Attenuation",
           "widget": "knob"
         },
-        {
-          "param": "PT Bandwidth",
-          "widget": "knob"
-        },
-        {
-          "param": "PT HF Att",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "PT HF Atten",
-          "widget": "knob"
-        }
-      ]
+        "empty"
+      ],
+      "background": "Fond.png"
     },
     {
       "name": "EQ2",
@@ -264,7 +289,8 @@
           "polarity": "bipolar",
           "overlay": "knob"
         }
-      ]
+      ],
+      "background": "Fond.png"
     },
     {
       "name": "Dynamics",
@@ -281,22 +307,19 @@
           "param": "Gate Attack",
           "widget": "knob"
         },
-        "empty",
         {
           "param": "Gate Hold",
           "widget": "knob"
         },
+        "empty",
         {
           "param": "Gate Release",
           "widget": "knob"
         },
-        {
-          "param": "Comp Thresh",
-          "widget": "knob"
-        },
+        "empty",
         "empty",
         {
-          "param": "Comp Mix",
+          "param": "Comp Thresh",
           "widget": "knob"
         },
         {
@@ -307,9 +330,12 @@
           "param": "Comp Attack",
           "widget": "knob"
         },
-        "empty",
         {
           "param": "Comp Release",
+          "widget": "knob"
+        },
+        {
+          "param": "Comp Mix",
           "widget": "knob"
         },
         {
@@ -321,53 +347,56 @@
           "widget": "knob"
         },
         "empty"
-      ]
+      ],
+      "background": "Fond.png"
     },
     {
       "name": "Coloration",
       "controls": [
-        "empty",
         {
           "param": "Drive",
           "widget": "knob"
         },
-        "empty",
-        "empty",
-        "empty",
         {
           "param": "Warmth",
           "widget": "knob"
         },
-        "empty",
-        "empty",
-        "empty",
         {
           "param": "Clarity",
           "widget": "knob"
         },
-        "empty",
-        "empty",
-        "empty",
         {
           "param": "Circuit Mix",
           "widget": "knob"
         },
         "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
         "empty"
-      ]
+      ],
+      "background": "Fond.png"
     },
     {
       "name": "Output",
       "controls": [
+        "empty",
+        "empty",
+        "empty",
+        "empty",
         "empty",
         {
           "param": "Out Pan",
           "widget": "knob",
           "polarity": "bipolar"
         },
-        "empty",
-        "empty",
-        "empty",
         {
           "param": "Output",
           "widget": "knob"
@@ -380,9 +409,9 @@
         "empty",
         "empty",
         "empty",
-        "empty",
         "empty"
-      ]
+      ],
+      "background": "Fond.png"
     }
   ]
 }

@@ -33,11 +33,21 @@ int main()
     // Correlation estimation is scale-invariant, bounded and quiet/invalid-safe.
     assert(near(normalizedCorrelation(-0.5f,1.0f,1.0f,1.0e-9f),-0.5f));
     assert(near(normalizedCorrelation(-0.5e-6f,1.0e-6f,1.0e-6f,1.0e-9f),-0.5f));
+    // Large but finite power values must not overflow an intermediate float product.
+    assert(near(normalizedCorrelation(5.0e29f,1.0e30f,1.0e30f,1.0e-9f),0.5f));
+    // Asymmetric channel powers retain the normalized coefficient in double precision.
+    assert(near(normalizedCorrelation(-1.5e20f,1.0e20f,9.0e20f,1.0e-9f),-0.5f));
     assert(near(normalizedCorrelation(0.0f,1.0f,1.0f,1.0e-9f),0.0f));
     assert(near(normalizedCorrelation(2.0f,1.0f,1.0f,1.0e-9f),1.0f));
     assert(near(normalizedCorrelation(-2.0f,1.0f,1.0f,1.0e-9f),-1.0f));
     assert(near(normalizedCorrelation(1.0f,0.0f,1.0f,1.0e-9f),0.0f));
     assert(near(normalizedCorrelation(1.0f,1.0e-12f,1.0f,1.0e-9f),0.0f));
+    // Mean-square powers are non-negative by definition; an invalid floor or
+    // negative channel power must never produce a plausible-looking rho.
+    assert(near(normalizedCorrelation(0.5f,1.0f,1.0f,-1.0f),0.0f));
+    assert(near(normalizedCorrelation(0.5f,-1.0f,-1.0f,-2.0f),0.0f));
+    assert(near(normalizedCorrelation(0.5f,0.0f,1.0f,0.0f),0.0f));
+    assert(near(normalizedCorrelation(-0.5f,1.0f,1.0f,0.0f),-0.5f));
     assert(near(normalizedCorrelation(std::numeric_limits<float>::quiet_NaN(),1.0f,1.0f,1.0e-9f),0.0f));
     assert(near(normalizedCorrelation(1.0f,std::numeric_limits<float>::infinity(),1.0f,1.0e-9f),0.0f));
 
@@ -58,6 +68,17 @@ int main()
     assert(near(monoCompatibilityTarget(1.0f, -1.0f, false, 0.5f), 1.0f));
     assert(near(monoCompatibilityTarget(1.0f, -1.0f, true, 1.0f), 0.0f));
 
+    // Auto and Full split attenuation around downstream colour/output stages.
+    // The product remains the detector's target (not target squared), while
+    // Off bypasses both stages exactly.
+    using stratt::dsp::monoCompatibilityStageGain;
+    assert(near(monoCompatibilityStageGain(0.0f,0.25f),1.0f));
+    assert(near(monoCompatibilityStageGain(1.0f,0.25f) *
+                monoCompatibilityStageGain(1.0f,0.25f),0.25f));
+    assert(near(monoCompatibilityStageGain(2.0f,0.0f),0.0f));
+    assert(near(monoCompatibilityStageGain(1.0f,
+                std::numeric_limits<float>::quiet_NaN()),1.0f));
+
     // Correlation Side control uses an 8 ms attack / 120 ms release so the
     // soft-knee detector does not flutter around its transition region.
     const float corrEngage=1.0f-std::exp(-1.0f/(0.008f*48000.0f));
@@ -72,6 +93,19 @@ int main()
     // Protection engages faster than it releases, preventing threshold chatter/pumping.
     const float engage = 1.0f - std::exp(-1.0f / (0.005f * 48000.0f));
     const float release = 1.0f - std::exp(-1.0f / (0.100f * 48000.0f));
+    // Corrupted detector state/targets and malformed coefficients fail safely:
+    // no NaN, overshoot, or negative Side gain may escape the smoothing helper.
+    const float nan=std::numeric_limits<float>::quiet_NaN();
+    const float inf=std::numeric_limits<float>::infinity();
+    assert(std::isfinite(smoothMonoSideGain(nan,0.0f,engage,release)));
+    assert(smoothMonoSideGain(nan,0.0f,engage,release)<1.0f);
+    assert(smoothMonoSideGain(0.5f,nan,engage,release)>0.5f);
+    assert(near(smoothMonoSideGain(1.0f,0.0f,nan,release),1.0f));
+    assert(near(smoothMonoSideGain(1.0f,0.0f,inf,release),1.0f));
+    assert(near(smoothMonoSideGain(1.5f,-1.0f,1.0f,1.0f),0.0f));
+    assert(near(smoothMonoSideGain(-1.0f,2.0f,1.0f,1.0f),1.0f));
+
+
     float safety = 1.0f;
     for (int i = 0; i < 240; ++i)
         safety = smoothMonoSideGain(safety, 0.0f, engage, release);
@@ -97,6 +131,28 @@ int main()
         }
     }
 
+    // Invalid samples are contained at the shared M/S boundary; invalid gain
+    // falls back to transparent unity while valid width remains allowed to 200%.
+    {
+        const float qnan=std::numeric_limits<float>::quiet_NaN();
+        const float pinf=std::numeric_limits<float>::infinity();
+        float left=qnan,right=1.0f;
+        applyMonoSideGain(left,right,1.0f);
+        assert(near(left,0.0f) && near(right,1.0f));
+        left=-1.0f; right=pinf;
+        applyMonoSideGain(left,right,0.0f);
+        assert(near(left,-0.5f) && near(right,-0.5f));
+        left=0.25f; right=-0.75f;
+        applyMonoSideGain(left,right,qnan);
+        assert(near(left,0.25f) && near(right,-0.75f));
+        left=0.25f; right=-0.75f;
+        applyMonoSideGain(left,right,pinf);
+        assert(near(left,0.25f) && near(right,-0.75f));
+        left=1.0f; right=-1.0f;
+        applyMonoSideGain(left,right,4.0f);
+        assert(near(left,2.0f) && near(right,-2.0f));
+    }
+
     // Regression: nearly identical channels expose cancellation in the final
     // L-R matrix. Compare every output against a double-precision reference.
     for (int exponent = -20; exponent <= 20; ++exponent) {
@@ -115,6 +171,36 @@ int main()
                 applyMonoSideGain(left, right, gain);
                 assert(left == expectedL && right == expectedR);
             }
+        }
+    }
+
+
+    // Output balance is downstream of the Imager and can recreate Side even
+    // from a mono source. The final Full-mode guard must collapse that Side
+    // without changing the post-balance Mid level.
+    {
+        const float balance = 0.5f;
+        float left = std::cos(balance * 3.14159265358979323846f * 0.25f);
+        float right = 1.0f;
+        const float expectedMid = 0.5f * (left + right);
+        assert(std::fabs(left - right) > 0.01f);
+        applyMonoSideGain(left, right, 0.0f);
+        assert(near(left, expectedMid));
+        assert(near(right, expectedMid));
+        assert(near(left - right, 0.0f));
+    }
+    // During the smoothed Full transition, partial Side reduction must still
+    // preserve the output-balance Mid component exactly.
+    {
+        const float balance = -0.65f;
+        for (float gain : {0.0f, 0.125f, 0.5f, 0.875f, 1.0f}) {
+            float left = 1.0f;
+            float right = std::cos(-balance * 3.14159265358979323846f * 0.25f);
+            const float mid = 0.5f * (left + right);
+            const float side = 0.5f * (left - right);
+            applyMonoSideGain(left, right, gain);
+            assert(near(0.5f * (left + right), mid));
+            assert(near(0.5f * (left - right), side * gain));
         }
     }
 
