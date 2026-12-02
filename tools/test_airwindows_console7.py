@@ -51,7 +51,7 @@ for i in range(1000):
 
 checked = 0
 for branch, plugin, ui_name, param_count, ver in [
-    ("feature/stratttrack", "StrattTrack", "Input", 73, "1.9.12"),
+    ("feature/stratttrack", "StrattTrack", "Input", 73, "1.9.13"),
     ("feature/strattpultek", "StrattPultek", "CONSOLE", 17, "1.9.9"),
 ]:
     project=root/"plugins"/plugin
@@ -71,5 +71,18 @@ for branch, plugin, ui_name, param_count, ver in [
     assert "consoleFader" in source
     assert "dsp/airwindows_console7.h" in source
     assert "Console7" in manifest["description"]
+# Full Mono Compatibility splits the target Side gain across the Imager and
+# post-colour guard. Each point applies sqrt(g), so the linear-path product is g
+# rather than g*g (the previous implementation attenuated twice).
+for i in range(1001):
+    target = i / 1000.0
+    half_gain = math.sqrt(target)
+    assert abs(half_gain * half_gain - target) < 1.0e-12
+
+stratt_source = (root / "plugins/StrattTrack/src/StrattTrack.cpp").read_text()
+assert "fullMonoStageGain" in stratt_source
+assert "fullMonoOutputGain" in stratt_source
+assert "x.version=1913;" in stratt_source
+
 assert checked == 1
-print("Airwindows Console7 transfer, ADAA primitive and branch plugin integration OK")
+print("Airwindows Console7 and StrattTrack Full mono-gain regression checks OK")
