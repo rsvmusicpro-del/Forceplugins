@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Static contract checks for StrattTrack's parameter identity and signal path."""
-import json, pathlib, re, sys, math, struct
+import json, pathlib, re, sys, math, struct, cmath
 root=pathlib.Path(__file__).resolve().parents[1]/"plugins"/"StrattTrack"
 manifest=json.loads((root/"plugin.json").read_text())
 ui=json.loads((root/"ui.json").read_text())
@@ -86,8 +86,8 @@ assert "0.055*d*base*base" in circuit
 assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.26"
-assert "x.version=1926;" in src, "Host PluginInfo version must match manifest 1.9.26"
+assert manifest["version"]=="1.9.27"
+assert "x.version=1927;" in src, "Host PluginInfo version must match manifest 1.9.27"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -177,7 +177,7 @@ assert "z1=z2=0.0f;" in src and "active=false;" in src and "active=true;" in src
 assert "if(!active) return std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1926;" in src
+assert "x.version=1927;" in src
 assert len(ui["pages"])==8  # eight functional pages requested
 output_page=next(p for p in ui["pages"] if p["name"]=="Output")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
@@ -323,7 +323,7 @@ assert "compGain_=targetComp;" in src and "const float cc=targetComp<compGain_?c
 assert "gateGain_=gateGainStep(gateGain_,gateTarget,gateAtk,gateRel);" in src
 assert "kPtLowFreq, kPtLowBoost, kPtLowAtten, kPtHighFreq" in src
 assert "ptLowAttenAlpha=onePoleLowpassAlpha(sr_,ptLfF*1.41421356f)" in src
-assert "ptLfF*8.0f" in src and "ptHighBoost.resonantBoost" in src
+assert "ptLfF*10.0f" in src and "ptHighBoost.resonantBoost" in src
 assert "ptHfBoost*(0.5f+0.5f*(1.0f-ptBandwidth*0.01f))" in src
 assert "const float phaseL=applyPolarity(finiteClamp(l,-16,16,0)*pg,0,phaseTargetL);" in src and "const float phaseR=applyPolarity(finiteClamp(r,-16,16,0)*pg,1,phaseTargetR);" in src and "panL_.next" in src
 assert "phaseHasPrevious_[channel] && phasePrevious_[channel]*x<=0.0f" in src
@@ -407,7 +407,7 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192200.0):
         assert 0.0 < alpha < 1.0
         assert cutoff < 0.5 * sample_rate
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
-assert "x.version=1926;" in src
+assert "x.version=1927;" in src
 assert "previousTubeDcInput=stratt::dsp::flushDenormal(voiced);" in src and "previousTubeDcOutput=stratt::dsp::flushDenormal(y);" in src
 assert "Circuit Mix -> fixed ADAA valve stage -> output balance" not in src
 assert src.index("*samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix)") < src.index("Circuit Mix includes the legacy fixed, low-level ADAA valve") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);")
@@ -434,12 +434,53 @@ def interaction(b,a): return 5.0*(1.0-math.exp(-min(b,a)/5.0)) if b>0 and a>0 el
 assert interaction(0,10)==0 and interaction(10,0)==0
 assert 0<interaction(3,3)<interaction(10,10)<5
 assert abs(interaction(100,100)-5)<2.0e-8
+# Pulse Techniques describes the LF interaction dip approximately one decade above the selected CPS frequency.
+assert "finiteClamp(ptLfF*10.0f,100.0f,sr_*0.45f,1000.0f)" in src
+for lf in (20.0,30.0,60.0,100.0):
+    assert abs((10.0*lf)/lf-10.0)<1.0e-12
+# Independent complex-frequency references for the actual Pultec shelf and resonant sections.
+def pt_lp(fc, freq, sr):
+    a=exact_one_pole_alpha(sr,fc)
+    z=cmath.exp(-1j*2.0*math.pi*freq/sr)
+    return a/(1.0-(1.0-a)*z)
+def pt_low_shelf(fc, gain_db, freq, sr):
+    return 1.0+(10.0**(gain_db/20.0)-1.0)*pt_lp(fc,freq,sr)
+def pt_high_shelf(fc, cut_db, freq, sr):
+    lp=pt_lp(fc,freq,sr)
+    return lp+10.0**(-cut_db/20.0)*(1.0-lp)
+for sr in (44100.0,48000.0,96000.0,192000.0,384000.0):
+    for lf in (20.0,30.0,60.0,100.0):
+        boost_fc=lf
+        atten_fc=lf*math.sqrt(2.0)
+        assert abs(atten_fc/boost_fc-math.sqrt(2.0))<1.0e-12
+        for boost_db,atten_db in ((0.0,0.0),(6.0,0.0),(0.0,6.0),(8.0,8.0),(13.5,17.5)):
+            dc=abs(pt_low_shelf(boost_fc,boost_db,0.0,sr)*pt_low_shelf(atten_fc,-atten_db,0.0,sr))
+            assert abs(20.0*math.log10(dc)-(boost_db-atten_db))<1.0e-9
+            assert abs(pt_low_shelf(boost_fc,0.0,1000.0,sr)-1.0)<1.0e-12
+    for hf in (3000.0,4000.0,5000.0,8000.0,10000.0,12000.0,16000.0):
+        for bandwidth in (0.0,50.0,100.0):
+            q=1.60-1.15*(bandwidth/100.0)
+            gain=18.0*(0.5+0.5*(1.0-bandwidth/100.0))
+            w=2.0*math.pi*hf/sr
+            alpha=math.sin(w)/(2.0*q)
+            a0,a1,a2=1.0+alpha,-2.0*math.cos(w),1.0-alpha
+            branch=10.0**(gain/20.0)-1.0
+            b0,b1,b2=a0+branch*alpha,a1,a2-branch*alpha
+            z=cmath.exp(-1j*w)
+            peak=abs((b0+b1*z+b2*z*z)/(a0+a1*z+a2*z*z))
+            assert abs(20.0*math.log10(peak)-gain)<1.0e-8
+    for hf in (5000.0,10000.0,20000.0):
+        low=abs(pt_high_shelf(hf,16.0,0.0,sr))
+        high=abs(pt_high_shelf(hf,16.0,sr*0.49,sr))
+        assert abs(low-1.0)<1.0e-12 and high<0.20
 # The hardware sweep comparison reports a 9 dB peak difference from sharp to broad.
 def effective_pt_hf_peak(boost_db, bandwidth):
     return boost_db*(0.5+0.5*(1.0-bandwidth/100.0))
 assert abs(effective_pt_hf_peak(18,0)-18.0)<1.0e-12
 assert abs(effective_pt_hf_peak(18,100)-9.0)<1.0e-12
 assert abs(effective_pt_hf_peak(18,0)-effective_pt_hf_peak(18,100)-9.0)<1.0e-12
+assert "ptHfQ=1.60f-1.15f*(ptBandwidth*0.01f)" in src
+assert "ptHfBoost*(0.5f+0.5f*(1.0f-ptBandwidth*0.01f))" in src
 print("StrattTrack contract and independent DSP equation checks OK")
 
 # The EQ page is a true fixed-frequency 16-band control surface.
@@ -644,7 +685,7 @@ for sr in (44100,48000,96000):
     for _ in range(round(0.001*sr)):
         gain += alpha*(-1.0-gain)
     assert abs(gain-(-1.0+2.0*math.exp(-1.0)))<0.002
-assert "x.version=1926;" in src
+assert "x.version=1927;" in src
 assert "phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));" in src
 assert "phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);" in src
 assert "phaseWait_[channel]>=phaseWaitLimit_" in src
@@ -871,7 +912,7 @@ assert "Smooth toneWarmth_,toneClarity_;" in src
 assert src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert src.index("ch_[c].toneWarmthLow.shelf") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)")
 assert all(len(values.split(","))==73 for _,values in programs)
-assert "x.version=1926;" in src
+assert "x.version=1927;" in src
 assert "At 0% both paths are exactly neutral" in readme
 # Independent centre-gain targets for the RBJ peaking sections.
 for amount in (0.0,0.25,0.5,1.0):
