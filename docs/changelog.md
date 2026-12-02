@@ -1,5 +1,7 @@
 ## StrattTrack 1.9.22 — bounded mono-side gain recovery
 
+Validation is required on this exact branch head before packaging.
+
 The shared M/S safety-gain smoother now validates its state, target and attack/release coefficients before interpolation. Invalid state or target values fail toward neutral unity, invalid coefficients hold the current safe gain, and the result is constrained to [0, 1]. This prevents malformed detector state from propagating NaN, overshoot or unintended Side polarity into the output. Valid finite in-range operation is mathematically unchanged; the general Width control remains independent and may still widen Side above unity.
 
 ## StrattTrack 1.9.21 — reject invalid correlation power domains
