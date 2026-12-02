@@ -997,3 +997,41 @@ for sample_rate in (44100.0,48000.0,96000.0):
     assert abs(one_pole_magnitude(alpha,omega)-1.0/math.sqrt(2.0))<2.0e-12
 assert min(20000.0,0.49*44100.0)==20000.0
 print("StrattTrack Pultec 20 kHz attenuation corner checks OK")
+
+
+# The requested StrattTrack signal chain is a serialized DSP contract.
+# Guard the order of the actual per-sample processing, not just page labels.
+signal_stages = [
+    "const float pg=preamp_.next(preampGain,sampleSmooth);",
+    "const float phaseL=applyPolarity(",
+    "const float swapMid=0.5f*(phaseL+phaseR);",
+    "stratt::dsp::decodeMidSide(swapMid,swapSide,invertL,invertR);",
+    "ch_[0].console.process(invertL,consoleFader);",
+    "float xL=stratt::dsp::sumProducts(consoleL,ilL,consoleR,irL);",
+    "const float bassMid=0.5f*(xL+xR);",
+    "const float rho=stratt::dsp::normalizedCorrelation(",
+    "stratt::dsp::monoCompatibilityTarget(",
+    "const float shapedSide=imageSide*correlationSafety*fullMonoStageGain*width;",
+    "x=s.hp.process(x); x=s.lp.process(x);",
+    "float csHpWet=s.csHp.process(x);",
+    "s.ptLowBoostState+=ptLowBoostAlpha",
+    "for(int band=0;band<16;++band) x=s.graphic[band].run(x);",
+    "const float peak=std::fmax(std::fabs(*samples[0]),std::fabs(*samples[1]));",
+    "const float gated=*samples[ch]*gateGain_;",
+    "const float compressed=gated*compGain_*makeup;",
+    "float driven=clean;",
+    "cleanTone=tone.toneWarmthLow.run(cleanTone);",
+    "cleanTone=tone.toneClarityLow.run(cleanTone);",
+    "*samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix);",
+    "*samples[ch]=ch_[ch].tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_);",
+    "xL*=oL;",
+    "ctx.outputs[0][i]=xL*og;"
+]
+signal_stage_positions = [src.index(stage) for stage in signal_stages]
+assert signal_stage_positions == sorted(signal_stage_positions), (
+    "StrattTrack DSP signal order changed: Preamp -> Phase -> Invert L-R -> "
+    "Console Fader -> Pan -> Bass Mono -> Correlation -> Mono Compatibility -> "
+    "Width -> HP/LP -> Cleansweep -> Pultec -> Graphic EQ -> Gate -> Comp -> "
+    "Drive -> Warmth -> Clarity -> Circuit Mix -> Out Pan -> Output"
+)
+print("StrattTrack requested end-to-end DSP signal order checks OK")
