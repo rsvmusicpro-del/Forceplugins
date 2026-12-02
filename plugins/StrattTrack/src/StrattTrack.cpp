@@ -687,6 +687,10 @@ public:
             const float invertLR=invertLR_.next(getBool(kInvertLR)?1.0f:0.0f,filterSmooth);
             const float swapSideGain=std::cos(invertLR*kPi);
             const float width=width_.next(finiteClamp(get(kWidth),0,200,100)*0.01f,filterSmooth);
+            // Calculate the covariance ceiling once per 64-frame chunk; the
+            // correlation detector itself continues to update sample-by-sample.
+            const float safeWidth=stratt::dsp::monoSafeWidthGain(
+                width,corrPowerL_,corrPowerR_,corrCross_,1.0e-9f);
             const float correlation=correlation_.next(finiteClamp(get(kCorrelation),0,100,0)*0.01f,filterSmooth);
             const float monoMode=monoCompatibility_.next(finiteClamp(static_cast<float>(getInt(kMonoCompatibility)),0,2,0),filterSmooth);
             const float monoThreshold=monoThreshold_.next(finiteClamp(get(kMonoThreshold),0,100,50)*0.01f,filterSmooth);
@@ -800,7 +804,7 @@ public:
             // Off remains untouched; the general Correlation control stays separate.
             const float monoStageGain=stratt::dsp::monoCompatibilityStageGain(
                 monoMode,monoSafety);
-            const float shapedSide=imageSide*correlationSafety*monoStageGain*width;
+            const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;
             stratt::dsp::decodeMidSide(imageMid,shapedSide,xL,xR);
             float *samples[2]={&xL,&xR};
             // Clean filtering and EQ precede the linked dynamics detector.
@@ -946,7 +950,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1925;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1926;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {

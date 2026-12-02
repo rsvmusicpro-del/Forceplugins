@@ -657,9 +657,11 @@ StereoMetrics measureStereoScenario(float width,float correlation,float bassMono
 
 void checkStereoControlIntegration()
 {
-    const StereoMetrics mono=measureStereoScenario(0.0f,0.0f,20.0f,0,997.0, -1.0);
-    const StereoMetrics normal=measureStereoScenario(100.0f,0.0f,20.0f,0,997.0, -1.0);
-    const StereoMetrics wide=measureStereoScenario(200.0f,0.0f,20.0f,0,997.0, -1.0);
+    // Use correlated but level-asymmetric channels: this provides real Side
+    // energy while leaving positive covariance, so Width expansion remains allowed.
+    const StereoMetrics mono=measureStereoScenario(0.0f,0.0f,20.0f,0,997.0, 0.5);
+    const StereoMetrics normal=measureStereoScenario(100.0f,0.0f,20.0f,0,997.0, 0.5);
+    const StereoMetrics wide=measureStereoScenario(200.0f,0.0f,20.0f,0,997.0, 0.5);
     if(mono.differenceRms>1.0e-7 || !(normal.differenceRms>1.0e-4) ||
        std::fabs(wide.differenceRms/normal.differenceRms-2.0)>0.06) {
         std::fprintf(stderr,"Width integration mismatch: mono %.8g normal %.8g wide %.8g\\n",
