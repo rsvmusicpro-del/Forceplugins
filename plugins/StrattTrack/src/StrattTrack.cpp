@@ -904,10 +904,10 @@ public:
                 stratt::dsp::applyMonoSideGain(xL,xR,fullMonoSideGain);
             }
             // The final master Output gain follows the mono-safe output balance.
-            if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::monoFoldDown(xL,xR)*og;
+            if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(stratt::dsp::monoFoldDown(xL,xR)*og);
             else {
-                if(ctx.outputs[0]) ctx.outputs[0][i]=xL*og;
-                if(ctx.outputs[1]) ctx.outputs[1][i]=xR*og;
+                if(ctx.outputs[0]) ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);
+                if(ctx.outputs[1]) ctx.outputs[1][i]=stratt::dsp::finiteAudioOutput(xR*og);
                 for(int c=2;c<ctx.numOutputs;++c) if(ctx.outputs[c]) ctx.outputs[c][i]=0.0f;
             }
             }
@@ -950,7 +950,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1923;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1924;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
