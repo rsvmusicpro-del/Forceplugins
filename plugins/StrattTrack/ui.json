@@ -282,6 +282,7 @@
           "widget": "knob"
         },
         "empty",
+        "empty",
         {
           "param": "Gate Hold",
           "widget": "knob"
@@ -290,11 +291,11 @@
           "param": "Gate Release",
           "widget": "knob"
         },
+        "empty",
         {
           "param": "Comp Thresh",
           "widget": "knob"
         },
-        "empty",
         {
           "param": "Comp Mix",
           "widget": "knob"
@@ -307,7 +308,6 @@
           "param": "Comp Attack",
           "widget": "knob"
         },
-        "empty",
         {
           "param": "Comp Release",
           "widget": "knob"
