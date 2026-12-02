@@ -24,6 +24,8 @@ assert "stratt::dsp::linearBlend(cleanTone,driveTone,mix)" in src
 assert "stratt::dsp::linearBlend(x,csHpWet,csHpMix)" in src
 assert "stratt::dsp::linearBlend(x,csLpWet,csLpMix)" in src
 assert "stratt::dsp::monoFoldDown(xL,xR)" in src
+assert "stratt::dsp::finiteAudioOutput(" in src
+assert "inline float finiteAudioOutput(float sample)" in summing
 assert "static_cast<double>(a)*static_cast<double>(gainA)" in summing
 assert "static_cast<double>(dry)*(1.0-m)" in summing
 assert "static_cast<double>(left)+static_cast<double>(right)" in summing
