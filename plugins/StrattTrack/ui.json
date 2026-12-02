@@ -45,7 +45,7 @@
         "empty",
         "empty"
       ],
-      "background": "Fond.jpeg"
+      "background": "Fond.png"
     },
     {
       "name": "Imager",
@@ -91,7 +91,7 @@
         "empty",
         "empty"
       ],
-      "background": "Fond.jpeg"
+      "background": "Fond.png"
     },
     {
       "name": "EQ1",
@@ -166,7 +166,7 @@
           "widget": "knob"
         }
       ],
-      "background": "Fond.jpeg"
+      "background": "Fond.png"
     },
     {
       "name": "EQ2",
@@ -268,7 +268,7 @@
           "overlay": "knob"
         }
       ],
-      "background": "Fond.jpeg"
+      "background": "Fond.png"
     },
     {
       "name": "Dynamics",
@@ -326,7 +326,7 @@
         },
         "empty"
       ],
-      "background": "Fond.jpeg"
+      "background": "Fond.png"
     },
     {
       "name": "Coloration",
@@ -360,7 +360,7 @@
         "empty",
         "empty"
       ],
-      "background": "Fond.jpeg"
+      "background": "Fond.png"
     },
     {
       "name": "Output",
@@ -389,7 +389,7 @@
         "empty",
         "empty"
       ],
-      "background": "Fond.jpeg"
+      "background": "Fond.png"
     }
   ]
 }

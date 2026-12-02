@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Static contract checks for StrattTrack's parameter identity and signal path."""
-import json, pathlib, re, sys, math
+import json, pathlib, re, sys, math, struct
 root=pathlib.Path(__file__).resolve().parents[1]/"plugins"/"StrattTrack"
 manifest=json.loads((root/"plugin.json").read_text())
 ui=json.loads((root/"ui.json").read_text())
@@ -103,7 +103,10 @@ assert all(control!="empty" for control in eq_page["controls"])
 assert ui["kit"]=="mpc-red"
 assert ui["style"]["background"]=="ff1e1d1e" and ui["style"]["accent"]=="ff123b66"
 assert ui["style"]["text"]=="ffffffff" and ui["style"]["muted"]=="ff85878a"
-assert all(page.get("background")=="Fond.jpeg" for page in ui["pages"])
+assert all(page.get("background")=="Fond.png" for page in ui["pages"])
+background_png=(root/"assets"/"Fond.png").read_bytes()
+assert background_png[:8]==bytes((137,80,78,71,13,10,26,10))
+assert struct.unpack(">II",background_png[16:24])==(1280,628), "StrattTrack background must match the 1280x628 MPC tab area"
 filter_page=next(p for p in ui["pages"] if p["name"]=="EQ1")
 assert [x["param"] for x in filter_page["controls"] if isinstance(x,dict)]==["HP Freq","LP Freq","CS HP On","CS HP Freq","CS HP Ord","CS LP On","CS LP Freq","CS LP Ord","PT LF Freq","PT LF Boost","PT LF Atten","PT HF Freq","PT HF Boost","PT Bandwidth","PT HF Att","PT HF Atten"]
 assert len(filter_page["controls"])<=16
