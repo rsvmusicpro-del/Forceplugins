@@ -3,7 +3,7 @@
   "qlinkGroups": "rows",
   "style": {
     "background": "ff1e1d1e",
-    "accent": "ff42a5f5",
+    "accent": "ff123b70",
     "text": "ffffffff",
     "muted": "ff85878a"
   },
@@ -16,17 +16,17 @@
           "param": "Preamp",
           "widget": "knob"
         },
+        "empty",
+        "empty",
+        "empty",
         {
           "param": "Phase L",
           "widget": "switch"
         },
-        "empty",
-        "empty",
         {
           "param": "Phase R",
           "widget": "switch"
         },
-        "empty",
         "empty",
         "empty",
         {
@@ -94,8 +94,9 @@
       "background": "Fond.png"
     },
     {
-      "name": "EQ1",
+      "name": "Filters",
       "controls": [
+        "empty",
         {
           "param": "HP Freq",
           "widget": "knob"
@@ -104,6 +105,7 @@
           "param": "LP Freq",
           "widget": "knob"
         },
+        "empty",
         {
           "param": "CS HP On",
           "widget": "switch"
@@ -117,6 +119,7 @@
           "widget": "knob",
           "overlay": "menu"
         },
+        "empty",
         {
           "param": "CS LP On",
           "widget": "switch"
@@ -130,6 +133,18 @@
           "widget": "knob",
           "overlay": "menu"
         },
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty"
+      ],
+      "background": "Fond.png"
+    },
+    {
+      "name": "EQ1",
+      "controls": [
+        "empty",
         {
           "param": "PT LF Freq",
           "widget": "knob",
@@ -139,6 +154,8 @@
           "param": "PT LF Boost",
           "widget": "knob"
         },
+        "empty",
+        "empty",
         {
           "param": "PT LF Atten",
           "widget": "knob"
@@ -148,6 +165,8 @@
           "widget": "knob",
           "overlay": "menu"
         },
+        "empty",
+        "empty",
         {
           "param": "PT HF Boost",
           "widget": "knob"
@@ -156,6 +175,8 @@
           "param": "PT Bandwidth",
           "widget": "knob"
         },
+        "empty",
+        "empty",
         {
           "param": "PT HF Att",
           "widget": "knob",
@@ -164,7 +185,8 @@
         {
           "param": "PT HF Atten",
           "widget": "knob"
-        }
+        },
+        "empty"
       ],
       "background": "Fond.png"
     },
@@ -285,8 +307,6 @@
           "param": "Gate Attack",
           "widget": "knob"
         },
-        "empty",
-        "empty",
         {
           "param": "Gate Hold",
           "widget": "knob"
@@ -295,13 +315,8 @@
           "param": "Gate Release",
           "widget": "knob"
         },
-        "empty",
         {
           "param": "Comp Thresh",
-          "widget": "knob"
-        },
-        {
-          "param": "Comp Mix",
           "widget": "knob"
         },
         {
@@ -317,6 +332,10 @@
           "widget": "knob"
         },
         {
+          "param": "Comp Mix",
+          "widget": "knob"
+        },
+        {
           "param": "Comp GR",
           "widget": "readout"
         },
@@ -324,6 +343,9 @@
           "param": "Comp Makeup",
           "widget": "knob"
         },
+        "empty",
+        "empty",
+        "empty",
         "empty"
       ],
       "background": "Fond.png"
@@ -331,32 +353,32 @@
     {
       "name": "Coloration",
       "controls": [
-        "empty",
         {
           "param": "Drive",
           "widget": "knob"
         },
-        "empty",
-        "empty",
-        "empty",
         {
           "param": "Warmth",
           "widget": "knob"
         },
-        "empty",
-        "empty",
-        "empty",
         {
           "param": "Clarity",
           "widget": "knob"
         },
-        "empty",
-        "empty",
-        "empty",
         {
           "param": "Circuit Mix",
           "widget": "knob"
         },
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
         "empty",
         "empty"
       ],
@@ -366,19 +388,19 @@
       "name": "Output",
       "controls": [
         "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
         {
           "param": "Out Pan",
           "widget": "knob",
           "polarity": "bipolar"
         },
-        "empty",
-        "empty",
-        "empty",
         {
           "param": "Output",
           "widget": "knob"
         },
-        "empty",
         "empty",
         "empty",
         "empty",

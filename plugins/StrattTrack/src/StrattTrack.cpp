@@ -569,10 +569,8 @@ public:
         toneWarmth_.snap(finiteClamp(get(kToneWarmth),0,100,0)*0.01f);
         toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f);
         monoSafety_.snap(1.0f);
-        monoOutputSafety_.snap(1.0f);
         correlationSafety_.snap(1.0f);
         monoCorrPowerL_=monoCorrPowerR_=monoCorrCross_=0.0f;
-        monoOutputCorrPowerL_=monoOutputCorrPowerR_=monoOutputCorrCross_=0.0f;
         bassMonoSideHp_.reset();
         bassMonoSideHp_.pass(sr_,bassMonoFreq_.v,true);
         for(int c=0;c<2;++c) {
@@ -885,21 +883,6 @@ public:
             // Rebuild L/R from the processed audio channels before output balance.
             xL=*samples[0];
             xR=*samples[1];
-            // Re-check the actual post-colour output. This final guard catches any
-            // inter-channel divergence introduced by downstream nonlinear memories;
-            // the user-facing Mono Compatibility stage above remains before Width.
-            monoOutputCorrPowerL_+=monoCorrelationAlpha*(xL*xL-monoOutputCorrPowerL_);
-            monoOutputCorrPowerR_+=monoCorrelationAlpha*(xR*xR-monoOutputCorrPowerR_);
-            monoOutputCorrCross_+=monoCorrelationAlpha*(xL*xR-monoOutputCorrCross_);
-            const bool outputMonoActive=monoOutputCorrPowerL_>1.0e-9f && monoOutputCorrPowerR_>1.0e-9f;
-            const float outputMonoDenom=std::sqrt(std::fmax(monoOutputCorrPowerL_*monoOutputCorrPowerR_,1.0e-20f));
-            const float outputMonoRho=outputMonoActive?finiteClamp(monoOutputCorrCross_/outputMonoDenom,-1.0f,1.0f,0.0f):0.0f;
-            const float outputMonoTarget=stratt::dsp::monoCompatibilityTarget(
-                monoMode,outputMonoRho,outputMonoActive,monoThreshold);
-            const float outputMonoSafety=stratt::dsp::smoothMonoSideGain(
-                monoOutputSafety_.v,outputMonoTarget,monoSafetyEngage,monoSafetyRelease);
-            monoOutputSafety_.snap(outputMonoSafety);
-            stratt::dsp::applyMonoSideGain(xL,xR,outputMonoSafety);
             // Output balance is applied before the final master Output gain.
             if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::monoFoldDown(xL,xR)*og;
             else {
@@ -947,7 +930,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1907;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1908;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
@@ -998,10 +981,9 @@ private:
     int phaseWait_[2]={0,0};
     bool phaseFallback_[2]={false,false};
     Smooth invertLR_,width_,correlation_,bassMonoFreq_;
-    Smooth monoCompatibility_,monoThreshold_,monoSafety_,monoOutputSafety_,correlationSafety_;
+    Smooth monoCompatibility_,monoThreshold_,monoSafety_,correlationSafety_;
     Smooth toneWarmth_,toneClarity_;
     float monoCorrPowerL_=0.0f, monoCorrPowerR_=0.0f, monoCorrCross_=0.0f;
-    float monoOutputCorrPowerL_=0.0f, monoOutputCorrPowerR_=0.0f, monoOutputCorrCross_=0.0f;
     Biquad bassMonoSideHp_;
     Biquad correlationDetectorHp_[2];
     float corrPowerL_=0.0f, corrPowerR_=0.0f, corrCross_=0.0f;

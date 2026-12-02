@@ -45,7 +45,7 @@ mono=(root/"src"/"mono_compatibility.h").read_text()
 assert "inline float normalizedCorrelation(" in mono
 assert "const float kneeStart = 0.15f;" in mono and "const float kneeEnd = 0.90f;" in mono
 assert "t = t * t * (3.0f - 2.0f * t);" in mono
-# The final mono safeguard must react to a polarity reversal faster than the general correlation control.
+# The dedicated Imager mono-protection detector reacts faster than the general correlation control.
 for tau in (0.020, 0.050):
     alpha=1.0-math.exp(-1.0/(tau*48000.0))
     cross=1.0
@@ -70,8 +70,8 @@ assert "previousDrive_" in circuit and "variableDriveAverage" in circuit
 assert "driveDelta" in circuit and "driveSegment" in circuit
 assert "adaptiveDriveSegment" in circuit and "depth>=3" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.7"
-assert "x.version=1907;" in src, "Host PluginInfo version must match manifest 1.9.7"
+assert manifest["version"]=="1.9.8"
+assert "x.version=1908;" in src, "Host PluginInfo version must match manifest 1.9.8"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -86,9 +86,9 @@ assert "complete nonlinear path is parallel-blended, so 0% is true clean bypass"
 assert manifest["uid"]=="S4X3" and manifest["numInputs"]==2 and manifest["numOutputs"]==2
 assert len(manifest["knobs"])==3 and len(manifest["shiftKnobs"])==3
 assert all(0<=x["parameter"]<41 for x in manifest["knobs"]+manifest["shiftKnobs"])
-assert [p["name"] for p in ui["pages"]]==["Input","Imager","EQ1","EQ2","Dynamics","Coloration","Output"]
+assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","EQ1","EQ2","Dynamics","Coloration","Output"]
 # Sparse pages are deliberately distributed over the full four-row surface; active controls are centered within each Q-Link row group.
-expected_rows={"Input":[2,1,1,1],"Imager":[2,2,2,1],"EQ1":[4,4,4,4],"EQ2":[4,4,4,4],"Dynamics":[3,2,4,3],"Coloration":[1,1,1,1],"Output":[1,1,0,0]}
+expected_rows={"Input":[1,2,1,1],"Imager":[2,2,2,1],"Filters":[2,3,3,0],"EQ1":[2,2,2,2],"EQ2":[4,4,4,4],"Dynamics":[4,4,4,0],"Coloration":[4,0,0,0],"Output":[0,2,0,0]}
 for page in ui["pages"]:
     assert len(page["controls"])==16, (page["name"],len(page["controls"]))
     if page["name"] in expected_rows:
@@ -101,7 +101,7 @@ for page in ui["pages"]:
 eq_page=next(page for page in ui["pages"] if page["name"]=="EQ2")
 assert all(control!="empty" for control in eq_page["controls"])
 assert ui["kit"]=="mpc-red"
-assert ui["style"]["background"]=="ff1e1d1e" and ui["style"]["accent"]=="ff42a5f5"
+assert ui["style"]["background"]=="ff1e1d1e" and ui["style"]["accent"]=="ff123b70"
 assert ui["style"]["text"]=="ffffffff" and ui["style"]["muted"]=="ff85878a"
 assert all(page.get("background")=="Fond.png" for page in ui["pages"])
 background_png=(root/"assets"/"Fond.png").read_bytes()
@@ -742,8 +742,7 @@ width_stage=src.index("const float shapedSide=imageSide*correlationSafety*monoSa
 eq_stage=src.index("x=s.hp.process(x);",width_stage)
 assert bass_stage < correlation_stage < mono_stage < width_stage < eq_stage
 assert src.index("xL=*samples[0];") > src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)")
-assert src.index("stratt::dsp::applyMonoSideGain(xL,xR,outputMonoSafety);") > src.index("xL=*samples[0];")
-assert "monoOutputSafety_.v,outputMonoTarget,monoSafetyEngage,monoSafetyRelease" in src
+assert "monoOutputSafety" not in src and "monoOutputCorr" not in src
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
 
 # Independent Auto transfer checks: no action above threshold, gradual Side reduction below it.

@@ -428,3 +428,8 @@ Mono Compatibility now measures the 50 ms normalized correlation **after** the p
 ## StrattTrack 1.8.9 — host-block coverage and tail declaration
 
 Process the complete positive `ProcessContext::numFrames` supplied by the host instead of truncating callbacks at 2,048 samples. The existing 64-frame internal chunking still bounds control smoothing and coefficient refresh, including a partial final chunk. The VST metadata now reports an unknown tail (`tailSamples=0`) rather than incorrectly claiming no tail (`1`), because the plugin contains recursive filters and stateful envelope/nonlinear stages. No parameter identity, preset, UI mapping, signal-flow or latency change is made.
+
+
+## StrattTrack 1.9.8 — exact Imager mono-protection placement
+
+The user-facing Mono Compatibility / Mono Threshold stage now runs only in the Imager block, after Bass Mono and Correlation and immediately before Width, matching the documented signal path. The redundant second correlation detector and Side attenuation after the fixed nonlinear colour stage have been removed. This avoids applying the same user control at a hidden downstream point, retains the existing 20 ms detector and 5 ms/100 ms engage/release smoothing at the intended stage, and leaves the fixed valve coloration, parameter IDs/order, serialized state and preset values unchanged. The UI now separates HP/LP and Cleansweep into a dedicated Filters page, with Pultec on EQ1 and the 16-band graphic EQ on EQ2; all eight pages use four-row Q-Link groupings. The control accent is dark blue.
