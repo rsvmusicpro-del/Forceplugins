@@ -1,3 +1,7 @@
+## StrattTrack 1.9.19 — lower-cost Drive automation integration
+
+The adaptive five-point Gauss–Legendre Drive/Circuit integrator now uses a 1e-7 relative refinement threshold rather than 1e-9. The transfer function, input/Drive interpolation, depth-three recursion cap, zero-crossing split and steady-Drive analytic ADAA are unchanged. Independent Simpson-reference regressions retain the 2e-6 absolute acceptance limit; tested full-range ramps remain below 3e-7 absolute error. This reduces unnecessary subdivisions in converged intervals while retaining the same strict worst-case bound and real-time-safe bounded work.
+
 ## StrattTrack 1.9.15 — shared Full Mono gain computation
 
 The Full-mode square-root Side-gain split is calculated once per sample and reused at both the Imager and final post-Out-Pan guard. This halves the repeated square-root work in that mode while preserving the exact gain value, smoothing response, Mid component, output balance, parameters, presets, latency and project-state compatibility.

@@ -2,7 +2,8 @@
 // The static transfer preserves the established rational curve. Drive automation
 // is integrated over both the input and smoothed parameter trajectory.
 // Adaptive Gauss-Legendre integration bounds automation cost while retaining
-// accuracy for large signal/parameter excursions.
+// accuracy for large signal/parameter excursions. The relative refinement threshold
+// avoids unnecessary subdivisions when the five-point estimate is already converged.
 // SPDX-License-Identifier: MIT
 #pragma once
 #include <algorithm>
@@ -85,11 +86,11 @@ private:
         const double right=driveSegment(x0,dx,d0,dd,mid,tb);
         const double fine=left+right;
         const double xa=x0+ta*dx, xb=x0+tb*dx;
-        const double tolerance=1.0e-9*(tb-ta)*
+        const double tolerance=1.0e-7*(tb-ta)*
             std::max(1.0,std::max(std::fabs(xa),std::fabs(xb)));
         // At depth three, one interval evaluates at most 155 transfers: 150
         // in recursive refinements plus its initial coarse estimate. A zero-crossing
-        // split can require two intervals, so the true worst case is 310 per channel.
+        // split can require two intervals, so the hard worst case is 310 per channel.
         if(depth>=3 || std::fabs(fine-coarse)<=tolerance) return fine;
         return adaptiveDriveSegment(x0,dx,d0,dd,ta,mid,left,depth+1)+
                adaptiveDriveSegment(x0,dx,d0,dd,mid,tb,right,depth+1);

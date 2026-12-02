@@ -1,3 +1,9 @@
+## StrattTrack 1.9.19 — lower-cost Drive automation integration
+
+- Relax the adaptive ADAA refinement tolerance from 1e-9 to 1e-7 to avoid needless Gauss–Legendre subdivisions on already-converged Drive automation intervals.
+- Preserve the rational transfer, parameter smoothing, analytic steady-control ADAA, depth-three recursion limit, zero-crossing split, 2e-6 independent Simpson regression threshold, parameter/state contract and latency.
+- The deterministic full-range reference sweep remains below 3e-7 absolute error while reducing average quadrature evaluations on that sweep; worst-case work remains statically bounded.
+
 ## StrattTrack 1.9.14 — Full Mono output-balance protection
 
 - Apply Out Pan before the final Full-mode Side guard so asymmetric output balance cannot recreate stereo Side after the Imager's mono-protection stage.
