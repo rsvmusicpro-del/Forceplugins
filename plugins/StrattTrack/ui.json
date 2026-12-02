@@ -146,44 +146,44 @@
       "controls": [
         "empty",
         {
-          "param": "PT LF Freq",
+          "param": "LF Freq",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "PT LF Boost",
+          "param": "LF Boost",
           "widget": "knob"
         },
         "empty",
         "empty",
         {
-          "param": "PT LF Atten",
+          "param": "LF Atten",
           "widget": "knob"
         },
         {
-          "param": "PT HF Freq",
+          "param": "HF Freq",
           "widget": "knob",
           "overlay": "menu"
         },
         "empty",
         "empty",
         {
-          "param": "PT HF Boost",
+          "param": "HF Boost",
           "widget": "knob"
         },
         {
-          "param": "PT Bandwidth",
+          "param": "Bandwidth",
           "widget": "knob"
         },
         "empty",
         "empty",
         {
-          "param": "PT HF Att",
+          "param": "HF Att",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "PT HF Atten",
+          "param": "HF Atten",
           "widget": "knob"
         },
         "empty"
