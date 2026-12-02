@@ -51,8 +51,8 @@ for i in range(1000):
 
 checked = 0
 for branch, plugin, ui_name, param_count, ver in [
-    ("feature/stratttrack", "StrattTrack", "Input", 73, "1.9.7"),
-    ("feature/strattpultek", "StrattPultek", "CONSOLE", 17, "1.9.11"),
+    ("feature/stratttrack", "StrattTrack", "Input", 73, "1.9.8"),
+    ("feature/strattpultek", "StrattPultek", "CONSOLE", 17, "1.9.9"),
 ]:
     project=root/"plugins"/plugin
     if not project.exists():
