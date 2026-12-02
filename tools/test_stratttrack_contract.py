@@ -80,7 +80,7 @@ assert "\\n" not in notes, "DSP notes contain literal escaped newlines instead o
 assert "\\n" not in (root.parents[1]/"docs"/"changelog.md").read_text(), "changelog contains literal escaped newlines"
 assert "the fixed, low-level ADAA valve stage remains active independently" in readme
 assert "Bass Mono → Correlation → Mono Compatibility / Mono Threshold → Width" in readme
-assert "Mono Compatibility is applied before Width" in readme
+assert "the user-facing mono protection now acts once, at its specified Imager position before Width" in readme
 assert "The fixed ADAA valve stage remains after Circuit Mix" in notes
 assert "complete nonlinear path is parallel-blended, so 0% is true clean bypass" not in notes
 assert manifest["uid"]=="S4X3" and manifest["numInputs"]==2 and manifest["numOutputs"]==2
