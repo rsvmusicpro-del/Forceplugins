@@ -411,7 +411,7 @@ void checkMonoCompatibilityFull()
     double phaseL=0.0,phaseR=0.73;
     const double twoPi=6.28318530717958647692;
     double maxDifference=0.0;
-    for(int block=0;block<400;++block) {
+    for(int block=0;block<600;++block) {
         for(int i=0;i<128;++i) {
             inL[i]=0.3f*static_cast<float>(std::sin(phaseL));
             inR[i]=0.2f*static_cast<float>(std::sin(phaseR));
