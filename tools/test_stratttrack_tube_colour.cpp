@@ -6,7 +6,7 @@
 int main(){
  const double pi=3.14159265358979323846,sr=48000.0;
  const float pole=static_cast<float>(std::exp(-2*pi*3.0/sr));
- const auto exactAlpha=[](double rate,double cutoff){const double d=1.0-std::cos(2.0*pi*cutoff/rate);return std::sqrt(d*d+2.0*d)-d;};
+ const auto exactAlpha=[pi](double rate,double cutoff){const double d=1.0-std::cos(2.0*pi*cutoff/rate);return std::sqrt(d*d+2.0*d)-d;};
  const float alpha=static_cast<float>(exactAlpha(sr,18000.0));
  for(double rate: {44100.0,48000.0,96000.0,192000.0,384000.0}){
   const double cutoff=std::min(18000.0,0.45*rate),a=exactAlpha(rate,cutoff),w=2.0*pi*cutoff/rate;
