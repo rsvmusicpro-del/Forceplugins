@@ -40,7 +40,10 @@ assert "correlationDetectorHp_[c].pass(sr_,bassFreq,true)" in src
 assert "correlationDetectorHp_[0].run(xL)" in src and "correlationDetectorHp_[1].run(xR)" in src
 assert "stratt::dsp::normalizedCorrelation(" in src
 assert "correlationSafety_.snap(1.0f);" in src
-assert "const float shapedSide=imageSide*correlationSafety*monoSafety*width;" in src
+assert "const float shapedSide=imageSide*correlationSafety*fullMonoStageGain*width;" in src
+assert "const float fullMonoStageGain = monoMode >= 1.5f" in src
+assert "std::sqrt(finiteClamp(monoSafety,0.0f,1.0f,1.0f))" in src
+assert "const float fullMonoOutputGain = std::sqrt(finiteClamp(monoSafety,0.0f,1.0f,1.0f));" in src
 mono=(root/"src"/"mono_compatibility.h").read_text()
 assert "inline float normalizedCorrelation(" in mono
 assert "const float kneeStart = 0.15f;" in mono and "const float kneeEnd = 0.90f;" in mono
@@ -70,8 +73,8 @@ assert "previousDrive_" in circuit and "variableDriveAverage" in circuit
 assert "driveDelta" in circuit and "driveSegment" in circuit
 assert "adaptiveDriveSegment" in circuit and "depth>=3" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.12"
-assert "x.version=1912;" in src, "Host PluginInfo version must match manifest 1.9.12"
+assert manifest["version"]=="1.9.13"
+assert "x.version=1913;" in src, "Host PluginInfo version must match manifest 1.9.13"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -132,7 +135,7 @@ assert "z1=z2=0.0f;" in src and "active=false;" in src and "active=true;" in src
 assert "if(!active) return std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1912;" in src
+assert "x.version=1913;" in src
 assert len(ui["pages"])==8  # eight functional pages requested
 output_page=next(p for p in ui["pages"] if p["name"]=="Output")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
@@ -362,7 +365,7 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192000.0):
         assert 0.0 < alpha < 1.0
         assert cutoff < 0.5 * sample_rate
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
-assert "x.version=1912;" in src
+assert "x.version=1913;" in src
 assert "previousTubeDcInput=stratt::dsp::flushDenormal(voiced);" in src and "previousTubeDcOutput=stratt::dsp::flushDenormal(y);" in src
 assert "Circuit Mix -> fixed ADAA valve stage -> output balance" not in src
 assert src.index("*samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix)") < src.index("Circuit Mix includes the legacy fixed, low-level ADAA valve") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("ctx.outputs[0][i]=xL*oL*og;")
@@ -538,7 +541,7 @@ assert 'addParam(mpc::logParam("bass_mono","Bass Mono",20,400,120,"Hz",1))' in s
 assert "const float imageMid=0.5f*(xL+xR);" in src and "const float imageSide=0.5f*(xL-xR);" in src
 assert "stratt::dsp::correlationSideGain(rho,correlation)" in src
 assert "correlationSafety_.snap(correlationSafety);" in src
-assert "const float shapedSide=imageSide*correlationSafety*monoSafety*width;" in src
+assert "const float shapedSide=imageSide*correlationSafety*fullMonoStageGain*width;" in src
 assert "bassMonoSideHp_.pass(sr_,bassFreq,true);" in src
 assert "stratt::dsp::decodeMidSide(imageMid,shapedSide,xL,xR);" in src
 assert [x["param"] for x in next(p for p in ui["pages"] if p["name"]=="Output")["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
@@ -556,7 +559,7 @@ for left,right in ((1.0,1.0),(1.0,-1.0),(0.25,-0.75),(-0.3,0.8)):
 assert abs((1.0+1.0)*0.5-1.0)<1.0e-12  # mono input has zero Side, so Width cannot invent stereo
 assert "bassMonoSideHp_.pass(sr_,bassFreq,true);" in src
 assert "const float bassMonoSide=bassMonoSideHp_.run(bassSide);" in src
-assert "const float shapedSide=imageSide*correlationSafety*monoSafety*width;" in src
+assert "const float shapedSide=imageSide*correlationSafety*fullMonoStageGain*width;" in src
 
 # Invert L-R is an M/S Side sign transition: Mid remains exactly invariant.
 assert "const float swapMid=0.5f*(phaseL+phaseR);" in src
@@ -599,7 +602,7 @@ for sr in (44100,48000,96000):
     for _ in range(round(0.001*sr)):
         gain += alpha*(-1.0-gain)
     assert abs(gain-(-1.0+2.0*math.exp(-1.0)))<0.002
-assert "x.version=1912;" in src
+assert "x.version=1913;" in src
 assert "phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));" in src
 assert "phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);" in src
 assert "phaseWait_[channel]>=phaseWaitLimit_" in src
@@ -732,7 +735,7 @@ assert 'addParam(mpc::choiceParam("mono_compatibility","Mono Compatibility",{"Of
 assert 'addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",3))' in src
 assert "monoSafety_.v,monoSafetyTarget,monoSafetyEngage,monoSafetyRelease" in src
 assert "stratt::dsp::monoCompatibilityTarget(" in src
-assert "const float shapedSide=imageSide*correlationSafety*monoSafety*width;" in src
+assert "const float shapedSide=imageSide*correlationSafety*fullMonoStageGain*width;" in src
 mono_helper=(root/"src"/"mono_compatibility.h").read_text()
 assert "if (mode >= 1.5f) return 0.0f;" in mono_helper
 assert "correlation <= -threshold" in mono_helper
@@ -741,7 +744,7 @@ assert "left = static_cast<float>(mid + side);" in mono_helper and "right = stat
 bass_stage=src.index("const float bassMonoSide=bassMonoSideHp_.run(bassSide);")
 correlation_stage=src.index("stratt::dsp::normalizedCorrelation(",bass_stage)
 mono_stage=src.index("stratt::dsp::monoCompatibilityTarget(",correlation_stage)
-width_stage=src.index("const float shapedSide=imageSide*correlationSafety*monoSafety*width;",mono_stage)
+width_stage=src.index("const float shapedSide=imageSide*correlationSafety*fullMonoStageGain*width;",mono_stage)
 eq_stage=src.index("x=s.hp.process(x);",width_stage)
 assert bass_stage < correlation_stage < mono_stage < width_stage < eq_stage
 assert src.index("xL=*samples[0];") > src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)")
@@ -818,7 +821,7 @@ assert "Smooth toneWarmth_,toneClarity_;" in src
 assert src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert src.index("ch_[c].toneWarmthLow.shelf") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)")
 assert all(len(values.split(","))==73 for _,values in programs)
-assert "x.version=1912;" in src
+assert "x.version=1913;" in src
 assert "At 0% both paths are exactly neutral" in readme
 # Independent centre-gain targets for the RBJ peaking sections.
 for amount in (0.0,0.25,0.5,1.0):
@@ -921,8 +924,8 @@ mono_lock=src.index("if(monoMode>=1.5f)")
 tube_stage=src.index("tubeStage(*samples[ch]")
 output_balance=src.index("if(ctx.numOutputs==1)")
 assert tube_stage < mono_lock < output_balance
-assert "stratt::dsp::applyMonoSideGain(xL,xR,monoSafety);" in src
-assert src.index("correlationSafety*monoSafety*width") < mono_lock
+assert "stratt::dsp::applyMonoSideGain(xL,xR,fullMonoOutputGain);" in src
+assert src.index("correlationSafety*fullMonoStageGain*width") < mono_lock
 
 
 # Gate and compressor must detect the signal after HP/LP, Cleansweep, Pultec and graphic EQ.
