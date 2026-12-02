@@ -568,6 +568,7 @@ public:
         monoThreshold_.snap(finiteClamp(get(kMonoThreshold),0,100,50)*0.01f);
         toneWarmth_.snap(finiteClamp(get(kToneWarmth),0,100,0)*0.01f);
         toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f);
+        toneCoefficientsValid_=false;
         monoSafety_.snap(1.0f);
         correlationSafety_.snap(1.0f);
         monoCorrPowerL_=monoCorrPowerR_=monoCorrCross_=0.0f;
@@ -709,6 +710,26 @@ public:
             // low-mid masking while adding a broad presence lift. Both are neutral at 0.
             const float warmth=toneWarmth_.next(finiteClamp(get(kToneWarmth),0,100,0)*0.01f,filterSmooth);
             const float clarity=toneClarity_.next(finiteClamp(get(kToneClarity),0,100,0)*0.01f,filterSmooth);
+            // Tone coloration coefficients depend only on the smoothed controls and
+            // sample rate. Rebuild them only when a control actually moves; keep the
+            // per-channel filter memories untouched between coefficient updates.
+            const bool toneCoefficientsChanged=!toneCoefficientsValid_ ||
+                warmth!=toneWarmthCached_ || clarity!=toneClarityCached_;
+            if(toneCoefficientsChanged) {
+                for(int c=0;c<2;++c) {
+                    ch_[c].toneWarmthLow.shelf(sr_,180.0f,1.5f*warmth,false);
+                    ch_[c].toneWarmthHigh.shelf(sr_,10000.0f,-1.25f*warmth,true);
+                    ch_[c].toneClarityLow.bell(sr_,280.0f,0.75f,-1.5f*clarity);
+                    ch_[c].toneClarityPresence.bell(sr_,3200.0f,0.80f,1.75f*clarity);
+                    ch_[c].driveToneWarmthLow.shelf(sr_,180.0f,1.5f*warmth,false);
+                    ch_[c].driveToneWarmthHigh.shelf(sr_,10000.0f,-1.25f*warmth,true);
+                    ch_[c].driveToneClarityLow.bell(sr_,280.0f,0.75f,-1.5f*clarity);
+                    ch_[c].driveToneClarityPresence.bell(sr_,3200.0f,0.80f,1.75f*clarity);
+                }
+                toneWarmthCached_=warmth;
+                toneClarityCached_=clarity;
+                toneCoefficientsValid_=true;
+            }
             for(int band=0;band<16;++band) {
                 const float nominalFrequency=kGraphicEqFrequencies[band];
                 const float bandFrequency=finiteClamp(nominalFrequency,10.0f,sr_*0.49f,1000.0f);
@@ -726,14 +747,6 @@ public:
             for(int c=0;c<2;++c) {
                 ch_[c].hp.setCutoff(sr_,hp); ch_[c].lp.setCutoff(sr_,lp);
                 for(int band=0;band<16;++band) ch_[c].graphic[band].bell(sr_,kGraphicEqFrequencies[band],graphicEqQValues[band],graphicEqGains[band]);
-                ch_[c].toneWarmthLow.shelf(sr_,180.0f,1.5f*warmth,false);
-                ch_[c].toneWarmthHigh.shelf(sr_,10000.0f,-1.25f*warmth,true);
-                ch_[c].toneClarityLow.bell(sr_,280.0f,0.75f,-1.5f*clarity);
-                ch_[c].toneClarityPresence.bell(sr_,3200.0f,0.80f,1.75f*clarity);
-                ch_[c].driveToneWarmthLow.shelf(sr_,180.0f,1.5f*warmth,false);
-                ch_[c].driveToneWarmthHigh.shelf(sr_,10000.0f,-1.25f*warmth,true);
-                ch_[c].driveToneClarityLow.bell(sr_,280.0f,0.75f,-1.5f*clarity);
-                ch_[c].driveToneClarityPresence.bell(sr_,3200.0f,0.80f,1.75f*clarity);
                 if(csHpOrderChanged) ch_[c].csHpOld=ch_[c].csHp;
                 if(csLpOrderChanged) ch_[c].csLpOld=ch_[c].csLp;
                 ch_[c].csHp.set(sr_,csHp,csHpAppliedOrder); ch_[c].csLp.set(sr_,csLp,csLpAppliedOrder);
@@ -952,7 +965,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1927;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1928;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
@@ -1005,6 +1018,8 @@ private:
     Smooth invertLR_,width_,correlation_,bassMonoFreq_;
     Smooth monoCompatibility_,monoThreshold_,monoSafety_,correlationSafety_;
     Smooth toneWarmth_,toneClarity_;
+    float toneWarmthCached_=0.0f,toneClarityCached_=0.0f;
+    bool toneCoefficientsValid_=false;
     float monoCorrPowerL_=0.0f, monoCorrPowerR_=0.0f, monoCorrCross_=0.0f;
     Biquad bassMonoSideHp_;
     Biquad correlationDetectorHp_[2];

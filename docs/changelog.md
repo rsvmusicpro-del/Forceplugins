@@ -1,3 +1,10 @@
+## StrattTrack 1.9.28 — cached Coloration coefficient design
+
+- Cache Warmth/Clarity RBJ shelf and bell coefficients against the smoothed control values; skip redundant coefficient design on unchanged 64-frame blocks.
+- Update clean/driven paths and both stereo channels together while preserving independent recursive filter memories.
+- Invalidate on reset/prepare; preserve all filter curves, smoothing, parameter identities/order, precision, presets, Q-Link mappings, latency and audio transfer.
+- Bump the plugin and host-reported version to 1.9.28.
+
 ## StrattTrack 1.9.27 — Pultec low-frequency interaction calibration
 
 - Re-centre the fitted low-frequency boost/attenuation interaction contour at 10 × the selected CPS frequency, matching Pulse Techniques' published description of the signature dip about one decade above the low shelf.
