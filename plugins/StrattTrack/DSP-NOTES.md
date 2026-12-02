@@ -1,3 +1,7 @@
+## StrattTrack 1.9.15 — shared Full Mono gain computation
+
+The Full-mode square-root Side-gain split is calculated once per sample and reused at both the Imager and final post-Out-Pan guard. This halves the repeated square-root work in that mode while preserving the exact gain value, smoothing response, Mid component, output balance, parameters, presets, latency and project-state compatibility.
+
 ## StrattTrack 1.9.14 — Full Mono protection after output balance
 
 Out Pan is applied before the final Full-mode Side guard. This closes a mono-compatibility hole: asymmetric output balance can regenerate Side after an earlier M/S collapse. The final guard reuses the existing 5 ms engage / 100 ms recovery gain and detector, preserving the mono Mid component without a new detector, parameter, latency or allocation. Off and Auto modes retain their existing output-balance law.

@@ -1,4 +1,8 @@
-# StrattTrack 1.9.14
+# StrattTrack 1.9.15
+
+## 1.9.15 shared Full Mono gain computation
+
+Full-mode Side attenuation now calculates its square-root split once per sample and reuses the same value at the Imager and final post-Out-Pan guard. This removes one repeated square-root operation from the Full-mode audio path without changing the Side-gain transfer, smoothing, Mid level, parameters, presets, latency or saved-state contract.
 
 ## 1.9.14 Full Mono protection after output balance
 

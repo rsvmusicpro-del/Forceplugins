@@ -51,7 +51,7 @@ for i in range(1000):
 
 checked = 0
 for branch, plugin, ui_name, param_count, ver in [
-    ("feature/stratttrack", "StrattTrack", "Input", 73, "1.9.14"),
+    ("feature/stratttrack", "StrattTrack", "Input", 73, "1.9.15"),
     ("feature/strattpultek", "StrattPultek", "CONSOLE", 17, "1.9.9"),
 ]:
     project=root/"plugins"/plugin
@@ -80,9 +80,9 @@ for i in range(1001):
     assert abs(half_gain * half_gain - target) < 1.0e-12
 
 stratt_source = (root / "plugins/StrattTrack/src/StrattTrack.cpp").read_text()
-assert "fullMonoStageGain" in stratt_source
-assert "fullMonoOutputGain" in stratt_source
-assert "x.version=1914;" in stratt_source
+assert "fullMonoSideGain" in stratt_source
+assert "fullMonoSideGain" in stratt_source
+assert "x.version=1915;" in stratt_source
 
 assert checked == 1
 print("Airwindows Console7 and StrattTrack Full mono-gain regression checks OK")
