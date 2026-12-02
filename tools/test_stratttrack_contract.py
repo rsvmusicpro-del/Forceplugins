@@ -73,8 +73,8 @@ assert "previousDrive_" in circuit and "variableDriveAverage" in circuit
 assert "driveDelta" in circuit and "driveSegment" in circuit
 assert "adaptiveDriveSegment" in circuit and "depth>=3" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.16"
-assert "x.version=1916;" in src, "Host PluginInfo version must match manifest 1.9.16"
+assert manifest["version"]=="1.9.17"
+assert "x.version=1917;" in src, "Host PluginInfo version must match manifest 1.9.17"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -95,7 +95,7 @@ expected_page_controls = {
     "Input": ["Preamp", "Phase L", "Phase R", "Invert L-R", "Console Fader"],
     "Imager": ["Pan L", "Pan R", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold", "Width"],
     "Filters": ["HP Freq", "LP Freq", "CS HP On", "CS HP Freq", "CS HP Ord", "CS LP On", "CS LP Freq", "CS LP Ord"],
-    "EQ1": ["PT LF Freq", "PT LF Boost", "PT LF Atten", "PT HF Freq", "PT HF Boost", "PT Bandwidth", "PT HF Att", "PT HF Atten"],
+    "EQ1": ["LF Freq", "LF Boost", "LF Atten", "HF Freq", "HF Boost", "Bandwidth", "HF Att", "HF Atten"],
     "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp Mix", "Comp GR", "Comp Makeup"],
     "Coloration": ["Drive", "Warmth", "Clarity", "Circuit Mix"],
     "Output": ["Out Pan", "Output"],
@@ -128,7 +128,7 @@ assert struct.unpack(">II",background_png[16:24])==(1280,628), "StrattTrack back
 filter_page=next(p for p in ui["pages"] if p["name"]=="Filters")
 assert [x["param"] for x in filter_page["controls"] if isinstance(x,dict)]==["HP Freq","LP Freq","CS HP On","CS HP Freq","CS HP Ord","CS LP On","CS LP Freq","CS LP Ord"]
 pultec_page=next(p for p in ui["pages"] if p["name"]=="EQ1")
-assert [x["param"] for x in pultec_page["controls"] if isinstance(x,dict)]==["PT LF Freq","PT LF Boost","PT LF Atten","PT HF Freq","PT HF Boost","PT Bandwidth","PT HF Att","PT HF Atten"]
+assert [x["param"] for x in pultec_page["controls"] if isinstance(x,dict)]==["LF Freq","LF Boost","LF Atten","HF Freq","HF Boost","Bandwidth","HF Att","HF Atten"]
 assert len(filter_page["controls"])==16 and len(pultec_page["controls"])==16
 assert "CleansweepButterworth" in src and "csHp.set(sr_,csHp,csHpAppliedOrder)" in src and "csLp.set(sr_,csLp,csLpAppliedOrder)" in src
 assert "csHpOrderFade_.v>=0.9999f && ch_[0].csHp.order()!=csHpOrder" in src
