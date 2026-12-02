@@ -73,8 +73,8 @@ assert "previousDrive_" in circuit and "variableDriveAverage" in circuit
 assert "driveDelta" in circuit and "driveSegment" in circuit
 assert "adaptiveDriveSegment" in circuit and "depth>=3" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.15"
-assert "x.version=1915;" in src, "Host PluginInfo version must match manifest 1.9.15"
+assert manifest["version"]=="1.9.16"
+assert "x.version=1916;" in src, "Host PluginInfo version must match manifest 1.9.16"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -106,7 +106,7 @@ for page in ui["pages"]:
         assert visible == expected_page_controls[page["name"]], (page["name"], visible)
 assert ui["qlinkGroups"] == "rows"
 # Sparse pages are deliberately distributed over the full four-row surface; active controls are centered within each Q-Link row group.
-expected_rows={"Input":[1,2,1,1],"Imager":[2,2,2,1],"Filters":[2,3,3,0],"EQ1":[2,2,2,2],"EQ2":[4,4,4,4],"Dynamics":[4,4,4,0],"Coloration":[4,0,0,0],"Output":[0,2,0,0]}
+expected_rows={"Input":[1,2,1,1],"Imager":[2,2,2,1],"Filters":[2,3,3,0],"EQ1":[2,2,2,2],"EQ2":[4,4,4,4],"Dynamics":[4,1,4,3],"Coloration":[4,0,0,0],"Output":[0,2,0,0]}
 for page in ui["pages"]:
     assert len(page["controls"])==16, (page["name"],len(page["controls"]))
     if page["name"] in expected_rows:

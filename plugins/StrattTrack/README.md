@@ -1,4 +1,8 @@
-# StrattTrack 1.9.15
+# StrattTrack 1.9.16
+
+## 1.9.16 Dynamics Q-Link grouping
+
+The Dynamics page now keeps the Gate and Compressor controls in separate horizontal Q-Link groups: four primary Gate controls, Gate Release on its own centered group, four Compressor timing/threshold controls, then Comp Mix, the read-only Comp GR display and Comp Makeup. This removes the previous mixed Gate/Compressor Q-Link row. The Comp GR readout remains non-automatable and receives no Q-Link assignment. This is a UI/layout refinement only; audio processing, parameter identities/order, ranges, defaults, presets, saved-state compatibility, signal path and MPC Sample knob assignments are unchanged.
 
 ## 1.9.15 shared Full Mono gain computation
 

@@ -311,10 +311,13 @@
           "param": "Gate Hold",
           "widget": "knob"
         },
+        "empty",
         {
           "param": "Gate Release",
           "widget": "knob"
         },
+        "empty",
+        "empty",
         {
           "param": "Comp Thresh",
           "widget": "knob"
@@ -343,9 +346,6 @@
           "param": "Comp Makeup",
           "widget": "knob"
         },
-        "empty",
-        "empty",
-        "empty",
         "empty"
       ],
       "background": "Fond.png"
