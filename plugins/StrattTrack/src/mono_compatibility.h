@@ -40,10 +40,15 @@ inline float monoSafeWidthGain(float requestedWidth, float powerL, float powerR,
     if (requestedWidth < 0.0f) requestedWidth = 0.0f;
     if (requestedWidth > 2.0f) requestedWidth = 2.0f;
     if (requestedWidth <= 1.0f) return requestedWidth;
+    // Corrupted detector state must fail closed: do not let NaN/Inf or
+    // impossible negative powers authorize stereo expansion. A genuinely
+    // quiet but otherwise valid window remains neutral and may retain the
+    // user's requested width.
     if (!std::isfinite(powerL) || !std::isfinite(powerR) ||
         !std::isfinite(cross) || !std::isfinite(minimumPower) ||
-        minimumPower < 0.0f || !(powerL > minimumPower) ||
-        !(powerR > minimumPower))
+        minimumPower < 0.0f || powerL < 0.0f || powerR < 0.0f)
+        return 1.0f;
+    if (!(powerL > minimumPower) || !(powerR > minimumPower))
         return requestedWidth;
 
     const double sum = static_cast<double>(powerL) + powerR;

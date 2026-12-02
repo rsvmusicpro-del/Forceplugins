@@ -43,6 +43,15 @@ int main()
     assert(near(monoSafeWidthGain(2.0f,4.0f,1.0f,1.0f,1.0e-9f),std::sqrt(7.0/3.0),2.0e-6f));
     assert(near(monoSafeWidthGain(2.0f,1.0f,1.0f,0.0f,2.0f),2.0f));
     assert(near(monoSafeWidthGain(2.0f,0.0f,1.0f,0.0f,1.0e-9f),2.0f));
+    // Quiet, valid detector windows are neutral; corrupted detector state
+    // must fail closed rather than allowing requested stereo expansion.
+    const float qnan=std::numeric_limits<float>::quiet_NaN();
+    const float pinf=std::numeric_limits<float>::infinity();
+    assert(near(monoSafeWidthGain(2.0f,qnan,1.0f,0.0f,1.0e-9f),1.0f));
+    assert(near(monoSafeWidthGain(2.0f,1.0f,pinf,0.0f,1.0e-9f),1.0f));
+    assert(near(monoSafeWidthGain(2.0f,1.0f,1.0f,qnan,1.0e-9f),1.0f));
+    assert(near(monoSafeWidthGain(2.0f,-1.0f,1.0f,0.0f,1.0e-9f),1.0f));
+    assert(near(monoSafeWidthGain(2.0f,1.0f,1.0f,0.0f,-1.0f),1.0f));
     assert(near(monoSafeWidthGain(std::numeric_limits<float>::quiet_NaN(),1.0f,1.0f,0.5f,1.0e-9f),1.0f));
     for (float pl : {0.25f,1.0f,4.0f}) {
         for (float pr : {0.25f,1.0f,4.0f}) {
