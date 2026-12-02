@@ -102,7 +102,7 @@ assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
 assert manifest["version"]=="1.9.33"
-assert "x.version=1933;" in src, "Host PluginInfo version must match manifest 1.9.32"
+assert "x.version=1933;" in src, "Host PluginInfo version must match manifest 1.9.33"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
