@@ -1,3 +1,51 @@
+## StrattTrack 1.9.25 — asymmetric Drive harmonics
+
+Drive/Circuit now adds a restrained, Drive-scaled even-harmonic component to its existing rational soft-saturation curve. The asymmetry is zero at Drive=0 and rises smoothly to 5.5% at full Drive, adding a subtle second-harmonic character without changing the existing control layout, parameter IDs, automation range, presets, or signal order. The ADAA antiderivative now includes the exact integral of the squared saturation branch; a cancellation-safe small-signal series and the existing adaptive input/Drive trajectory integration keep the new component antialiased under fast automation. The downstream 3 Hz DC servo removes the asymmetric transfer's DC component. Independent numerical tests compare the transfer and integrated output against high-resolution Simpson references.
+
+## StrattTrack 1.9.24 — finite-safe host output boundary
+
+A final finite-value guard now protects every host output channel, including mono fold-down, after the master gain. Finite programme samples pass through unchanged; NaN and positive/negative infinity are replaced with silence rather than being sent to the MPC host. This is a last-resort bus boundary and does not alter normal gain staging or the internal DSP signal flow. Regression tests cover finite values and all non-finite float classes.
+
+## StrattTrack 1.9.23 — finite-safe M/S sample boundary
+
+The shared M/S matrix now contains non-finite channel samples locally (invalid samples become silence), treats a non-finite Side gain as transparent unity, and bounds the Side gain to the Imager's supported 0–200% range. Double-precision matrix arithmetic remains in place and the final float conversion is bounded to the representable float range. Valid in-range programme material is unchanged. Regression coverage includes NaN/Inf in either channel, invalid gain, and the maximum supported Width.
+
+## StrattTrack 1.9.22 — bounded mono-side gain recovery
+
+Validation is required on this exact branch head before packaging.
+
+The shared M/S safety-gain smoother now validates its state, target and attack/release coefficients before interpolation. Invalid state or target values fail toward neutral unity, invalid coefficients hold the current safe gain, and the result is constrained to [0, 1]. This prevents malformed detector state from propagating NaN, overshoot or unintended Side polarity into the output. Valid finite in-range operation is mathematically unchanged; the general Width control remains independent and may still widen Side above unity.
+
+## StrattTrack 1.9.21 — reject invalid correlation power domains
+
+- Require non-negative activity floor and strictly positive L/R mean-square powers before normalized-correlation evaluation.
+- Return neutral correlation for invalid power-domain inputs; preserve the valid double-precision estimator and all live detector/audio settings.
+- Add regression vectors for negative powers, invalid floors, zero power and valid zero-floor operation.
+
+## StrattTrack 1.9.20 — robust mono-correlation math
+
+- Route the 20 ms Auto Mono Compatibility detector through the shared normalized-correlation helper.
+- Use double-precision denominator arithmetic, finite/quiet-window guards and physical rho clamping consistently across both correlation controls.
+- Add regression vectors for large finite powers and asymmetric channel energy; preserve the detector threshold, timing, parameter identities and signal path.
+
+## StrattTrack 1.9.19 — lower-cost Drive automation integration
+
+- Relax the adaptive ADAA refinement tolerance from 1e-9 to 1e-7 to avoid needless Gauss–Legendre subdivisions on already-converged Drive automation intervals.
+- Preserve the rational transfer, parameter smoothing, analytic steady-control ADAA, depth-three recursion limit, zero-crossing split, 2e-6 independent Simpson regression threshold, parameter/state contract and latency.
+- The deterministic full-range reference sweep remains below 3e-7 absolute error while reducing average quadrature evaluations on that sweep; worst-case work remains statically bounded.
+
+## StrattTrack 1.9.14 — Full Mono output-balance protection
+
+- Apply Out Pan before the final Full-mode Side guard so asymmetric output balance cannot recreate stereo Side after the Imager's mono-protection stage.
+- Reuse the existing smoothed mono-safety gain; add no detector, parameter, latency or audio-thread allocation.
+- Preserve Off/Auto output-balance behaviour, all 73 parameter identities/order, presets, Q-Link mappings and saved-state compatibility.
+
+## StrattTrack 1.9.7 — bounded Drive automation CPU cost
+
+- Cap adaptive five-point Gauss–Legendre refinement in the Drive/Circuit ADAA at depth three, reducing the worst-case quadrature work from 2,550 to 310 transfer evaluations per channel per input/Drive interval, including a zero-crossing split.
+- Retain the same rational transfer and steady-state analytic ADAA; verify automation accuracy against the independent high-resolution Simpson reference sweep at a 2e-6 absolute tolerance.
+- Preserve all parameter IDs/order, defaults, presets, MPC Sample mappings, UI, saved-state compatibility and latency.
+
 ## StrattTrack 1.9.6 — seven-page workflow and signal-chain correction
 
 - Reorganize the MPC interface into Input, Imager, EQ1, EQ2, Dynamics, Coloration and Output.
@@ -305,3 +353,31 @@ Key 61, Key 37, Force (32-bit) and MPC Live III, MPC XL and later (64-bit).
 ## StrattTrack 1.4.0 — fixed 16-band graphic EQ
 
 Replaced the active four-band parametric EQ path and EQ-page controls with sixteen fixed-frequency stereo-linked graphic bands (20 Hz–20 kHz, ±12 dB, constant-Q bell filters). Existing EQ parameter slots remain inert at their original indices for saved-session/automation compatibility; sixteen gain-only parameters are appended. Minimum-phase IIR, 10 ms smoothing and 64-frame coefficient refresh avoid linear-phase latency and audio-thread allocation. Research and provenance: `plugins/StrattTrack/GRAPHIC-EQ-RESEARCH.md`.
+
+
+## StrattTrack 1.9.9 — post-EQ dynamics detector
+
+- Corrected the linked Gate/Compressor detector tap to use the live stereo samples after HP/LP, Cleansweep, Pultec and the 16-band graphic EQ.
+- EQ and filter boosts/cuts now influence dynamics threshold decisions as expected by the documented serial signal flow.
+- Added a regression contract for detector placement and the post-EQ signal source. No parameter IDs, preset values, host mappings or saved project state changed.
+
+
+## StrattTrack 1.9.10 — graphic-EQ upper-band accuracy
+
+- Aligned the graphic-EQ frequency clamp with its 0.49 × Fs availability and biquad-stability limit.
+- The 20 kHz band now remains at 20 kHz at 44.1 kHz instead of being shifted down to 19.845 kHz.
+- Added regression checks for the nominal upper-band centre and the Nyquist-margin contract. No parameter IDs or saved-state data changed.
+
+
+## StrattTrack 1.9.11 — Out Pan mono-host consistency
+
+- Applied the existing Out Pan balance gains before mono fold-down as well as stereo output.
+- Fixed the case where a one-output host ignored Out Pan completely.
+- Added regression checks for the mono output branch and balance transfer. No parameter/state contract changed.
+
+
+## StrattTrack 1.9.12 — Pultec upper-band corner accuracy
+
+- Extended the exact one-pole Pultec shelf-split design limit from 0.45 × Fs to 0.49 × Fs.
+- Preserved the 20 kHz high-attenuation corner at 44.1 kHz while retaining the exact digital −3.0103 dB splitter response.
+- Updated the independent sample-rate response checks. No parameter IDs, values, presets or saved state changed.

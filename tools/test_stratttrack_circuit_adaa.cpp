@@ -3,7 +3,7 @@
 #include <cstdio>
 #include <limits>
 #include "circuit_adaa.h"
-static double ref(double x,double d){d=std::max(0.0,std::min(1.0,d));const double k=0.22*d*(1+5*d);return x/(1+k*std::fabs(x));}
+static double ref(double x,double d){d=std::max(0.0,std::min(1.0,d));const double k=0.22*d*(1+5*d);const double base=x/(1+k*std::fabs(x));return base+0.055*d*base*base;}
 static double simpson(double lo,double hi,double d){
     const int n=4000;const double h=(hi-lo)/n;double s=ref(lo,d)+ref(hi,d);
     for(int i=1;i<n;++i)s+=(i&1?4.0:2.0)*ref(lo+i*h,d);
@@ -16,6 +16,11 @@ static double simpsonVariable(double x0,double x1,double d0,double d1){
 }
 int main(){
     const double ds[]={0,0.001,0.05,0.2,0.5,0.75,1};
+    // Drive adds a restrained even-harmonic component without changing the
+    // clean path; the transfer is intentionally asymmetric only above zero Drive.
+    if(stratt::dsp::CircuitAdaa::staticTransfer(0.5,0.0)!=0.5)return 9;
+    if(std::fabs(stratt::dsp::CircuitAdaa::staticTransfer(0.5,1.0)
+                +stratt::dsp::CircuitAdaa::staticTransfer(-0.5,1.0))<1.0e-4)return 10;
     for(double d:ds)for(int i=0;i<=1000;++i){
         const double x=-64+128.0*i/1000,h=1e-5*std::max(1.0,std::fabs(x));
         const double deriv=(stratt::dsp::CircuitAdaa::antiderivative(x+h,d)-stratt::dsp::CircuitAdaa::antiderivative(x-h,d))/(2*h);

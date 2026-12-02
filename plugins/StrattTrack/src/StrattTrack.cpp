@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: MIT
 // Signal flow: preamp -> L/R polarity -> M/S invert -> Console7 fader -> dual input pan ->
 // Bass Mono -> Correlation -> Mono Compatibility -> Width -> HP/LP -> Cleansweep -> Pultec -> graphic EQ ->
-// gate -> compressor -> Drive -> Warmth -> Clarity -> Circuit Mix -> fixed ADAA valve stage -> output balance -> Output.
+// gate -> compressor -> Drive -> Warmth -> Clarity -> Circuit Mix (including its legacy valve voicing) -> Out Pan -> Output.
 //
 // All clean stages use linear gain and stable cookbook biquads. The Drive/Circuit
-// control affects only its own parallel colour path; the fixed valve stage is
-// separate, permanently active, and has no parameter or UI mapping.
+// control affects only its parallel colour path; the fixed valve voicing
+// remains parameter-free and is implemented internally by Circuit Mix.
 // No allocation, locks, I/O or per-sample transcendental functions occur in process().
 
 #include "mpc_plugin.h"
@@ -63,7 +63,7 @@ inline float finiteClamp(float x,float lo,float hi,float fallback) {
  inline float onePoleLowpassAlpha(float sampleRate,float cutoff) {
      if(!std::isfinite(sampleRate)||sampleRate<=0.0f) return 0.0f;
      const double sr=sampleRate;
-     const double fc=finiteClamp(cutoff,0.0f,sampleRate*0.45f,0.0f);
+     const double fc=finiteClamp(cutoff,0.0f,sampleRate*0.49f,0.0f);
      const double omega=2.0*static_cast<double>(kPi)*fc/sr;
      const double d=1.0-std::cos(omega);
      const double alpha=std::sqrt(d*d+2.0*d)-d;
@@ -446,14 +446,14 @@ public:
         addParam(mpc::floatParam("circuit_mix","Circuit Mix",0,100,0,"%",2));
         addParam(mpc::floatParam("out_pan","Out Pan",-100,100,0,"%",3));
         // Pulse Techniques EQP-1A controls appended after the original stable IDs.
-        addParam(mpc::choiceParam("pt_lf_freq","PT LF Freq",{"20","30","60","100"},2));
-        addParam(mpc::floatParam("pt_lf_boost","PT LF Boost",0,13.5f,0,"dB",2));
-        addParam(mpc::floatParam("pt_lf_atten","PT LF Atten",0,17.5f,0,"dB",2));
-        addParam(mpc::choiceParam("pt_hf_freq","PT HF Freq",{"3k","4k","5k","8k","10k","12k","16k"},2));
-        addParam(mpc::floatParam("pt_hf_boost","PT HF Boost",0,18,0,"dB",2));
-        addParam(mpc::floatParam("pt_bandwidth","PT Bandwidth",0,100,50,"%",2));
-        addParam(mpc::choiceParam("pt_hf_atten_freq","PT HF Att",{"5k","10k","20k"},1));
-        addParam(mpc::floatParam("pt_hf_atten","PT HF Atten",0,16,0,"dB",2));
+        addParam(mpc::choiceParam("pt_lf_freq","Low Frequency",{"20","30","60","100"},2));
+        addParam(mpc::floatParam("pt_lf_boost","LF Boost",0,13.5f,0,"dB",2));
+        addParam(mpc::floatParam("pt_lf_atten","LF Attenuation",0,17.5f,0,"dB",2));
+        addParam(mpc::choiceParam("pt_hf_freq","High Frequency",{"3k","4k","5k","8k","10k","12k","16k"},2));
+        addParam(mpc::floatParam("pt_hf_boost","HF Boost",0,18,0,"dB",2));
+        addParam(mpc::floatParam("pt_bandwidth","HF Bandwidth (Q)",0,100,50,"%",2));
+        addParam(mpc::choiceParam("pt_hf_atten_freq","HF Attenuation Frequency",{"5k","10k","20k"},1));
+        addParam(mpc::floatParam("pt_hf_atten","HF Attenuation",0,16,0,"dB",2));
         addParam(mpc::floatParam("console_fader","Console Fader",0,1,0.772f,"",4));
         // Appended controls preserve every existing parameter ID and index.
         addParam(mpc::boolParam("invert_lr","Invert L-R",false));
@@ -569,10 +569,8 @@ public:
         toneWarmth_.snap(finiteClamp(get(kToneWarmth),0,100,0)*0.01f);
         toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f);
         monoSafety_.snap(1.0f);
-        monoOutputSafety_.snap(1.0f);
         correlationSafety_.snap(1.0f);
         monoCorrPowerL_=monoCorrPowerR_=monoCorrCross_=0.0f;
-        monoOutputCorrPowerL_=monoOutputCorrPowerR_=monoOutputCorrCross_=0.0f;
         bassMonoSideHp_.reset();
         bassMonoSideHp_.pass(sr_,bassMonoFreq_.v,true);
         for(int c=0;c<2;++c) {
@@ -707,7 +705,7 @@ public:
             const float clarity=toneClarity_.next(finiteClamp(get(kToneClarity),0,100,0)*0.01f,filterSmooth);
             for(int band=0;band<16;++band) {
                 const float nominalFrequency=kGraphicEqFrequencies[band];
-                const float bandFrequency=finiteClamp(nominalFrequency,10.0f,sr_*0.45f,1000.0f);
+                const float bandFrequency=finiteClamp(nominalFrequency,10.0f,sr_*0.49f,1000.0f);
                 const float smoothedGraphicGain=graphicEqGain_[band].next(finiteClamp(get(kGraphicEq01+band),-12.0f,12.0f,0.0f),filterSmooth);
                 // Keep saved values, but do not collapse unavailable upper bands onto
                 // the same Nyquist-clamped centre at low sample rates.
@@ -786,8 +784,8 @@ public:
             monoCorrPowerR_+=monoCorrelationAlpha*(corrR*corrR-monoCorrPowerR_);
             monoCorrCross_+=monoCorrelationAlpha*(corrL*corrR-monoCorrCross_);
             const bool monoCorrActive=monoCorrPowerL_>1.0e-9f && monoCorrPowerR_>1.0e-9f;
-            const float monoDenom=std::sqrt(std::fmax(monoCorrPowerL_*monoCorrPowerR_,1.0e-20f));
-            const float monoRho=monoCorrActive?finiteClamp(monoCorrCross_/monoDenom,-1.0f,1.0f,0.0f):0.0f;
+            const float monoRho=stratt::dsp::normalizedCorrelation(
+                monoCorrCross_,monoCorrPowerL_,monoCorrPowerR_,1.0e-9f);
             const float monoSafetyTarget=stratt::dsp::monoCompatibilityTarget(
                 monoMode,monoRho,monoCorrActive,monoThreshold);
             const float monoSafety=stratt::dsp::smoothMonoSideGain(
@@ -796,7 +794,13 @@ public:
             // Correlation safety -> Mono Compatibility -> Width on the live Side.
             const float imageMid=0.5f*(xL+xR);
             const float imageSide=0.5f*(xL-xR);
-            const float shapedSide=imageSide*correlationSafety*monoSafety*width;
+            // Auto and Full split their requested Side attenuation around the
+            // channel-local nonlinear stages. This preserves the requested total
+            // gain on a linear path and also constrains Side regenerated by colour.
+            // Off remains untouched; the general Correlation control stays separate.
+            const float monoStageGain=stratt::dsp::monoCompatibilityStageGain(
+                monoMode,monoSafety);
+            const float shapedSide=imageSide*correlationSafety*monoStageGain*width;
             stratt::dsp::decodeMidSide(imageMid,shapedSide,xL,xR);
             float *samples[2]={&xL,&xR};
             // Clean filtering and EQ precede the linked dynamics detector.
@@ -824,7 +828,8 @@ public:
             }
             // One linked-stereo dynamics detector/gain computer: both channels
             // receive exactly the same gain reduction and gate envelope.
-            const float peak=std::fmax(std::fabs(xL),std::fabs(xR));
+            // Gate and compressor detectors follow the actual post-filter / post-EQ programme signal.
+            const float peak=std::fmax(std::fabs(*samples[0]),std::fabs(*samples[1]));
             const float envCoef=peak>detector_?compAtk:compRel;
             detector_=envCoef*detector_+(1.0f-envCoef)*peak;
             const float over=detector_/std::fmax(compThreshold,1.0e-9f);
@@ -877,34 +882,28 @@ public:
                 driveTone=tone.driveToneClarityLow.run(driveTone);
                 driveTone=tone.driveToneClarityPresence.run(driveTone);
                 *samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix);
-            }
-            // Permanent, invisible valve-amplifier coloration remains after the
-            // user-controlled Drive / Warmth / Clarity / Circuit Mix stages.
-            for(int ch=0;ch<2;++ch)
+                // Circuit Mix includes the legacy fixed, low-level ADAA valve
+                // voicing as its final internal substage. This preserves the
+                // established transfer without adding a separate processor
+                // after the requested Circuit Mix -> Out Pan -> Output chain.
                 *samples[ch]=ch_[ch].tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_);
+            }
             // Rebuild L/R from the processed audio channels before output balance.
             xL=*samples[0];
             xR=*samples[1];
-            // Re-check the actual post-colour output. This final guard catches any
-            // inter-channel divergence introduced by downstream nonlinear memories;
-            // the user-facing Mono Compatibility stage above remains before Width.
-            monoOutputCorrPowerL_+=monoCorrelationAlpha*(xL*xL-monoOutputCorrPowerL_);
-            monoOutputCorrPowerR_+=monoCorrelationAlpha*(xR*xR-monoOutputCorrPowerR_);
-            monoOutputCorrCross_+=monoCorrelationAlpha*(xL*xR-monoOutputCorrCross_);
-            const bool outputMonoActive=monoOutputCorrPowerL_>1.0e-9f && monoOutputCorrPowerR_>1.0e-9f;
-            const float outputMonoDenom=std::sqrt(std::fmax(monoOutputCorrPowerL_*monoOutputCorrPowerR_,1.0e-20f));
-            const float outputMonoRho=outputMonoActive?finiteClamp(monoOutputCorrCross_/outputMonoDenom,-1.0f,1.0f,0.0f):0.0f;
-            const float outputMonoTarget=stratt::dsp::monoCompatibilityTarget(
-                monoMode,outputMonoRho,outputMonoActive,monoThreshold);
-            const float outputMonoSafety=stratt::dsp::smoothMonoSideGain(
-                monoOutputSafety_.v,outputMonoTarget,monoSafetyEngage,monoSafetyRelease);
-            monoOutputSafety_.snap(outputMonoSafety);
-            stratt::dsp::applyMonoSideGain(xL,xR,outputMonoSafety);
-            // Output balance is applied before the final master Output gain.
-            if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::monoFoldDown(xL,xR)*og;
+            // Output balance and independent channel-local colour histories can
+            // regenerate Side after the Imager. Apply the second half of Auto/Full
+            // protection here, without changing Mid or adding another detector.
+            xL*=oL;
+            xR*=oR;
+            if(monoMode>=0.5f) {
+                stratt::dsp::applyMonoSideGain(xL,xR,monoStageGain);
+            }
+            // The final master Output gain follows the mono-safe output balance.
+            if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(stratt::dsp::monoFoldDown(xL,xR)*og);
             else {
-                if(ctx.outputs[0]) ctx.outputs[0][i]=xL*oL*og;
-                if(ctx.outputs[1]) ctx.outputs[1][i]=xR*oR*og;
+                if(ctx.outputs[0]) ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);
+                if(ctx.outputs[1]) ctx.outputs[1][i]=stratt::dsp::finiteAudioOutput(xR*og);
                 for(int c=2;c<ctx.numOutputs;++c) if(ctx.outputs[c]) ctx.outputs[c][i]=0.0f;
             }
             }
@@ -947,7 +946,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1906;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1925;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
@@ -998,10 +997,9 @@ private:
     int phaseWait_[2]={0,0};
     bool phaseFallback_[2]={false,false};
     Smooth invertLR_,width_,correlation_,bassMonoFreq_;
-    Smooth monoCompatibility_,monoThreshold_,monoSafety_,monoOutputSafety_,correlationSafety_;
+    Smooth monoCompatibility_,monoThreshold_,monoSafety_,correlationSafety_;
     Smooth toneWarmth_,toneClarity_;
     float monoCorrPowerL_=0.0f, monoCorrPowerR_=0.0f, monoCorrCross_=0.0f;
-    float monoOutputCorrPowerL_=0.0f, monoOutputCorrPowerR_=0.0f, monoOutputCorrCross_=0.0f;
     Biquad bassMonoSideHp_;
     Biquad correlationDetectorHp_[2];
     float corrPowerL_=0.0f, corrPowerR_=0.0f, corrCross_=0.0f;

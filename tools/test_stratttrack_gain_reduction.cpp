@@ -411,7 +411,7 @@ void checkMonoCompatibilityFull()
     double phaseL=0.0,phaseR=0.73;
     const double twoPi=6.28318530717958647692;
     double maxDifference=0.0;
-    for(int block=0;block<400;++block) {
+    for(int block=0;block<600;++block) {
         for(int i=0;i<128;++i) {
             inL[i]=0.3f*static_cast<float>(std::sin(phaseL));
             inR[i]=0.2f*static_cast<float>(std::sin(phaseR));
@@ -423,7 +423,8 @@ void checkMonoCompatibilityFull()
         context.numInputs=2; context.numOutputs=2;
         context.numFrames=128; context.sampleRate=48000.0;
         plugin.process(context);
-        if(block>100) for(int i=0;i<128;++i) {
+        // Allow the fixed 3 Hz post-valve DC blocker to flush its channel-local history before comparing dual-mono outputs.
+        if(block>400) for(int i=0;i<128;++i) {
             if(!std::isfinite(outL[i])||!std::isfinite(outR[i])) {
                 std::fprintf(stderr,"Mono Compatibility Full produced non-finite output\\n");
                 std::exit(1);
