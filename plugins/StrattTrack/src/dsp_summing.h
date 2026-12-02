@@ -2,6 +2,7 @@
 // Products and the final two-term accumulation are evaluated in double precision;
 // the plugin's public audio bus remains 32-bit float.
 #pragma once
+#include <cmath>
 namespace stratt { namespace dsp {
 inline float sumProducts(float a,float gainA,float b,float gainB) {
  return static_cast<float>(static_cast<double>(a)*static_cast<double>(gainA)+static_cast<double>(b)*static_cast<double>(gainB));
