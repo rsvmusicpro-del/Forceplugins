@@ -1,3 +1,7 @@
+## StrattTrack 1.9.24 — finite-safe host output boundary
+
+A final finite-value guard now protects every host output channel, including mono fold-down, after the master gain. Finite programme samples pass through unchanged; NaN and positive/negative infinity are replaced with silence rather than being sent to the MPC host. This is a last-resort bus boundary and does not alter normal gain staging or the internal DSP signal flow. Regression tests cover finite values and all non-finite float classes.
+
 ## StrattTrack 1.9.23 — finite-safe M/S sample boundary
 
 The shared M/S matrix now contains non-finite channel samples locally (invalid samples become silence), treats a non-finite Side gain as transparent unity, and bounds the Side gain to the Imager's supported 0–200% range. Double-precision matrix arithmetic remains in place and the final float conversion is bounded to the representable float range. Valid in-range programme material is unchanged. Regression coverage includes NaN/Inf in either channel, invalid gain, and the maximum supported Width.
