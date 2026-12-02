@@ -103,7 +103,7 @@ assert all(control!="empty" for control in eq_page["controls"])
 assert ui["kit"]=="mpc-red"
 assert ui["style"]["background"]=="ff1e1d1e" and ui["style"]["accent"]=="ffd31145"
 assert ui["style"]["text"]=="ffffffff" and ui["style"]["muted"]=="ff85878a"
-assert all("background" not in page for page in ui["pages"])
+assert all(page.get("background")=="Fond.jpeg" for page in ui["pages"])
 filter_page=next(p for p in ui["pages"] if p["name"]=="EQ1")
 assert [x["param"] for x in filter_page["controls"] if isinstance(x,dict)]==["HP Freq","LP Freq","CS HP On","CS HP Freq","CS HP Ord","CS LP On","CS LP Freq","CS LP Ord","PT LF Freq","PT LF Boost","PT LF Atten","PT HF Freq","PT HF Boost","PT Bandwidth","PT HF Att","PT HF Atten"]
 assert len(filter_page["controls"])<=16
