@@ -1,4 +1,8 @@
-# StrattTrack 1.9.16
+# StrattTrack 1.9.17
+
+## 1.9.17 Pultec control labels
+
+Removed the redundant `PT` prefix from the eight Pultec control labels on EQ1. Parameter IDs, DSP processing, parameter order, ranges, defaults, presets, saved-state compatibility and Q-Link assignments are unchanged.
 
 ## 1.9.16 Dynamics Q-Link grouping
 
