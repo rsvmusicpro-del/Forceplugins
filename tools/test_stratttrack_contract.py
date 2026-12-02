@@ -918,13 +918,17 @@ for host_block in (32, 64, 96, 128, 192, 256, 512, 1024, 2048, 4096):
     assert sum(chunks) == host_block
     assert all(1 <= chunk <= 64 for chunk in chunks)
 
-# Full Mono must remain dual-mono after asymmetric output balance.
+# Full Mono must remain dual-mono after asymmetric output balance while
+# preserving the post-balance Mid (the mono fold-down reference).
+def full_mono_after_balance(left,right,out_l,out_r,side_gain):
+    balanced_l=left*out_l
+    balanced_r=right*out_r
+    mid=0.5*(balanced_l+balanced_r)
+    side=0.5*(balanced_l-balanced_r)*side_gain
+    return mid+side,mid-side,mid
 for left,right in ((0.8,-0.2),(0.1,0.9),(-0.7,-0.3)):
     for out_l,out_r in ((1.0,0.0),(0.9238795325,0.3826834324),(0.7071067812,1.0)):
-        balanced_l,balanced_r=left*out_l,right*out_r
-        mid=(balanced_l+balanced_r)*0.5
-        mono_l=mid
-        mono_r=mid
+        mono_l,mono_r,mid=full_mono_after_balance(left,right,out_l,out_r,0.0)
         assert abs(mono_l-mono_r)<1.0e-12
         assert abs((mono_l+mono_r)*0.5-mid)<1.0e-12
 # The Full-mode safety pass is deliberately repeated after channel-local colour
@@ -971,6 +975,7 @@ print("StrattTrack 20 kHz graphic-EQ centre preservation checks OK")
 # Out Pan is an output-balance control and must also affect a mono host fold-down.
 assert "if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::monoFoldDown(xL,xR)*og;" in src
 assert src.index("xL*=oL;") < src.index("if(monoMode>=1.5f)") < src.index("stratt::dsp::applyMonoSideGain(xL,xR,fullMonoOutputGain);") < src.index("monoFoldDown(xL,xR)")
+assert src.index("xL*=oL;") < src.index("xR*=oR;") < src.index("if(monoMode>=1.5f)") < src.index("ctx.outputs[0][i]=xL*og;")
 for pan in (-1.0,0.0,1.0):
     left_gain=math.cos(abs(pan)*math.pi/4.0) if pan>0 else 1.0
     right_gain=math.cos(abs(pan)*math.pi/4.0) if pan<0 else 1.0
