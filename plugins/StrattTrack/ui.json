@@ -11,7 +11,6 @@
     {
       "name": "Input",
       "controls": [
-        "empty",
         {
           "param": "Preamp",
           "widget": "knob"
@@ -20,22 +19,14 @@
           "param": "Phase L",
           "widget": "switch"
         },
-        "empty",
-        "empty",
         {
           "param": "Phase R",
           "widget": "switch"
         },
-        "empty",
-        "empty",
-        "empty",
         {
           "param": "Invert L-R",
           "widget": "switch"
         },
-        "empty",
-        "empty",
-        "empty",
         {
           "param": "Console Fader",
           "widget": "fader",
@@ -43,13 +34,21 @@
           "overlay": "knob"
         },
         "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
         "empty"
       ]
     },
     {
       "name": "Imager",
       "controls": [
-        "empty",
         {
           "param": "Pan L",
           "widget": "knob",
@@ -60,8 +59,6 @@
           "widget": "knob",
           "polarity": "bipolar"
         },
-        "empty",
-        "empty",
         {
           "param": "Bass Mono",
           "widget": "knob"
@@ -70,8 +67,6 @@
           "param": "Correlation",
           "widget": "knob"
         },
-        "empty",
-        "empty",
         {
           "param": "Mono Compatibility",
           "widget": "knob",
@@ -81,12 +76,17 @@
           "param": "Mono Threshold",
           "widget": "knob"
         },
-        "empty",
-        "empty",
         {
           "param": "Width",
           "widget": "knob"
         },
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
         "empty",
         "empty"
       ]
@@ -281,7 +281,6 @@
           "param": "Gate Attack",
           "widget": "knob"
         },
-        "empty",
         {
           "param": "Gate Hold",
           "widget": "knob"
@@ -290,13 +289,11 @@
           "param": "Gate Release",
           "widget": "knob"
         },
-        {
-          "param": "Comp Thresh",
-          "widget": "knob"
-        },
+        "empty",
+        "empty",
         "empty",
         {
-          "param": "Comp Mix",
+          "param": "Comp Thresh",
           "widget": "knob"
         },
         {
@@ -307,18 +304,21 @@
           "param": "Comp Attack",
           "widget": "knob"
         },
-        "empty",
         {
           "param": "Comp Release",
           "widget": "knob"
         },
         {
-          "param": "Comp GR",
-          "widget": "readout"
+          "param": "Comp Mix",
+          "widget": "knob"
         },
         {
           "param": "Comp Makeup",
           "widget": "knob"
+        },
+        {
+          "param": "Comp GR",
+          "widget": "readout"
         },
         "empty"
       ]
@@ -326,32 +326,32 @@
     {
       "name": "Coloration",
       "controls": [
-        "empty",
         {
           "param": "Drive",
           "widget": "knob"
         },
-        "empty",
-        "empty",
-        "empty",
         {
           "param": "Warmth",
           "widget": "knob"
         },
-        "empty",
-        "empty",
-        "empty",
         {
           "param": "Clarity",
           "widget": "knob"
         },
-        "empty",
-        "empty",
-        "empty",
         {
           "param": "Circuit Mix",
           "widget": "knob"
         },
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
         "empty",
         "empty"
       ]
@@ -359,19 +359,19 @@
     {
       "name": "Output",
       "controls": [
-        "empty",
         {
           "param": "Out Pan",
           "widget": "knob",
           "polarity": "bipolar"
         },
-        "empty",
-        "empty",
-        "empty",
         {
           "param": "Output",
           "widget": "knob"
         },
+        "empty",
+        "empty",
+        "empty",
+        "empty",
         "empty",
         "empty",
         "empty",
