@@ -118,6 +118,36 @@ int main()
         }
     }
 
+
+    // Output balance is downstream of the Imager and can recreate Side even
+    // from a mono source. The final Full-mode guard must collapse that Side
+    // without changing the post-balance Mid level.
+    {
+        const float balance = 0.5f;
+        float left = std::cos(balance * 3.14159265358979323846f * 0.25f);
+        float right = 1.0f;
+        const float expectedMid = 0.5f * (left + right);
+        assert(std::fabs(left - right) > 0.01f);
+        applyMonoSideGain(left, right, 0.0f);
+        assert(near(left, expectedMid));
+        assert(near(right, expectedMid));
+        assert(near(left - right, 0.0f));
+    }
+    // During the smoothed Full transition, partial Side reduction must still
+    // preserve the output-balance Mid component exactly.
+    {
+        const float balance = -0.65f;
+        for (float gain : {0.0f, 0.125f, 0.5f, 0.875f, 1.0f}) {
+            float left = 1.0f;
+            float right = std::cos(-balance * 3.14159265358979323846f * 0.25f);
+            const float mid = 0.5f * (left + right);
+            const float side = 0.5f * (left - right);
+            applyMonoSideGain(left, right, gain);
+            assert(near(0.5f * (left + right), mid));
+            assert(near(0.5f * (left - right), side * gain));
+        }
+    }
+
     std::puts("StrattTrack mono compatibility DSP checks OK");
     return 0;
 }

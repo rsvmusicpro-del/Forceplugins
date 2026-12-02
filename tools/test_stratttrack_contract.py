@@ -1025,6 +1025,10 @@ signal_stages = [
     "*samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix);",
     "*samples[ch]=ch_[ch].tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_);",
     "xL*=oL;",
+    "xR*=oR;",
+    "if(monoMode>=1.5f) {",
+    "stratt::dsp::applyMonoSideGain(xL,xR,fullMonoOutputGain);",
+    "if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::monoFoldDown(xL,xR)*og;",
     "ctx.outputs[0][i]=xL*og;"
 ]
 signal_stage_positions = [src.index(stage) for stage in signal_stages]
