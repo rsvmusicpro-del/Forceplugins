@@ -1,3 +1,9 @@
+## StrattTrack 1.9.7 — bounded Drive automation CPU cost
+
+- Cap adaptive five-point Gauss–Legendre refinement in the Drive/Circuit ADAA at depth three, reducing the worst-case quadrature work from 2,550 to 310 transfer evaluations per channel per input/Drive interval, including a zero-crossing split.
+- Retain the same rational transfer and steady-state analytic ADAA; verify automation accuracy against the independent high-resolution Simpson reference sweep at a 2e-6 absolute tolerance.
+- Preserve all parameter IDs/order, defaults, presets, MPC Sample mappings, UI, saved-state compatibility and latency.
+
 ## StrattTrack 1.9.6 — seven-page workflow and signal-chain correction
 
 - Reorganize the MPC interface into Input, Imager, EQ1, EQ2, Dynamics, Coloration and Output.
