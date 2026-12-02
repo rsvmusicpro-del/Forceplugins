@@ -42,6 +42,12 @@ int main()
     assert(near(normalizedCorrelation(-2.0f,1.0f,1.0f,1.0e-9f),-1.0f));
     assert(near(normalizedCorrelation(1.0f,0.0f,1.0f,1.0e-9f),0.0f));
     assert(near(normalizedCorrelation(1.0f,1.0e-12f,1.0f,1.0e-9f),0.0f));
+    // Mean-square powers are non-negative by definition; an invalid floor or
+    // negative channel power must never produce a plausible-looking rho.
+    assert(near(normalizedCorrelation(0.5f,1.0f,1.0f,-1.0f),0.0f));
+    assert(near(normalizedCorrelation(0.5f,-1.0f,-1.0f,-2.0f),0.0f));
+    assert(near(normalizedCorrelation(0.5f,0.0f,1.0f,0.0f),0.0f));
+    assert(near(normalizedCorrelation(-0.5f,1.0f,1.0f,0.0f),-0.5f));
     assert(near(normalizedCorrelation(std::numeric_limits<float>::quiet_NaN(),1.0f,1.0f,1.0e-9f),0.0f));
     assert(near(normalizedCorrelation(1.0f,std::numeric_limits<float>::infinity(),1.0f,1.0e-9f),0.0f));
 

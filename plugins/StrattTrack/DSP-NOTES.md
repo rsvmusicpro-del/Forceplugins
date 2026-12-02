@@ -1,3 +1,7 @@
+## StrattTrack 1.9.21 — correlation power-domain guard
+
+Normalized correlation is defined only for non-negative mean-square powers and a non-negative activity floor. The shared helper now fails neutral (rho = 0) for negative powers, zero/negative channel powers, or an invalid negative floor before forming the double-precision denominator. The live detector supplies positive EMA powers and a positive 1e-9 floor, so normal programme transfer, the activity threshold, smoothing, Side gain, Mid invariance, CPU path and parameter/state compatibility are unchanged. Independent regression vectors cover negative powers, invalid floors, zero power and the valid zero-floor boundary.
+
 ## StrattTrack 1.9.20 — shared normalized correlation
 
 The dedicated 20 ms Mono Compatibility estimator now calls `normalizedCorrelation()` rather than forming `sqrt(powerL * powerR)` in float. The shared helper promotes the product and division to double precision, rejects non-finite and below-floor windows, and clamps rho to [-1, +1]. This removes a duplicate estimator implementation and makes the general Correlation and Auto Mono Compatibility paths numerically consistent. No audible transfer is changed for ordinary bounded programme levels; detector time constants, thresholds, parameter/state identities, presets and latency remain unchanged. Regression vectors include very large finite powers whose float product would overflow, plus asymmetric power normalization.

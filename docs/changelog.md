@@ -1,3 +1,9 @@
+## StrattTrack 1.9.21 — reject invalid correlation power domains
+
+- Require non-negative activity floor and strictly positive L/R mean-square powers before normalized-correlation evaluation.
+- Return neutral correlation for invalid power-domain inputs; preserve the valid double-precision estimator and all live detector/audio settings.
+- Add regression vectors for negative powers, invalid floors, zero power and valid zero-floor operation.
+
 ## StrattTrack 1.9.20 — robust mono-correlation math
 
 - Route the 20 ms Auto Mono Compatibility detector through the shared normalized-correlation helper.

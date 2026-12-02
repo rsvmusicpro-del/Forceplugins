@@ -13,6 +13,7 @@ inline float normalizedCorrelation(float cross, float powerL, float powerR,
 {
     if (!std::isfinite(cross) || !std::isfinite(powerL) ||
         !std::isfinite(powerR) || !std::isfinite(minimumPower) ||
+        minimumPower < 0.0f || !(powerL > 0.0f) || !(powerR > 0.0f) ||
         !(powerL > minimumPower) || !(powerR > minimumPower))
         return 0.0f;
     const double denominator = std::sqrt(

@@ -1,8 +1,12 @@
+## StrattTrack 1.9.21 — strict correlation power-domain validation
+
+The shared normalized-correlation helper now rejects negative mean-square inputs and negative activity floors before evaluating the denominator. This enforces the physical domain of RMS power, while preserving the existing double-precision denominator, quiet-window behaviour, coefficient clamp, detector timing, all ordinary valid signal results, parameters, presets and routing.
+
 ## StrattTrack 1.9.20 — robust shared mono-correlation estimator
 
 The Auto Mono Compatibility detector now uses the same normalized-correlation helper as the general Correlation control. This keeps both estimators on one guarded double-precision denominator path, avoids float-product overflow for large finite channel powers, clamps the coefficient to its physical [-1, +1] range, and returns a neutral value for invalid or below-floor windows. The activity threshold, 20 ms detector window, protection curve, smoothing, audio routing, parameter IDs/order, presets and UI are unchanged.
 
-# StrattTrack 1.9.20
+# StrattTrack 1.9.21
 
 ## 1.9.18 UAD Pultec control naming
 
