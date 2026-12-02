@@ -1,4 +1,8 @@
-## StrattTrack 1.9.21 — strict correlation power-domain validation
+## StrattTrack 1.9.22 — bounded mono-side gain recovery
+
+The shared M/S safety-gain smoother now validates its state, target and attack/release coefficients before interpolation. Invalid state or target values fail toward neutral unity, invalid coefficients hold the current safe gain, and the result is constrained to [0, 1]. This prevents malformed detector state from propagating NaN, overshoot or unintended Side polarity into the output. Valid finite in-range operation is mathematically unchanged; the general Width control remains independent and may still widen Side above unity.
+
+## StrattTrack 1.9.22 — strict correlation power-domain validation
 
 The shared normalized-correlation helper now rejects negative mean-square inputs and negative activity floors before evaluating the denominator. This enforces the physical domain of RMS power, while preserving the existing double-precision denominator, quiet-window behaviour, coefficient clamp, detector timing, all ordinary valid signal results, parameters, presets and routing.
 

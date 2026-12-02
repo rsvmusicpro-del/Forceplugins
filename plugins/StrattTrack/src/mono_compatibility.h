@@ -65,8 +65,24 @@ inline float monoCompatibilityTarget(float mode, float correlation,
 inline float smoothMonoSideGain(float current, float target,
                                 float engageAlpha, float releaseAlpha)
 {
-    if (!(target < current)) return current + releaseAlpha * (target - current);
-    return current + engageAlpha * (target - current);
+    // This state is a gain, not an unrestricted M/S width value. Fail safely
+    // to unity on corrupted state/target and never let malformed coefficients
+    // inject NaN, overshoot, or an inverted Side polarity into the audio path.
+    if (!std::isfinite(current)) current = 1.0f;
+    if (!std::isfinite(target)) target = 1.0f;
+    if (!std::isfinite(engageAlpha)) engageAlpha = 0.0f;
+    if (!std::isfinite(releaseAlpha)) releaseAlpha = 0.0f;
+    if (current < 0.0f) current = 0.0f;
+    if (current > 1.0f) current = 1.0f;
+    if (target < 0.0f) target = 0.0f;
+    if (target > 1.0f) target = 1.0f;
+    if (engageAlpha < 0.0f) engageAlpha = 0.0f;
+    if (engageAlpha > 1.0f) engageAlpha = 1.0f;
+    if (releaseAlpha < 0.0f) releaseAlpha = 0.0f;
+    if (releaseAlpha > 1.0f) releaseAlpha = 1.0f;
+    const float alpha = target < current ? engageAlpha : releaseAlpha;
+    const float result = current + alpha * (target - current);
+    return std::isfinite(result) ? (result < 0.0f ? 0.0f : (result > 1.0f ? 1.0f : result)) : 1.0f;
 }
 
 inline void applyMonoSideGain(float& left, float& right, float sideGain)
