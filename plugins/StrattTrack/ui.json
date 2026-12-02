@@ -44,7 +44,8 @@
         },
         "empty",
         "empty"
-      ]
+      ],
+      "background": "Fond.jpeg"
     },
     {
       "name": "Imager",
@@ -89,7 +90,8 @@
         },
         "empty",
         "empty"
-      ]
+      ],
+      "background": "Fond.jpeg"
     },
     {
       "name": "EQ1",
@@ -163,7 +165,8 @@
           "param": "PT HF Atten",
           "widget": "knob"
         }
-      ]
+      ],
+      "background": "Fond.jpeg"
     },
     {
       "name": "EQ2",
@@ -264,7 +267,8 @@
           "polarity": "bipolar",
           "overlay": "knob"
         }
-      ]
+      ],
+      "background": "Fond.jpeg"
     },
     {
       "name": "Dynamics",
@@ -321,7 +325,8 @@
           "widget": "knob"
         },
         "empty"
-      ]
+      ],
+      "background": "Fond.jpeg"
     },
     {
       "name": "Coloration",
@@ -354,7 +359,8 @@
         },
         "empty",
         "empty"
-      ]
+      ],
+      "background": "Fond.jpeg"
     },
     {
       "name": "Output",
@@ -382,7 +388,8 @@
         "empty",
         "empty",
         "empty"
-      ]
+      ],
+      "background": "Fond.jpeg"
     }
   ]
 }
