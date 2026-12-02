@@ -135,6 +135,20 @@ filter_page=next(p for p in ui["pages"] if p["name"]=="Filters")
 assert [x["param"] for x in filter_page["controls"] if isinstance(x,dict)]==["HP Freq","LP Freq","CS HP On","CS HP Freq","CS HP Ord","CS LP On","CS LP Freq","CS LP Ord"]
 pultec_page=next(p for p in ui["pages"] if p["name"]=="EQ1")
 assert [x["param"] for x in pultec_page["controls"] if isinstance(x,dict)]==["Low Frequency","LF Boost","LF Attenuation","High Frequency","HF Boost","HF Bandwidth (Q)","HF Attenuation Frequency","HF Attenuation"]
+# Host-visible Pultec labels must stay aligned with the UI while parameter IDs remain stable.
+expected_pultec_host_labels = [
+    ("pt_lf_freq", "Low Frequency"),
+    ("pt_lf_boost", "LF Boost"),
+    ("pt_lf_atten", "LF Attenuation"),
+    ("pt_hf_freq", "High Frequency"),
+    ("pt_hf_boost", "HF Boost"),
+    ("pt_bandwidth", "HF Bandwidth (Q)"),
+    ("pt_hf_atten_freq", "HF Attenuation Frequency"),
+    ("pt_hf_atten", "HF Attenuation"),
+]
+for parameter_id, display_label in expected_pultec_host_labels:
+    pattern = r'addParam\(mpc::(?:float|choice)Param\("' + re.escape(parameter_id) + r'","' + re.escape(display_label) + r'"'
+    assert re.search(pattern, src), (parameter_id, display_label)
 assert len(filter_page["controls"])==16 and len(pultec_page["controls"])==16
 assert "CleansweepButterworth" in src and "csHp.set(sr_,csHp,csHpAppliedOrder)" in src and "csLp.set(sr_,csLp,csLpAppliedOrder)" in src
 assert "csHpOrderFade_.v>=0.9999f && ch_[0].csHp.order()!=csHpOrder" in src
