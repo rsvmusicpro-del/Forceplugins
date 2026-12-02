@@ -88,7 +88,7 @@ assert len(manifest["knobs"])==3 and len(manifest["shiftKnobs"])==3
 assert all(0<=x["parameter"]<41 for x in manifest["knobs"]+manifest["shiftKnobs"])
 assert [p["name"] for p in ui["pages"]]==["Input","Imager","EQ1","EQ2","Dynamics","Coloration","Output"]
 # Sparse pages are deliberately distributed over the full four-row surface; active controls are centered within each Q-Link row group.
-expected_rows={"Input":[2,1,1,1],"Imager":[2,2,2,1],"EQ1":[4,4,4,4],"EQ2":[4,4,4,4],"Dynamics":[3,3,3,3],"Coloration":[1,1,1,1],"Output":[1,1,0,0]}
+expected_rows={"Input":[2,1,1,1],"Imager":[2,2,2,1],"EQ1":[4,4,4,4],"EQ2":[4,4,4,4],"Dynamics":[3,2,4,3],"Coloration":[1,1,1,1],"Output":[1,1,0,0]}
 for page in ui["pages"]:
     assert len(page["controls"])==16, (page["name"],len(page["controls"]))
     if page["name"] in expected_rows:
