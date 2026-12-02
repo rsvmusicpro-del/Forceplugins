@@ -84,6 +84,7 @@ assert '#include "tube_colour.h"' in src
 assert "stratt::dsp::TubeColour tubeColour;" in src
 assert "const float nonlinearResidual=shaped-linearReference;" in src
 assert "return tubeColour.process(x,nonlinearResidual,pole,hfAlpha);" in src
+assert "tubeHfAlpha_=onePoleLowpassAlpha(sr_,std::fmin(18000.0f,0.45f*sr_));" in src
 assert "previousTubeDcOutput" not in src
 assert "flushDenormal" in (root.parents[1]/"framework"/"dsp"/"two_pole_filter.h").read_text()
 assert "flushDenormal" in (root/"src"/"cleansweep_cascade.h").read_text()
