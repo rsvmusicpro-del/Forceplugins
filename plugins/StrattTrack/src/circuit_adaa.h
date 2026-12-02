@@ -1,5 +1,6 @@
 // Antiderivative antialiasing for StrattTrack's Drive/Circuit saturator.
-// The static transfer preserves the established rational curve. Drive automation
+// The static transfer extends the rational curve with restrained Drive-scaled
+// even harmonics. Drive automation
 // is integrated over both the input and smoothed parameter trajectory.
 // Adaptive Gauss-Legendre integration bounds automation cost while retaining
 // accuracy for large signal/parameter excursions. The relative refinement threshold
