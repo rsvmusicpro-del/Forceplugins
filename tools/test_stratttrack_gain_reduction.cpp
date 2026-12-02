@@ -814,8 +814,9 @@ int main()
     plugin.effect_=&fakeEffect;
     plugin.host_=&telemetryHostCallback;
     plugin.prepare(48000.0, kFrames);
-    if (plugin.numParams() != 74 || plugin.param(kCompGR).automatable || !plugin.param(kCompGR).transient) {
-        std::fprintf(stderr, "Comp GR must remain non-automatable transient telemetry\n");
+    const mpc::Param& compGrParam=plugin.param(kCompGR);
+    if (plugin.numParams() != 74 || compGrParam.automatable || !compGrParam.transient) {
+        std::fprintf(stderr, "Comp GR telemetry contract: params=%d index=%d automatable=%d transient=%d\n", plugin.numParams(), kCompGR, compGrParam.automatable?1:0, compGrParam.transient?1:0);
         return 1;
     }
     if (plugin.get(kToneWarmth) != 0.0f || plugin.get(kToneClarity) != 0.0f) {
