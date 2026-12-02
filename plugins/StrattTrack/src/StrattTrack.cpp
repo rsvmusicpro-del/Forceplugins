@@ -1,9 +1,8 @@
 // StrattTrack — transparent SSL-style stereo channel strip for MPC / Force.
 // SPDX-License-Identifier: MIT
-// Signal flow: Airwindows Console7 input stage -> preamp -> L/R polarity -> dual input pan ->
-// HP/LP -> serial Cleansweep HP/LP -> Pulse Techniques EQP-1A curve model -> fixed 16-band graphic EQ -> gate ->
-// compressor -> user-controlled drive colour -> permanent invisible ADAA valve stage ->
-// Mono Compatibility -> output balance -> tone-neutral master Output gain.
+// Signal flow: preamp -> L/R polarity -> M/S invert -> Console7 fader -> dual input pan ->
+// Bass Mono -> Correlation -> Mono Compatibility -> Width -> HP/LP -> Cleansweep -> Pultec -> graphic EQ ->
+// gate -> compressor -> Drive -> Warmth -> Clarity -> Circuit Mix -> fixed ADAA valve stage -> output balance -> Output.
 //
 // All clean stages use linear gain and stable cookbook biquads. The Drive/Circuit
 // control affects only its own parallel colour path; the fixed valve stage is
@@ -329,6 +328,7 @@ struct Channel {
     mpc::dsp::TwoPoleButterworth lp{mpc::dsp::TwoPoleButterworth::Mode::Lowpass};
     Biquad graphic[16],ptHighBoost,ptLfInteraction;
     Biquad toneWarmthLow,toneWarmthHigh,toneClarityLow,toneClarityPresence;
+    Biquad driveToneWarmthLow,driveToneWarmthHigh,driveToneClarityLow,driveToneClarityPresence;
     stratt::dsp::Console7Channel console;
     stratt::dsp::CircuitAdaa circuit;
     stratt::dsp::CleansweepButterworth csHp{stratt::dsp::CleansweepButterworth::Mode::Highpass};
@@ -343,6 +343,7 @@ struct Channel {
     void reset(){console.reset();circuit.reset();hp.reset();lp.reset();csHp.reset();csHpOld.reset();csLp.reset();csLpOld.reset();for(int i=0;i<16;++i) graphic[i].reset();
         ptHighBoost.reset();ptLfInteraction.reset();
         toneWarmthLow.reset();toneWarmthHigh.reset();toneClarityLow.reset();toneClarityPresence.reset();
+        driveToneWarmthLow.reset();driveToneWarmthHigh.reset();driveToneClarityLow.reset();driveToneClarityPresence.reset();
         ptLowBoostState=ptLowAttenState=ptHighAttenState=0;
         previousTubeInput=previousTubeColor=previousTubeDcInput=previousTubeDcOutput=0.0f;
         hasPreviousTubeInput=false;}
@@ -568,8 +569,10 @@ public:
         toneWarmth_.snap(finiteClamp(get(kToneWarmth),0,100,0)*0.01f);
         toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f);
         monoSafety_.snap(1.0f);
+        monoOutputSafety_.snap(1.0f);
         correlationSafety_.snap(1.0f);
         monoCorrPowerL_=monoCorrPowerR_=monoCorrCross_=0.0f;
+        monoOutputCorrPowerL_=monoOutputCorrPowerR_=monoOutputCorrCross_=0.0f;
         bassMonoSideHp_.reset();
         bassMonoSideHp_.pass(sr_,bassMonoFreq_.v,true);
         for(int c=0;c<2;++c) {
@@ -613,11 +616,11 @@ public:
         const int csHpOrder=mpc::clamp(getInt(kCsHpOrder)+1,1,6);
         const int csLpOrder=mpc::clamp(getInt(kCsLpOrder)+1,1,6);
         const float correlationAlpha=1.0f-std::exp(-1.0f/(0.050f*sr_));
+        const float monoCorrelationAlpha=1.0f-std::exp(-1.0f/(0.020f*sr_));
         // Smooth the Side-gain target so the soft knee cannot flutter with programme correlation.
         const float correlationEngage=1.0f-std::exp(-1.0f/(0.008f*sr_));
         const float correlationRelease=1.0f-std::exp(-1.0f/(0.120f*sr_));
-        // Dedicated faster estimator for the final mono safeguard; keep the general Correlation control at 50 ms.
-        const float monoCorrelationAlpha=1.0f-std::exp(-1.0f/(0.020f*sr_));
+        // Dedicated faster Mono Compatibility estimator; its coefficient is declared above.
         // Engage mono protection in 5 ms; restore stereo width over 100 ms.
         // The asymmetric release prevents rapid image pumping around the Auto threshold.
         const float monoSafetyEngage=1.0f-std::exp(-1.0f/(0.005f*sr_));
@@ -723,6 +726,10 @@ public:
                 ch_[c].toneWarmthHigh.shelf(sr_,10000.0f,-1.25f*warmth,true);
                 ch_[c].toneClarityLow.bell(sr_,280.0f,0.75f,-1.5f*clarity);
                 ch_[c].toneClarityPresence.bell(sr_,3200.0f,0.80f,1.75f*clarity);
+                ch_[c].driveToneWarmthLow.shelf(sr_,180.0f,1.5f*warmth,false);
+                ch_[c].driveToneWarmthHigh.shelf(sr_,10000.0f,-1.25f*warmth,true);
+                ch_[c].driveToneClarityLow.bell(sr_,280.0f,0.75f,-1.5f*clarity);
+                ch_[c].driveToneClarityPresence.bell(sr_,3200.0f,0.80f,1.75f*clarity);
                 if(csHpOrderChanged) ch_[c].csHpOld=ch_[c].csHp;
                 if(csLpOrderChanged) ch_[c].csLpOld=ch_[c].csLp;
                 ch_[c].csHp.set(sr_,csHp,csHpAppliedOrder); ch_[c].csLp.set(sr_,csLp,csLpAppliedOrder);
@@ -741,23 +748,27 @@ public:
             const float consoleFader=consoleFader_.next(consoleTarget,consoleSmoothing);
             const float l=(ctx.inputs&&ctx.numInputs>0&&ctx.inputs[0])?ctx.inputs[0][i]:0.0f;
             const float r=(ctx.inputs&&ctx.numInputs>1&&ctx.inputs[1])?ctx.inputs[1][i]:0.0f;
-            const float consoleL=ch_[0].console.process(finiteClamp(l,-16,16,0),consoleFader);
-            const float consoleR=ch_[1].console.process(finiteClamp(r,-16,16,0),consoleFader);
-            const float a=applyPolarity(consoleL*pg,0,phaseTargetL);
-            const float b=applyPolarity(consoleR*pg,1,phaseTargetR);
-            float xL=stratt::dsp::sumProducts(a,ilL,b,irL), xR=stratt::dsp::sumProducts(a,ilR,b,irR);
-            // Exchange channel positions in the M/S domain: keep Mid invariant
-            // and smoothly reverse Side. This preserves mono level throughout the
-            // transition (unlike an equal-power L/R crossfade, which adds +3 dB
-            // to identical dual-mono signals at its midpoint).
-            const float swapMid=0.5f*(xL+xR);
-            const float swapSide=0.5f*(xL-xR)*swapSideGain;
-            stratt::dsp::decodeMidSide(swapMid,swapSide,xL,xR);
-            // 50 ms normalized correlation estimate; only sustained negative rho
-            // can trigger the optional side-channel safeguard.
-            // Estimate correlation only above the Bass Mono crossover. This keeps
-            // anti-phase sub/bass energy from needlessly narrowing wide, in-phase
-            // upper content; the bass Side is independently attenuated below cutoff.
+            const float phaseL=applyPolarity(finiteClamp(l,-16,16,0)*pg,0,phaseTargetL);
+            const float phaseR=applyPolarity(finiteClamp(r,-16,16,0)*pg,1,phaseTargetR);
+            // Invert L-R in M/S before the Console Fader and input pan. Mid is
+            // invariant and the Side sign transition remains smoothly click-safe.
+            const float swapMid=0.5f*(phaseL+phaseR);
+            const float swapSide=0.5f*(phaseL-phaseR)*swapSideGain;
+            float invertL=0.0f,invertR=0.0f;
+            stratt::dsp::decodeMidSide(swapMid,swapSide,invertL,invertR);
+            // Console Fader follows preamp, phase and M/S inversion, before input pan.
+            const float consoleL=ch_[0].console.process(invertL,consoleFader);
+            const float consoleR=ch_[1].console.process(invertR,consoleFader);
+            float xL=stratt::dsp::sumProducts(consoleL,ilL,consoleR,irL);
+            float xR=stratt::dsp::sumProducts(consoleL,ilR,consoleR,irR);
+            // Bass Mono is the first stereo-image operation: retain Mid and high-pass
+            // only Side, then decode before measuring the resulting correlation.
+            const float bassMid=0.5f*(xL+xR);
+            const float bassSide=0.5f*(xL-xR);
+            const float bassMonoSide=bassMonoSideHp_.run(bassSide);
+            stratt::dsp::decodeMidSide(bassMid,bassMonoSide,xL,xR);
+            // Correlation is measured after Bass Mono and above its crossover so
+            // low-frequency anti-phase content cannot narrow healthy upper width.
             const float corrL=correlationDetectorHp_[0].run(xL);
             const float corrR=correlationDetectorHp_[1].run(xR);
             corrPowerL_+=correlationAlpha*(corrL*corrL-corrPowerL_);
@@ -769,12 +780,24 @@ public:
             const float correlationSafety=stratt::dsp::smoothMonoSideGain(
                 correlationSafety_.v,correlationTarget,correlationEngage,correlationRelease);
             correlationSafety_.snap(correlationSafety);
-            // M/S matrix: Mid is the mono fold-down; Width scales existing Side only.
-            const float mid=0.5f*(xL+xR);
-            const float side=0.5f*(xL-xR);
-            const float bassMonoSide=bassMonoSideHp_.run(side);
-            const float shapedSide=bassMonoSide*width*correlationSafety;
-            stratt::dsp::decodeMidSide(mid,shapedSide,xL,xR);
+            // Keep the dedicated 20 ms Mono Compatibility estimator separate from
+            // the 50 ms general Correlation control, using post-Bass-Mono audio.
+            monoCorrPowerL_+=monoCorrelationAlpha*(corrL*corrL-monoCorrPowerL_);
+            monoCorrPowerR_+=monoCorrelationAlpha*(corrR*corrR-monoCorrPowerR_);
+            monoCorrCross_+=monoCorrelationAlpha*(corrL*corrR-monoCorrCross_);
+            const bool monoCorrActive=monoCorrPowerL_>1.0e-9f && monoCorrPowerR_>1.0e-9f;
+            const float monoDenom=std::sqrt(std::fmax(monoCorrPowerL_*monoCorrPowerR_,1.0e-20f));
+            const float monoRho=monoCorrActive?finiteClamp(monoCorrCross_/monoDenom,-1.0f,1.0f,0.0f):0.0f;
+            const float monoSafetyTarget=stratt::dsp::monoCompatibilityTarget(
+                monoMode,monoRho,monoCorrActive,monoThreshold);
+            const float monoSafety=stratt::dsp::smoothMonoSideGain(
+                monoSafety_.v,monoSafetyTarget,monoSafetyEngage,monoSafetyRelease);
+            monoSafety_.snap(monoSafety);
+            // Correlation safety -> Mono Compatibility -> Width on the live Side.
+            const float imageMid=0.5f*(xL+xR);
+            const float imageSide=0.5f*(xL-xR);
+            const float shapedSide=imageSide*correlationSafety*monoSafety*width;
+            stratt::dsp::decodeMidSide(imageMid,shapedSide,xL,xR);
             float *samples[2]={&xL,&xR};
             // Clean filtering and EQ precede the linked dynamics detector.
             for(int ch=0;ch<2;++ch) {
@@ -797,8 +820,6 @@ public:
                 x=s.ptLfInteraction.run(x); x=s.ptHighBoost.run(x);
                 s.ptHighAttenState+=ptHighAttenAlpha*(x-s.ptHighAttenState); x=s.ptHighAttenState+ptHighAttenGain*(x-s.ptHighAttenState);
                 for(int band=0;band<16;++band) x=s.graphic[band].run(x);
-                x=s.toneWarmthLow.run(x); x=s.toneWarmthHigh.run(x);
-                x=s.toneClarityLow.run(x); x=s.toneClarityPresence.run(x);
                 *samples[ch]=x;
             }
             // One linked-stereo dynamics detector/gain computer: both channels
@@ -838,31 +859,47 @@ public:
                 // Parallel/New-York blend affects compression only; gate remains active on both paths.
                 *samples[ch]=stratt::dsp::linearBlend(gated,compressed,compMix);
                 const float clean=*samples[ch];
-                // User-controlled drive colour remains a separate parallel stage.
-                // Its Mix=0 setting is exactly the clean dynamics signal.
-                float driveWet=clean;
-                if(mix>0.0f && drive>0.0f) driveWet=ch_[ch].circuit.process(clean,drive);
+                // Drive -> Warmth -> Clarity -> Circuit Mix. Keep parallel dry and
+                // driven tone paths so Circuit Mix=0 preserves independent tone
+                // controls while the blend remains after both tone stages.
+                float driven=clean;
+                if(mix>0.0f && drive>0.0f) driven=ch_[ch].circuit.process(clean,drive);
                 else ch_[ch].circuit.reset();
-                *samples[ch]=stratt::dsp::linearBlend(clean,driveWet,mix);
+                Channel &tone=ch_[ch];
+                float cleanTone=clean;
+                cleanTone=tone.toneWarmthLow.run(cleanTone);
+                cleanTone=tone.toneWarmthHigh.run(cleanTone);
+                cleanTone=tone.toneClarityLow.run(cleanTone);
+                cleanTone=tone.toneClarityPresence.run(cleanTone);
+                float driveTone=driven;
+                driveTone=tone.driveToneWarmthLow.run(driveTone);
+                driveTone=tone.driveToneWarmthHigh.run(driveTone);
+                driveTone=tone.driveToneClarityLow.run(driveTone);
+                driveTone=tone.driveToneClarityPresence.run(driveTone);
+                *samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix);
             }
-            // Permanent, invisible valve-amplifier coloration: independent of
-            // Circuit Mix, after all tone/dynamics stages and before final stereo safety.
-            // The same ADAA triode-inspired stage is used by StrattPultek.
+            // Permanent, invisible valve-amplifier coloration remains after the
+            // user-controlled Drive / Warmth / Clarity / Circuit Mix stages.
             for(int ch=0;ch<2;++ch)
                 *samples[ch]=ch_[ch].tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_);
-            // Mono Compatibility is the final stereo-image stage before output balance.
-            // Measure after the nonlinear valve stage so the safeguard reflects the actual output.
-            monoCorrPowerL_+=monoCorrelationAlpha*(xL*xL-monoCorrPowerL_);
-            monoCorrPowerR_+=monoCorrelationAlpha*(xR*xR-monoCorrPowerR_);
-            monoCorrCross_+=monoCorrelationAlpha*(xL*xR-monoCorrCross_);
-            const bool monoCorrActive=monoCorrPowerL_>1.0e-9f && monoCorrPowerR_>1.0e-9f;
-            const float monoDenom=std::sqrt(std::fmax(monoCorrPowerL_*monoCorrPowerR_,1.0e-20f));
-            const float monoRho=monoCorrActive?finiteClamp(monoCorrCross_/monoDenom,-1.0f,1.0f,0.0f):0.0f;
-            const float monoSafetyTarget=stratt::dsp::monoCompatibilityTarget(
-                monoMode,monoRho,monoCorrActive,monoThreshold);
-            const float monoSafety=stratt::dsp::smoothMonoSideGain(monoSafety_.v,monoSafetyTarget,monoSafetyEngage,monoSafetyRelease);
-            monoSafety_.snap(monoSafety);
-            stratt::dsp::applyMonoSideGain(xL,xR,monoSafety);
+            // Rebuild L/R from the processed audio channels before output balance.
+            xL=*samples[0];
+            xR=*samples[1];
+            // Re-check the actual post-colour output. This final guard catches any
+            // inter-channel divergence introduced by downstream nonlinear memories;
+            // the user-facing Mono Compatibility stage above remains before Width.
+            monoOutputCorrPowerL_+=monoCorrelationAlpha*(xL*xL-monoOutputCorrPowerL_);
+            monoOutputCorrPowerR_+=monoCorrelationAlpha*(xR*xR-monoOutputCorrPowerR_);
+            monoOutputCorrCross_+=monoCorrelationAlpha*(xL*xR-monoOutputCorrCross_);
+            const bool outputMonoActive=monoOutputCorrPowerL_>1.0e-9f && monoOutputCorrPowerR_>1.0e-9f;
+            const float outputMonoDenom=std::sqrt(std::fmax(monoOutputCorrPowerL_*monoOutputCorrPowerR_,1.0e-20f));
+            const float outputMonoRho=outputMonoActive?finiteClamp(monoOutputCorrCross_/outputMonoDenom,-1.0f,1.0f,0.0f):0.0f;
+            const float outputMonoTarget=stratt::dsp::monoCompatibilityTarget(
+                monoMode,outputMonoRho,outputMonoActive,monoThreshold);
+            const float outputMonoSafety=stratt::dsp::smoothMonoSideGain(
+                monoOutputSafety_.v,outputMonoTarget,monoSafetyEngage,monoSafetyRelease);
+            monoOutputSafety_.snap(outputMonoSafety);
+            stratt::dsp::applyMonoSideGain(xL,xR,outputMonoSafety);
             // Output balance is applied before the final master Output gain.
             if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::monoFoldDown(xL,xR)*og;
             else {
@@ -910,7 +947,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1905;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1906;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
@@ -961,9 +998,10 @@ private:
     int phaseWait_[2]={0,0};
     bool phaseFallback_[2]={false,false};
     Smooth invertLR_,width_,correlation_,bassMonoFreq_;
-    Smooth monoCompatibility_,monoThreshold_,monoSafety_,correlationSafety_;
+    Smooth monoCompatibility_,monoThreshold_,monoSafety_,monoOutputSafety_,correlationSafety_;
     Smooth toneWarmth_,toneClarity_;
     float monoCorrPowerL_=0.0f, monoCorrPowerR_=0.0f, monoCorrCross_=0.0f;
+    float monoOutputCorrPowerL_=0.0f, monoOutputCorrPowerR_=0.0f, monoOutputCorrCross_=0.0f;
     Biquad bassMonoSideHp_;
     Biquad correlationDetectorHp_[2];
     float corrPowerL_=0.0f, corrPowerR_=0.0f, corrCross_=0.0f;

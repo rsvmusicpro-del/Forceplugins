@@ -9,8 +9,9 @@
   },
   "pages": [
     {
-      "name": "INPUT",
+      "name": "Input",
       "controls": [
+        "empty",
         {
           "param": "Preamp",
           "widget": "knob"
@@ -19,15 +20,36 @@
           "param": "Phase L",
           "widget": "switch"
         },
+        "empty",
+        "empty",
         {
           "param": "Phase R",
           "widget": "switch"
         },
         "empty",
+        "empty",
+        "empty",
         {
           "param": "Invert L-R",
           "widget": "switch"
         },
+        "empty",
+        "empty",
+        "empty",
+        {
+          "param": "Console Fader",
+          "widget": "fader",
+          "polarity": "unipolar",
+          "overlay": "knob"
+        },
+        "empty",
+        "empty"
+      ]
+    },
+    {
+      "name": "Imager",
+      "controls": [
+        "empty",
         {
           "param": "Pan L",
           "widget": "knob",
@@ -39,37 +61,39 @@
           "polarity": "bipolar"
         },
         "empty",
+        "empty",
         {
-          "param": "Width",
+          "param": "Bass Mono",
           "widget": "knob"
         },
         {
           "param": "Correlation",
           "widget": "knob"
         },
+        "empty",
+        "empty",
         {
-          "param": "Bass Mono",
+          "param": "Mono Compatibility",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono Threshold",
           "widget": "knob"
         },
         "empty",
         "empty",
         {
-          "param": "Drive",
+          "param": "Width",
           "widget": "knob"
         },
-        {
-          "param": "Console Fader",
-          "widget": "fader",
-          "polarity": "unipolar",
-          "overlay": "knob"
-        },
+        "empty",
         "empty"
       ]
     },
     {
-      "name": "FILTERS",
+      "name": "EQ1",
       "controls": [
-        "empty",
         {
           "param": "HP Freq",
           "widget": "knob"
@@ -78,8 +102,6 @@
           "param": "LP Freq",
           "widget": "knob"
         },
-        "empty",
-        "empty",
         {
           "param": "CS HP On",
           "widget": "switch"
@@ -88,8 +110,6 @@
           "param": "CS HP Freq",
           "widget": "knob"
         },
-        "empty",
-        "empty",
         {
           "param": "CS HP Ord",
           "widget": "knob",
@@ -99,8 +119,6 @@
           "param": "CS LP On",
           "widget": "switch"
         },
-        "empty",
-        "empty",
         {
           "param": "CS LP Freq",
           "widget": "knob"
@@ -110,13 +128,6 @@
           "widget": "knob",
           "overlay": "menu"
         },
-        "empty"
-      ]
-    },
-    {
-      "name": "PULTEC",
-      "controls": [
-        "empty",
         {
           "param": "PT LF Freq",
           "widget": "knob",
@@ -126,8 +137,6 @@
           "param": "PT LF Boost",
           "widget": "knob"
         },
-        "empty",
-        "empty",
         {
           "param": "PT LF Atten",
           "widget": "knob"
@@ -137,8 +146,6 @@
           "widget": "knob",
           "overlay": "menu"
         },
-        "empty",
-        "empty",
         {
           "param": "PT HF Boost",
           "widget": "knob"
@@ -147,8 +154,6 @@
           "param": "PT Bandwidth",
           "widget": "knob"
         },
-        "empty",
-        "empty",
         {
           "param": "PT HF Att",
           "widget": "knob",
@@ -157,12 +162,11 @@
         {
           "param": "PT HF Atten",
           "widget": "knob"
-        },
-        "empty"
+        }
       ]
     },
     {
-      "name": "EQ",
+      "name": "EQ2",
       "controls": [
         {
           "param": "20 Hz",
@@ -263,7 +267,7 @@
       ]
     },
     {
-      "name": "DYNAMICS",
+      "name": "Dynamics",
       "controls": [
         {
           "param": "Gate Thresh",
@@ -277,11 +281,11 @@
           "param": "Gate Attack",
           "widget": "knob"
         },
+        "empty",
         {
           "param": "Gate Hold",
           "widget": "knob"
         },
-        "empty",
         {
           "param": "Gate Release",
           "widget": "knob"
@@ -320,34 +324,42 @@
       ]
     },
     {
-      "name": "OUTPUT",
+      "name": "Coloration",
       "controls": [
         "empty",
         {
-          "param": "Mono Compatibility",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mono Threshold",
+          "param": "Drive",
           "widget": "knob"
         },
         "empty",
         "empty",
-        {
-          "param": "Circuit Mix",
-          "widget": "knob"
-        },
+        "empty",
         {
           "param": "Warmth",
           "widget": "knob"
         },
         "empty",
         "empty",
+        "empty",
         {
           "param": "Clarity",
           "widget": "knob"
         },
+        "empty",
+        "empty",
+        "empty",
+        {
+          "param": "Circuit Mix",
+          "widget": "knob"
+        },
+        "empty",
+        "empty"
+      ]
+    },
+    {
+      "name": "Output",
+      "controls": [
+        "empty",
         {
           "param": "Out Pan",
           "widget": "knob",
@@ -355,10 +367,19 @@
         },
         "empty",
         "empty",
+        "empty",
         {
           "param": "Output",
           "widget": "knob"
         },
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
         "empty",
         "empty"
       ]

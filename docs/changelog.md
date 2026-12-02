@@ -1,3 +1,11 @@
+## StrattTrack 1.9.6 — seven-page workflow and signal-chain correction
+
+- Reorganize the MPC interface into Input, Imager, EQ1, EQ2, Dynamics, Coloration and Output.
+- Reorder the DSP to the requested chain, including Bass Mono → Correlation → Mono Compatibility → Width and Drive → Warmth → Clarity → Circuit Mix.
+- Apply stereo protection to the live M/S signal before Width and feed output balance from the fully processed audio channels.
+- Preserve all 73 parameter slots, IDs, ranges, defaults, programs, Q-Link mappings, saved-state layout and reported latency; bump plugin version to 1.9.6.
+- Update the static contract to enforce the seven-page layout and signal-stage ordering. Native/ARM build, host-simulator and hardware listening validation remain required before release.
+
 ## StrattTrack 1.9.4 — musical negative-correlation control
 
 - Replace the linear negative-rho Side reduction with a smooth soft knee: transparent through rho = -0.15, reaching selected maximum depth by rho = -0.90.
