@@ -42,10 +42,11 @@ assert "correlationDetectorHp_[c].pass(sr_,bassFreq,true)" in src
 assert "correlationDetectorHp_[0].run(xL)" in src and "correlationDetectorHp_[1].run(xR)" in src
 assert "stratt::dsp::normalizedCorrelation(" in src
 assert "correlationSafety_.snap(1.0f);" in src
-assert "const float shapedSide=imageSide*correlationSafety*fullMonoSideGain*width;" in src
-assert "const float fullMonoSideGain = monoMode >= 1.5f" in src
-assert src.count("std::sqrt(finiteClamp(monoSafety,0.0f,1.0f,1.0f))")==1
-assert "const float fullMonoSideGain = monoMode >= 1.5f" in src
+assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*width;" in src
+assert "stratt::dsp::monoCompatibilityStageGain(" in src
+assert "if(monoMode>=0.5f)" in src
+assert "applyMonoSideGain(xL,xR,monoStageGain)" in src
+assert "inline float monoCompatibilityStageGain(float mode, float target)" in (root/"src"/"mono_compatibility.h").read_text()
 mono=(root/"src"/"mono_compatibility.h").read_text()
 assert "inline float normalizedCorrelation(" in mono
 assert "const float kneeStart = 0.15f;" in mono and "const float kneeEnd = 0.90f;" in mono
