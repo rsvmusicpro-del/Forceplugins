@@ -671,7 +671,7 @@ public:
             const float ptHighAttenAlpha=onePoleLowpassAlpha(sr_,ptHfAttF);
             const float ptLowBoostGain=db(ptLfBoost), ptLowAttenGain=db(-ptLfAtten), ptHighAttenGain=db(-ptHfAtten);
             // Pulse Techniques describes the LF boost/cut interaction dip about one decade above the selected CPS corner.
-            // Keep the measured shelf split (sqrt(2)) and place the fitted interaction contour at that documented decade.
+            // Keep the measured shelf split (sqrt(2)) and place the fitted interaction contour at that documented decade; no control or state mapping changes.
             const float ptInteractionDb=(ptLfBoost>0 && ptLfAtten>0)?5.0f*(1.0f-std::exp(-std::fmin(ptLfBoost,ptLfAtten)/5.0f)):0.0f;
             const float ptHfQ=1.60f-1.15f*(ptBandwidth*0.01f);
             for(int c=0;c<2;++c) {
