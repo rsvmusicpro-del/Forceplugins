@@ -1,4 +1,7 @@
-# StrattTrack 1.9.6
+# StrattTrack 1.9.7
+
+## 1.9.7 bounded Drive automation cost
+The Drive/Circuit ADAA path keeps its existing rational transfer and input/Drive trajectory integration, but caps adaptive Gauss–Legendre refinement at three levels. The worst-case quadrature budget falls from 2,550 to 310 transfer evaluations per channel for a zero-crossing interval. The compiled regression continues to compare the full-range automation sweep against an independent high-resolution Simpson reference (2e-6 absolute tolerance). No parameter IDs/order, ranges, defaults, presets, Q-Link mappings, latency or steady-state transfer are changed.
 
 ## 1.9.6 seven-page workflow and ordered signal path
 The MPC interface is reorganized into seven focused pages: Input, Imager, EQ1, EQ2, Dynamics, Coloration and Output. The DSP chain now follows the requested order: Preamp → Phase L/R → Invert L-R → Console Fader → Pan L/R → Bass Mono → Correlation → Mono Compatibility / Mono Threshold → Width → HP/LP → Cleansweep → Pultec → 16-band Graphic EQ → Gate → Compressor → Drive → Warmth → Clarity → Circuit Mix → Out Pan → Output. Mono Compatibility is applied before Width on the live Mid/Side signal, with a final post-colour safety check for downstream nonlinear divergence; the final output bus is rebuilt from the fully processed channel samples before balance and master gain. Existing parameter IDs/order, ranges, defaults, presets, Q-Link mappings, latency and saved-state layout are preserved; plugin version is 1.9.6.

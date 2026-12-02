@@ -87,10 +87,10 @@ private:
         const double xa=x0+ta*dx, xb=x0+tb*dx;
         const double tolerance=1.0e-9*(tb-ta)*
             std::max(1.0,std::max(std::fabs(xa),std::fabs(xb)));
-        // At depth six, one interval evaluates at most 1,275 transfers: 1,270
+        // At depth three, one interval evaluates at most 155 transfers: 150
         // in recursive refinements plus its initial coarse estimate. A zero-crossing
-        // split can require two intervals, so the true worst case is 2,550 per channel.
-        if(depth>=6 || std::fabs(fine-coarse)<=tolerance) return fine;
+        // split can require two intervals, so the true worst case is 310 per channel.
+        if(depth>=3 || std::fabs(fine-coarse)<=tolerance) return fine;
         return adaptiveDriveSegment(x0,dx,d0,dd,ta,mid,left,depth+1)+
                adaptiveDriveSegment(x0,dx,d0,dd,mid,tb,right,depth+1);
     }
