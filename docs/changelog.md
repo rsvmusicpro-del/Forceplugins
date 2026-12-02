@@ -1,3 +1,11 @@
+## StrattTrack 1.9.30 — residual-only Velvet coloration
+
+- Correct the Velvet parallel blend to filter and add only the nonlinear saturation residual, rather than blending a low-passed copy of the entire programme; subtract the first-order ADAA identity midpoint so the colour path does not inherit linear phase/magnitude droop.
+- Preserve the clean signal's small-signal gain/phase response while retaining ADAA even harmonics, the 3 Hz DC servo, 13.5 kHz residual shading, smooth amount and exact 0% bypass.
+- Add a compiled C++ regression for neutral bypass, low-level clean-path invariance, harmonic generation, peak bounds, independent stereo state and non-finite recovery.
+- Preserve all historical parameter IDs/order, ranges, display precision, presets, Q-Link mappings, signal order, latency and UID S4X3.
+- Bump plugin and host-reported version to 1.9.30.
+
 ## StrattTrack 1.9.29 — Velvet warm-shaded coloration
 
 - Add an independently adjustable Velvet colour stage after the existing Drive/Warmth/Clarity/Circuit/valve coloration and before output balance.

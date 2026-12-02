@@ -1,3 +1,8 @@
+## StrattTrack 1.9.30 — residual-only Velvet coloration
+
+Velvet now filters and blends only the nonlinear saturation residual, not a low-passed copy of the entire programme. Its residual calculation also subtracts the matching first-order ADAA identity midpoint, preventing the antialiasing integrator's half-sample response from changing the clean signal. This preserves the clean signal's small-signal gain and phase response while retaining the 3 Hz residual DC servo, 13.5 kHz harmonic shading, independent stereo state, ADAA, smooth 0–100% control and exact 0% bypass. Parameter IDs/order, presets, Q-Link mappings, latency and the Coloration page remain unchanged.
+
+
 ## StrattTrack 1.9.29 — Velvet warm-shaded coloration
 
 Adds an independent **Velvet** control to the Coloration page. Its allocation-free, antiderivative-antialiased rational saturation adds restrained even harmonics; a DC servo removes the generated offset, and a 13.5 kHz one-pole softens the upper edge in a parallel blend. The amount is smoothed, stereo channels keep independent filter/DC memories, and 0% is an exact bypass. The effect is inspired by the subtlety, tone-colour and saturation families represented in Airwindows Collections; it is an original StrattTrack DSP design, not copied Airwindows code. The new parameter is appended after all existing IDs, defaults to 0, and is appended as neutral to both factory programs.

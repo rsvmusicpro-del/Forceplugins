@@ -13,6 +13,7 @@
 #include "dsp/two_pole_filter.h"
 #include "cleansweep_cascade.h"
 #include "circuit_adaa.h"
+#include "velvet_colour.h"
 #include "mono_compatibility.h"
 #include "dsp/airwindows_console7.h"
 #include "dsp_numerics.h"
@@ -331,7 +332,7 @@ struct Channel {
     Biquad driveToneWarmthLow,driveToneWarmthHigh,driveToneClarityLow,driveToneClarityPresence;
     stratt::dsp::Console7Channel console;
     stratt::dsp::CircuitAdaa circuit;
-    stratt::dsp::CircuitAdaa velvetCircuit;
+    stratt::dsp::VelvetColour velvet;
     stratt::dsp::CleansweepButterworth csHp{stratt::dsp::CleansweepButterworth::Mode::Highpass};
     stratt::dsp::CleansweepButterworth csHpOld{stratt::dsp::CleansweepButterworth::Mode::Highpass};
     stratt::dsp::CleansweepButterworth csLp{stratt::dsp::CleansweepButterworth::Mode::Lowpass};
@@ -341,14 +342,12 @@ struct Channel {
     bool hasPreviousTubeInput=false;
     float previousTubeColor=0.0f;
     float previousTubeDcInput=0.0f, previousTubeDcOutput=0.0f;
-    float velvetLowpass=0.0f,velvetDcInput=0.0f,velvetDcOutput=0.0f;
-    void reset(){console.reset();circuit.reset();velvetCircuit.reset();hp.reset();lp.reset();csHp.reset();csHpOld.reset();csLp.reset();csLpOld.reset();for(int i=0;i<16;++i) graphic[i].reset();
+    void reset(){console.reset();circuit.reset();velvet.reset();hp.reset();lp.reset();csHp.reset();csHpOld.reset();csLp.reset();csLpOld.reset();for(int i=0;i<16;++i) graphic[i].reset();
         ptHighBoost.reset();ptLfInteraction.reset();
         toneWarmthLow.reset();toneWarmthHigh.reset();toneClarityLow.reset();toneClarityPresence.reset();
         driveToneWarmthLow.reset();driveToneWarmthHigh.reset();driveToneClarityLow.reset();driveToneClarityPresence.reset();
         ptLowBoostState=ptLowAttenState=ptHighAttenState=0;
         previousTubeInput=previousTubeColor=previousTubeDcInput=previousTubeDcOutput=0.0f;
-        velvetLowpass=velvetDcInput=velvetDcOutput=0.0f;
         hasPreviousTubeInput=false;}
     float tubeStage(float x,float pole,float hfAlpha) {
         // Fail closed on corrupted upstream state and bound the ADAA input so
@@ -376,31 +375,7 @@ struct Channel {
         return stratt::dsp::flushDenormal(y);
     }
     float velvetStage(float x,float amount,float lowpassAlpha,float dcPole) {
-        if(!std::isfinite(x)) {
-            velvetCircuit.reset();
-            velvetLowpass=velvetDcInput=velvetDcOutput=0.0f;
-            return 0.0f;
-        }
-        amount=finiteClamp(amount,0.0f,1.0f,0.0f);
-        if(amount<=1.0e-6f) {
-            velvetCircuit.reset();
-            velvetLowpass=velvetDcInput=velvetDcOutput=0.0f;
-            return x;
-        }
-        // Reuse the independently tested analytic ADAA rational transfer at a
-        // deliberately low drive ceiling: gentle even harmonics without foldback.
-        // The separate CircuitAdaa state keeps this layer independent from Drive.
-        const float shaped=velvetCircuit.process(x,0.28f*amount);
-        const float dc=shaped-velvetDcInput+dcPole*velvetDcOutput;
-        velvetDcInput=stratt::dsp::flushDenormal(shaped);
-        velvetDcOutput=stratt::dsp::flushDenormal(dc);
-        velvetLowpass=stratt::dsp::flushDenormal(velvetLowpass+lowpassAlpha*(dc-velvetLowpass));
-        if(!std::isfinite(velvetLowpass)) {
-            velvetCircuit.reset();
-            velvetLowpass=velvetDcInput=velvetDcOutput=0.0f;
-            return 0.0f;
-        }
-        return x+(velvetLowpass-x)*(0.48f*amount);
+        return velvet.process(x,amount,lowpassAlpha,dcPole);
     }
 };
 inline float coeff(float ms,float sr) {
@@ -1001,7 +976,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1929;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1930;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
