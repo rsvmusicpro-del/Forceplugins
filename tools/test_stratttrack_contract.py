@@ -70,8 +70,8 @@ assert "previousDrive_" in circuit and "variableDriveAverage" in circuit
 assert "driveDelta" in circuit and "driveSegment" in circuit
 assert "adaptiveDriveSegment" in circuit and "depth>=3" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.9"
-assert "x.version=1909;" in src, "Host PluginInfo version must match manifest 1.9.8"
+assert manifest["version"]=="1.9.10"
+assert "x.version=1910;" in src, "Host PluginInfo version must match manifest 1.9.8"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -132,7 +132,7 @@ assert "z1=z2=0.0f;" in src and "active=false;" in src and "active=true;" in src
 assert "if(!active) return std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1909;" in src
+assert "x.version=1910;" in src
 assert len(ui["pages"])==8  # eight functional pages requested
 output_page=next(p for p in ui["pages"] if p["name"]=="Output")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
@@ -362,7 +362,7 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192000.0):
         assert 0.0 < alpha < 1.0
         assert cutoff < 0.5 * sample_rate
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
-assert "x.version=1909;" in src
+assert "x.version=1910;" in src
 assert "previousTubeDcInput=stratt::dsp::flushDenormal(voiced);" in src and "previousTubeDcOutput=stratt::dsp::flushDenormal(y);" in src
 assert src.index("*samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix)") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("ctx.outputs[0][i]=xL*oL*og;")
 r=math.exp(-2.0*math.pi*3.0/44100.0)
@@ -598,7 +598,7 @@ for sr in (44100,48000,96000):
     for _ in range(round(0.001*sr)):
         gain += alpha*(-1.0-gain)
     assert abs(gain-(-1.0+2.0*math.exp(-1.0)))<0.002
-assert "x.version=1909;" in src
+assert "x.version=1910;" in src
 assert "phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));" in src
 assert "phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);" in src
 assert "phaseWait_[channel]>=phaseWaitLimit_" in src
@@ -817,7 +817,7 @@ assert "Smooth toneWarmth_,toneClarity_;" in src
 assert src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert src.index("ch_[c].toneWarmthLow.shelf") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)")
 assert all(len(values.split(","))==73 for _,values in programs)
-assert "x.version=1909;" in src
+assert "x.version=1910;" in src
 assert "At 0% both paths are exactly neutral" in readme
 # Independent centre-gain targets for the RBJ peaking sections.
 for amount in (0.0,0.25,0.5,1.0):
@@ -936,3 +936,20 @@ assert "const float peak=std::fmax(std::fabs(xL),std::fabs(xR));" not in src
 post_eq_level=10.0**(-12.0/20.0)
 assert abs(post_eq_level-0.251188643150958)<1.0e-12 and post_eq_level<1.0
 print("StrattTrack post-EQ linked dynamics detector contract OK")
+
+
+# Preserve the nominal 20 kHz graphic-EQ centre at 44.1 kHz: the design path
+# and availability guard both use the same 0.49 * Fs Nyquist margin.
+assert "const float bandFrequency=finiteClamp(nominalFrequency,10.0f,sr_*0.49f,1000.0f);" in src
+assert "const float bandFrequency=finiteClamp(nominalFrequency,10.0f,sr_*0.45f,1000.0f);" not in src
+for sample_rate in (44100.0,48000.0,96000.0):
+    upper_design_limit=0.49*sample_rate
+    centre=min(20000.0,upper_design_limit)
+    available=20000.0<=upper_design_limit
+    if sample_rate>=20000.0/0.49:
+        assert available and centre==20000.0
+    else:
+        assert not available and centre==upper_design_limit
+assert min(20000.0,0.49*44100.0)==20000.0
+assert min(20000.0,0.45*44100.0)<20000.0
+print("StrattTrack 20 kHz graphic-EQ centre preservation checks OK")

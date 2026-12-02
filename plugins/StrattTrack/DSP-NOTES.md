@@ -438,3 +438,8 @@ The user-facing Mono Compatibility / Mono Threshold stage now runs only in the I
 ## StrattTrack 1.9.9 — detector tap correction
 
 Let the post-EQ stereo samples be \(x_L[n]\) and \(x_R[n]\). The linked detector input is now \(p[n]=\max(|x_L[n]|,|x_R[n]|)\), sampled after the full HP/LP → Cleansweep → Pultec → graphic-EQ cascade. Both Gate and Compressor use this same post-EQ peak, so their thresholds respond to actual programme level after tone shaping. This corrects the former stale-variable tap without changing the detector envelope equations, attack/release coefficients, gate hysteresis, compressor soft knee, or any parameter/state contract.
+
+
+## StrattTrack 1.9.10 — graphic-EQ Nyquist margin consistency
+
+The graphic-EQ centre clamp now uses \(f_{max}=0.49F_s\), matching both the explicit band-availability test and the RBJ bell designer. The former 0.45 \(F_s\) clamp was unnecessarily moving the nominal 20 kHz band to 19.845 kHz at 44.1 kHz even though 20 kHz is below the 0.49 \(F_s\) design limit. The corrected centre preserves the advertised frequency while retaining Nyquist headroom and the existing coefficient stability checks.

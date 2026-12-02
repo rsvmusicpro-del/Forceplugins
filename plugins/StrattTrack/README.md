@@ -225,3 +225,8 @@ The peaking-biquad design now normalizes coefficients in double precision and re
 ## StrattTrack 1.9.9 — post-EQ dynamics detection
 
 The linked Gate and Compressor now derive their shared peak detector from the actual signal after the serial HP/LP, Cleansweep, Pultec and 16-band graphic EQ stages. Previously, the audio was correctly filtered but the detector accidentally read the stale pre-filter/pre-EQ channel variables, so EQ cuts/boosts did not influence threshold decisions. The gain computer now follows the processed programme level, matching the documented signal path. Parameter IDs, ranges, smoothing times, presets, saved state and UI mappings are unchanged.
+
+
+## StrattTrack 1.9.10 — upper graphic-EQ centre accuracy
+
+Corrected the internal frequency clamp for the 16-band graphic EQ to use the same 0.49 × sample-rate design margin as its availability guard and stable biquad designer. At 44.1 kHz, the 20 kHz band is now centred at its nominal 20 kHz frequency instead of being silently shifted to 19.845 kHz. Bands above the representable 0.49 × Fs limit remain saved but are bypassed, as before. No parameter identity, range, state, preset or UI mapping changed.

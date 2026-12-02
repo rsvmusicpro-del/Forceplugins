@@ -318,3 +318,10 @@ Replaced the active four-band parametric EQ path and EQ-page controls with sixte
 - Corrected the linked Gate/Compressor detector tap to use the live stereo samples after HP/LP, Cleansweep, Pultec and the 16-band graphic EQ.
 - EQ and filter boosts/cuts now influence dynamics threshold decisions as expected by the documented serial signal flow.
 - Added a regression contract for detector placement and the post-EQ signal source. No parameter IDs, preset values, host mappings or saved project state changed.
+
+
+## StrattTrack 1.9.10 — graphic-EQ upper-band accuracy
+
+- Aligned the graphic-EQ frequency clamp with its 0.49 × Fs availability and biquad-stability limit.
+- The 20 kHz band now remains at 20 kHz at 44.1 kHz instead of being shifted down to 19.845 kHz.
+- Added regression checks for the nominal upper-band centre and the Nyquist-margin contract. No parameter IDs or saved-state data changed.
