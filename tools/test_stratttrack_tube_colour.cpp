@@ -6,7 +6,14 @@
 int main(){
  const double pi=3.14159265358979323846,sr=48000.0;
  const float pole=static_cast<float>(std::exp(-2*pi*3.0/sr));
- const float alpha=static_cast<float>(1.0-std::exp(-2*pi*18000.0/sr));
+ const auto exactAlpha=[](double rate,double cutoff){const double d=1.0-std::cos(2.0*pi*cutoff/rate);return std::sqrt(d*d+2.0*d)-d;};
+ const float alpha=static_cast<float>(exactAlpha(sr,18000.0));
+ for(double rate: {44100.0,48000.0,96000.0,192000.0,384000.0}){
+  const double cutoff=std::min(18000.0,0.45*rate),a=exactAlpha(rate,cutoff),w=2.0*pi*cutoff/rate;
+  const double denominator=std::sqrt(1.0+(1.0-a)*(1.0-a)-2.0*(1.0-a)*std::cos(w));
+  const double magnitude=a/denominator;
+  if(std::fabs(20.0*std::log10(magnitude)+3.01029995664)>1e-8)return 10;
+ }
  stratt::dsp::TubeColour transparent;
  for(int i=0;i<4096;++i){float x=static_cast<float>(.7*std::sin(2*pi*997*i/sr));if(transparent.process(x,0,pole,alpha)!=x)return 1;}
  stratt::dsp::TubeColour dc;
