@@ -767,7 +767,7 @@ for left,right in ((1.0,-1.0),(0.25,-0.75),(-0.3,0.8)):
 
 # Compressor gain-reduction telemetry is appended, non-automatable and visible in DYNAMICS.
 dynamics_page=next(page for page in ui["pages"] if page["name"]=="Dynamics")
-assert [x["param"] for x in dynamics_page["controls"] if isinstance(x,dict)]==["Gate Thresh","Gate Range","Gate Attack","Gate Hold","Gate Release","Comp Thresh","Comp Mix","Comp Ratio","Comp Attack","Comp Release","Comp GR","Comp Makeup"]
+assert [x["param"] for x in dynamics_page["controls"] if isinstance(x,dict)]==["Gate Thresh","Gate Range","Gate Attack","Gate Hold","Gate Release","Comp Thresh","Comp Ratio","Comp Attack","Comp Release","Comp Mix","Comp GR","Comp Makeup"]
 assert 'mpc::floatParam("comp_gr","Comp GR",0,60,0,"dB",1)' in src
 assert "compGr.automatable = false;" in src
 assert "compGrOut_.store(0.0f,std::memory_order_relaxed);" in src
