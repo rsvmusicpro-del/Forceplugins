@@ -325,3 +325,10 @@ Replaced the active four-band parametric EQ path and EQ-page controls with sixte
 - Aligned the graphic-EQ frequency clamp with its 0.49 × Fs availability and biquad-stability limit.
 - The 20 kHz band now remains at 20 kHz at 44.1 kHz instead of being shifted down to 19.845 kHz.
 - Added regression checks for the nominal upper-band centre and the Nyquist-margin contract. No parameter IDs or saved-state data changed.
+
+
+## StrattTrack 1.9.11 — Out Pan mono-host consistency
+
+- Applied the existing Out Pan balance gains before mono fold-down as well as stereo output.
+- Fixed the case where a one-output host ignored Out Pan completely.
+- Added regression checks for the mono output branch and balance transfer. No parameter/state contract changed.

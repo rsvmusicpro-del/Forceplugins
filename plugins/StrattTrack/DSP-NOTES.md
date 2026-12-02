@@ -443,3 +443,8 @@ Let the post-EQ stereo samples be \(x_L[n]\) and \(x_R[n]\). The linked detector
 ## StrattTrack 1.9.10 — graphic-EQ Nyquist margin consistency
 
 The graphic-EQ centre clamp now uses \(f_{max}=0.49F_s\), matching both the explicit band-availability test and the RBJ bell designer. The former 0.45 \(F_s\) clamp was unnecessarily moving the nominal 20 kHz band to 19.845 kHz at 44.1 kHz even though 20 kHz is below the 0.49 \(F_s\) design limit. The corrected centre preserves the advertised frequency while retaining Nyquist headroom and the existing coefficient stability checks.
+
+
+## StrattTrack 1.9.11 — mono output balance
+
+For a mono host output, the fold-down now uses \(y=(g_Lx_L+g_Rx_R)/2\), where \(g_L\) and \(g_R\) are the same Out Pan balance gains used by the stereo path. This makes the control consistent across host output configurations without changing its stereo law or the final master gain.

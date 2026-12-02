@@ -893,7 +893,7 @@ public:
                 stratt::dsp::applyMonoSideGain(xL,xR,monoSafety);
             }
             // Output balance is applied before the final master Output gain.
-            if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::monoFoldDown(xL,xR)*og;
+            if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::monoFoldDown(xL*oL,xR*oR)*og;
             else {
                 if(ctx.outputs[0]) ctx.outputs[0][i]=xL*oL*og;
                 if(ctx.outputs[1]) ctx.outputs[1][i]=xR*oR*og;

@@ -230,3 +230,8 @@ The linked Gate and Compressor now derive their shared peak detector from the ac
 ## StrattTrack 1.9.10 — upper graphic-EQ centre accuracy
 
 Corrected the internal frequency clamp for the 16-band graphic EQ to use the same 0.49 × sample-rate design margin as its availability guard and stable biquad designer. At 44.1 kHz, the 20 kHz band is now centred at its nominal 20 kHz frequency instead of being silently shifted to 19.845 kHz. Bands above the representable 0.49 × Fs limit remain saved but are bypassed, as before. No parameter identity, range, state, preset or UI mapping changed.
+
+
+## StrattTrack 1.9.11 — Out Pan on mono hosts
+
+The output-balance law is now applied before both stereo output and mono fold-down. Previously, a host exposing one output channel bypassed the Out Pan gains entirely, making the control ineffective in that host configuration. The stereo balance law and master Output gain are unchanged; parameter identity, range, presets and saved state remain compatible.
