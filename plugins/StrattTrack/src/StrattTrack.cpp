@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Signal flow: preamp -> L/R polarity -> M/S invert -> Console7 fader -> dual input pan ->
 // Bass Mono -> Correlation -> Mono Compatibility -> Width -> HP/LP -> Cleansweep -> Pultec -> graphic EQ ->
-// gate -> compressor -> Drive -> Warmth -> Clarity -> Circuit Mix (including its legacy valve voicing) -> Out Pan -> Output.
+// gate -> compressor -> Drive -> Warmth -> Clarity -> Circuit Mix (including its legacy valve voicing) -> Velvet -> Out Pan -> Output.
 //
 // All clean stages use linear gain and stable cookbook biquads. The Drive/Circuit
 // control affects only its parallel colour path; the fixed valve voicing
@@ -39,7 +39,7 @@ enum P {
     kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,
     kMonoCompatibility, kMonoThreshold,
     kGraphicEq01, kGraphicEq02, kGraphicEq03, kGraphicEq04, kGraphicEq05, kGraphicEq06, kGraphicEq07, kGraphicEq08,
-    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kCount
+    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kCount
 };
 static const float kGraphicEqFrequencies[16] = {20.0f,31.5f,50.0f,80.0f,125.0f,200.0f,315.0f,500.0f,800.0f,1250.0f,2000.0f,3150.0f,5000.0f,8000.0f,12500.0f,20000.0f};
 // Local fractional-octave widths derived from geometric midpoints between adjacent centres.
@@ -340,12 +340,14 @@ struct Channel {
     bool hasPreviousTubeInput=false;
     float previousTubeColor=0.0f;
     float previousTubeDcInput=0.0f, previousTubeDcOutput=0.0f;
+    float velvetLowpass=0.0f,velvetDcInput=0.0f,velvetDcOutput=0.0f;
     void reset(){console.reset();circuit.reset();hp.reset();lp.reset();csHp.reset();csHpOld.reset();csLp.reset();csLpOld.reset();for(int i=0;i<16;++i) graphic[i].reset();
         ptHighBoost.reset();ptLfInteraction.reset();
         toneWarmthLow.reset();toneWarmthHigh.reset();toneClarityLow.reset();toneClarityPresence.reset();
         driveToneWarmthLow.reset();driveToneWarmthHigh.reset();driveToneClarityLow.reset();driveToneClarityPresence.reset();
         ptLowBoostState=ptLowAttenState=ptHighAttenState=0;
         previousTubeInput=previousTubeColor=previousTubeDcInput=previousTubeDcOutput=0.0f;
+        velvetLowpass=velvetDcInput=velvetDcOutput=0.0f;
         hasPreviousTubeInput=false;}
     float tubeStage(float x,float pole,float hfAlpha) {
         // Fail closed on corrupted upstream state and bound the ADAA input so
@@ -371,6 +373,35 @@ struct Channel {
         previousTubeDcInput=stratt::dsp::flushDenormal(voiced);
         previousTubeDcOutput=stratt::dsp::flushDenormal(y);
         return stratt::dsp::flushDenormal(y);
+    }
+    float velvetStage(float x,float amount,float lowpassAlpha,float dcPole) {
+        if(!std::isfinite(x)) {
+            velvetLowpass=velvetDcInput=velvetDcOutput=0.0f;
+            return 0.0f;
+        }
+        amount=finiteClamp(amount,0.0f,1.0f,0.0f);
+        if(amount<=1.0e-6f) {
+            velvetLowpass=velvetDcInput=velvetDcOutput=0.0f;
+            return x;
+        }
+        // A restrained, level-neutral rational saturator with a small even-harmonic
+        // asymmetry. The DC servo removes its offset; a parallel 13.5 kHz pole
+        // gently rounds the top, giving a warm, softly shaded finish.
+        const float drive=1.0f+1.25f*amount;
+        const float driven=mpc::clamp(x,-8.0f,8.0f)*drive;
+        const float magnitude=std::fabs(driven);
+        const float biased=driven+(0.035f*amount*driven*driven)/(1.0f+0.25f*magnitude);
+        const float square=biased*biased;
+        const float shaped=(biased*(1.0f+0.12f*square)/(1.0f+0.42f*square))/drive;
+        const float dc=shaped-velvetDcInput+dcPole*velvetDcOutput;
+        velvetDcInput=stratt::dsp::flushDenormal(shaped);
+        velvetDcOutput=stratt::dsp::flushDenormal(dc);
+        velvetLowpass=stratt::dsp::flushDenormal(velvetLowpass+lowpassAlpha*(dc-velvetLowpass));
+        if(!std::isfinite(velvetLowpass)) {
+            velvetLowpass=velvetDcInput=velvetDcOutput=0.0f;
+            return 0.0f;
+        }
+        return x+(velvetLowpass-x)*(0.48f*amount);
     }
 };
 inline float coeff(float ms,float sr) {
@@ -498,8 +529,10 @@ public:
         // Appended controls preserve every historical parameter index and host mapping.
         addParam(mpc::floatParam("gate_hold","Gate Hold",0,250,40,"ms",2));
         addParam(mpc::floatParam("comp_mix","Comp Mix",0,100,100,"%",2));
-        addProgram("Clean", {0, 0, 0, 0, 0, -100, 100, 20, 22000, 100, 0, 400, 0, 1, 2500, 0, 1, 12000, 0, -80, 60, 1, 120, 0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100});
-        addProgram("Vocal", {0, 0, 0, 0, 0, -100, 100, 80, 18000, 120, 1, 350, -2, 1.2f, 3200, 2, 1.1f, 12000, 1, -45, 35, 1, 100, -18, 3, 8, 90, 2, 12, 25, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100});
+        // Appended Airwindows-inspired subtle warm/shaded colour; zero is a true bypass.
+        addParam(mpc::floatParam("velvet_color","Velvet",0,100,0,"%",2));
+        addProgram("Clean", {0, 0, 0, 0, 0, -100, 100, 20, 22000, 100, 0, 400, 0, 1, 2500, 0, 1, 12000, 0, -80, 60, 1, 120, 0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100, 0});
+        addProgram("Vocal", {0, 0, 0, 0, 0, -100, 100, 80, 18000, 120, 1, 350, -2, 1.2f, 3200, 2, 1.1f, 12000, 1, -45, 35, 1, 100, -18, 3, 8, 90, 2, 12, 25, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100, 0});
     }
     // Host-facing text formatter; called by the UI, not the real-time audio callback.
     bool formatValue(int index,float plainValue,std::string& out) override {
@@ -513,6 +546,7 @@ public:
         sr_=(std::isfinite(sr)&&sr>=8000.0&&sr<=384000.0)?static_cast<float>(sr):44100.0f;
         valveDcCoef_=std::exp(-2.0f*kPi*3.0f/sr_);
         tubeHfAlpha_=1.0f-std::exp(-2.0f*kPi*std::fmin(18000.0f,0.45f*sr_)/sr_);
+        velvetHfAlpha_=onePoleLowpassAlpha(sr_,13500.0f);
         phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));
         phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);
         for(auto &c:ch_) c.console.prepare(sr_);
@@ -568,6 +602,7 @@ public:
         monoThreshold_.snap(finiteClamp(get(kMonoThreshold),0,100,50)*0.01f);
         toneWarmth_.snap(finiteClamp(get(kToneWarmth),0,100,0)*0.01f);
         toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f);
+        velvetColor_.snap(finiteClamp(get(kVelvetColor),0,100,0)*0.01f);
         toneCoefficientsValid_=false;
         monoSafety_.snap(1.0f);
         correlationSafety_.snap(1.0f);
@@ -710,6 +745,7 @@ public:
             // low-mid masking while adding a broad presence lift. Both are neutral at 0.
             const float warmth=toneWarmth_.next(finiteClamp(get(kToneWarmth),0,100,0)*0.01f,filterSmooth);
             const float clarity=toneClarity_.next(finiteClamp(get(kToneClarity),0,100,0)*0.01f,filterSmooth);
+            const float velvetColor=velvetColor_.next(finiteClamp(get(kVelvetColor),0,100,0)*0.01f,filterSmooth);
             // Tone coloration coefficients depend only on the smoothed controls and
             // sample rate. Rebuild them only when a control actually moves; keep the
             // per-channel filter memories untouched between coefficient updates.
@@ -906,6 +942,7 @@ public:
                 // established transfer without adding a separate processor
                 // after the requested Circuit Mix -> Out Pan -> Output chain.
                 *samples[ch]=ch_[ch].tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_);
+                *samples[ch]=ch_[ch].velvetStage(*samples[ch],velvetColor,velvetHfAlpha_,valveDcCoef_);
             }
             // Rebuild L/R from the processed audio channels before output balance.
             xL=*samples[0];
@@ -965,7 +1002,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1928;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1929;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
@@ -1017,7 +1054,7 @@ private:
     bool phaseFallback_[2]={false,false};
     Smooth invertLR_,width_,correlation_,bassMonoFreq_;
     Smooth monoCompatibility_,monoThreshold_,monoSafety_,correlationSafety_;
-    Smooth toneWarmth_,toneClarity_;
+    Smooth toneWarmth_,toneClarity_,velvetColor_;
     float toneWarmthCached_=0.0f,toneClarityCached_=0.0f;
     bool toneCoefficientsValid_=false;
     float monoCorrPowerL_=0.0f, monoCorrPowerR_=0.0f, monoCorrCross_=0.0f;
@@ -1035,6 +1072,7 @@ private:
     float compRatioCached_=-1.0f;
     float valveDcCoef_=0.999572f;
     float tubeHfAlpha_=0.923f;
+    float velvetHfAlpha_=0.85f;
     float phaseFallbackAlpha_=0.022420575f;
     int phaseWaitLimit_=882;
 };

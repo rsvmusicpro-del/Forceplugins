@@ -1,3 +1,11 @@
+## StrattTrack 1.9.29 — Velvet warm-shaded coloration
+
+- Add an independently adjustable Velvet colour stage after the existing Drive/Warmth/Clarity/Circuit/valve coloration and before output balance.
+- Use level-neutral rational soft saturation with restrained even harmonics, a 3 Hz DC servo, and a parallel 13.5 kHz top-softening pole.
+- Smooth the new 0–100% control; exact 0% bypass; independent stereo state; no added latency or audio-thread allocation.
+- Append the new parameter after all historical IDs and add neutral values to factory programs; add it to the Coloration page.
+- Bump plugin and host-reported version to 1.9.29.
+
 ## StrattTrack 1.9.28 — cached Coloration coefficient design
 
 - Cache Warmth/Clarity RBJ shelf and bell coefficients against the smoothed control values; skip redundant coefficient design on unchanged 64-frame blocks.

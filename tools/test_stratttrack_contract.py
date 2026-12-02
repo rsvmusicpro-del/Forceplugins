@@ -93,8 +93,8 @@ assert "0.055*d*base*base" in circuit
 assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.28"
-assert "x.version=1928;" in src, "Host PluginInfo version must match manifest 1.9.28"
+assert manifest["version"]=="1.9.29"
+assert "x.version=1929;" in src, "Host PluginInfo version must match manifest 1.9.28"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -117,7 +117,7 @@ expected_page_controls = {
     "Filters": ["HP Freq", "LP Freq", "CS HP On", "CS HP Freq", "CS HP Ord", "CS LP On", "CS LP Freq", "CS LP Ord"],
     "EQ1": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
     "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp Mix", "Comp GR", "Comp Makeup"],
-    "Coloration": ["Drive", "Warmth", "Clarity", "Circuit Mix"],
+    "Coloration": ["Drive", "Warmth", "Clarity", "Circuit Mix", "Velvet"],
     "Output": ["Out Pan", "Output"],
 }
 for page in ui["pages"]:
@@ -126,7 +126,7 @@ for page in ui["pages"]:
         assert visible == expected_page_controls[page["name"]], (page["name"], visible)
 assert ui["qlinkGroups"] == "rows"
 # Sparse pages are deliberately distributed over the full four-row surface; active controls are centered within each Q-Link row group.
-expected_rows={"Input":[1,2,1,1],"Imager":[2,2,2,1],"Filters":[2,3,3,0],"EQ1":[2,2,2,2],"EQ2":[4,4,4,4],"Dynamics":[4,1,4,3],"Coloration":[4,0,0,0],"Output":[0,2,0,0]}
+expected_rows={"Input":[1,2,1,1],"Imager":[2,2,2,1],"Filters":[2,3,3,0],"EQ1":[2,2,2,2],"EQ2":[4,4,4,4],"Dynamics":[4,1,4,3],"Coloration":[4,1,0,0],"Output":[0,2,0,0]}
 for page in ui["pages"]:
     assert len(page["controls"])==16, (page["name"],len(page["controls"]))
     if page["name"] in expected_rows:
@@ -190,7 +190,7 @@ output_page=next(p for p in ui["pages"] if p["name"]=="Output")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
 assert all(sum(1 for page in ui["pages"] for control in page["controls"] if isinstance(control,dict) and control.get("param")==name)==1 for name in ("Output","Out Pan","Comp GR","Gate Hold","Comp Mix"))
 assert not any(isinstance(control,dict) and control.get("param")=="Fader" for page in ui["pages"] for control in page["controls"])
-assert len(re.findall(r"addParam\(",src))==73
+assert len(re.findall(r"addParam\(",src))==74
 parameter_ids=[]
 for line in src.splitlines():
     if "addParam(legacyInput)" in line:
@@ -211,7 +211,7 @@ assert parameter_ids==[
     "bass_mono","cs_hp_on","cs_hp_freq","cs_hp_order","cs_lp_on","cs_lp_freq","cs_lp_order",
     "mono_compatibility","mono_threshold",
     "eq_20","eq_31_5","eq_50","eq_80","eq_125","eq_200","eq_315","eq_500",
-    "eq_800","eq_1250","eq_2000","eq_3150","eq_5000","eq_8000","eq_12500","eq_20000","comp_gr","tone_warmth","tone_clarity","gate_hold","comp_mix"
+    "eq_800","eq_1250","eq_2000","eq_3150","eq_5000","eq_8000","eq_12500","eq_20000","comp_gr","tone_warmth","tone_clarity","gate_hold","comp_mix","velvet_color"
 ], "Parameter IDs/order are a serialized host-state contract"
 programs=re.findall(r'addProgram\("([^"]+)",\s*\{([^}]*)\}\)',src)
 assert programs and all(len(values.split(","))==len(parameter_ids) for _,values in programs), "Preset values must match the parameter count"
@@ -1141,3 +1141,29 @@ assert signal_stage_positions == sorted(signal_stage_positions), (
     "Drive -> Warmth -> Clarity -> Circuit Mix -> Out Pan -> Output"
 )
 print("StrattTrack requested end-to-end DSP signal order checks OK")
+
+# Velvet: original Airwindows-inspired subtle colour. Verify small-signal unity,
+# even-harmonic asymmetry, finite bounded behaviour and the top-softening pole.
+def velvet_transfer(sample, amount):
+    amount=max(0.0,min(1.0,amount))
+    drive=1.0+1.25*amount
+    driven=max(-8.0,min(8.0,sample))*drive
+    biased=driven+(0.035*amount*driven*driven)/(1.0+0.25*abs(driven))
+    square=biased*biased
+    return (biased*(1.0+0.12*square)/(1.0+0.42*square))/drive
+
+assert velvet_transfer(0.0,1.0)==0.0
+assert abs((velvet_transfer(1.0e-5,1.0)-velvet_transfer(-1.0e-5,1.0))/2.0e-5-1.0)<1.0e-4
+assert velvet_transfer(0.5,1.0)+velvet_transfer(-0.5,1.0)>0.0
+assert velvet_transfer(1.0,1.0)<1.0 and velvet_transfer(-1.0,1.0)>-1.0
+for sample in [i/16.0 for i in range(-128,129)]:
+    assert math.isfinite(velvet_transfer(sample,1.0))
+for sample_rate in (44100.0,48000.0,96000.0,192000.0):
+    cutoff=13500.0
+    d=1.0-math.cos(2.0*math.pi*cutoff/sample_rate)
+    alpha=math.sqrt(d*d+2.0*d)-d
+    magnitude=alpha/math.sqrt(alpha*alpha+2.0*(1.0-alpha)*d)
+    assert abs(magnitude-1.0/math.sqrt(2.0))<1.0e-12
+assert "return x+(velvetLowpass-x)*(0.48f*amount);" in src
+print("StrattTrack Velvet harmonic, boundedness and exact 13.5 kHz pole checks OK")
+
