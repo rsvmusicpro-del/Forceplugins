@@ -448,3 +448,8 @@ The graphic-EQ centre clamp now uses \(f_{max}=0.49F_s\), matching both the expl
 ## StrattTrack 1.9.11 — mono output balance
 
 For a mono host output, the fold-down now uses \(y=(g_Lx_L+g_Rx_R)/2\), where \(g_L\) and \(g_R\) are the same Out Pan balance gains used by the stereo path. This makes the control consistent across host output configurations without changing its stereo law or the final master gain.
+
+
+## StrattTrack 1.9.12 — Pultec upper attenuation frequency
+
+The one-pole splitter coefficient \(\alpha=\sqrt{d^2+2d}-d\), \(d=1-\cos(2\pi f_c/F_s)\), is stable for the extended \(f_c\le0.49F_s\) range and preserves the exact −3.0103 dB low-pass corner. At 44.1 kHz, the Pultec's 20 kHz high-attenuation choice therefore stays at 20 kHz rather than being clipped to 0.45 \(F_s\). The upper bound remains below Nyquist and the response regression covers all supported sample-rate boundaries.

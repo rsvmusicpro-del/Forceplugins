@@ -235,3 +235,8 @@ Corrected the internal frequency clamp for the 16-band graphic EQ to use the sam
 ## StrattTrack 1.9.11 — Out Pan on mono hosts
 
 The output-balance law is now applied before both stereo output and mono fold-down. Previously, a host exposing one output channel bypassed the Out Pan gains entirely, making the control ineffective in that host configuration. The stereo balance law and master Output gain are unchanged; parameter identity, range, presets and saved state remain compatible.
+
+
+## StrattTrack 1.9.12 — Pultec 20 kHz attenuation corner
+
+The exact digital one-pole shelf splitter now accepts a 0.49 × Fs corner, matching the graphic-EQ upper-band design margin. This keeps the selectable 20 kHz Pultec high-attenuation turnover at 20 kHz at a 44.1 kHz host rate instead of clamping it to 19.845 kHz. The closed-form coefficient still places the one-pole low-pass at exactly −3.0103 dB at its applied corner; coefficient stability and all low-frequency choices remain unchanged.

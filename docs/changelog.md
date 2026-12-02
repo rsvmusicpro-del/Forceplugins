@@ -332,3 +332,10 @@ Replaced the active four-band parametric EQ path and EQ-page controls with sixte
 - Applied the existing Out Pan balance gains before mono fold-down as well as stereo output.
 - Fixed the case where a one-output host ignored Out Pan completely.
 - Added regression checks for the mono output branch and balance transfer. No parameter/state contract changed.
+
+
+## StrattTrack 1.9.12 — Pultec upper-band corner accuracy
+
+- Extended the exact one-pole Pultec shelf-split design limit from 0.45 × Fs to 0.49 × Fs.
+- Preserved the 20 kHz high-attenuation corner at 44.1 kHz while retaining the exact digital −3.0103 dB splitter response.
+- Updated the independent sample-rate response checks. No parameter IDs, values, presets or saved state changed.

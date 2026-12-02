@@ -63,7 +63,7 @@ inline float finiteClamp(float x,float lo,float hi,float fallback) {
  inline float onePoleLowpassAlpha(float sampleRate,float cutoff) {
      if(!std::isfinite(sampleRate)||sampleRate<=0.0f) return 0.0f;
      const double sr=sampleRate;
-     const double fc=finiteClamp(cutoff,0.0f,sampleRate*0.45f,0.0f);
+     const double fc=finiteClamp(cutoff,0.0f,sampleRate*0.49f,0.0f);
      const double omega=2.0*static_cast<double>(kPi)*fc/sr;
      const double d=1.0-std::cos(omega);
      const double alpha=std::sqrt(d*d+2.0*d)-d;
