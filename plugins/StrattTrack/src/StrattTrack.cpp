@@ -761,12 +761,14 @@ public:
             }
             if(csHpOrderChanged) csHpOrderFade_.snap(0.0f);
             if(csLpOrderChanged) csLpOrderFade_.snap(0.0f);
+            const bool csHpEnabledTarget=getBool(kCsHpEnable);
+            const bool csLpEnabledTarget=getBool(kCsLpEnable);
             const int blockEnd=blockStart+blockFrames;
             for(int i=blockStart;i<blockEnd;++i) {
             const float og=output_.next(outGain,sampleSmooth);
             const float pg=preamp_.next(preampGain,sampleSmooth);
-            const float csHpMix=csHpEnable_.next(getBool(kCsHpEnable)?1.0f:0.0f,sampleSmooth);
-            const float csLpMix=csLpEnable_.next(getBool(kCsLpEnable)?1.0f:0.0f,sampleSmooth);
+            const float csHpMix=csHpEnable_.next(csHpEnabledTarget?1.0f:0.0f,sampleSmooth);
+            const float csLpMix=csLpEnable_.next(csLpEnabledTarget?1.0f:0.0f,sampleSmooth);
             const float csHpOrderMix=csHpOrderFade_.next(1.0f,sampleSmooth);
             const float csLpOrderMix=csLpOrderFade_.next(1.0f,sampleSmooth);
             const float mix=circuitMix_.next(cmix,sampleSmooth);
@@ -974,7 +976,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1931;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1932;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {

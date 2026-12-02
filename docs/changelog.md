@@ -1,3 +1,10 @@
+## StrattTrack 1.9.32 — block-rate Cleansweep parameter snapshots
+
+- Read the HP and LP enable parameters once per 64-frame control chunk instead of performing two atomic reads for every audio sample.
+- Preserve the existing per-sample 10 ms smoothing, filter coefficients, transition behaviour, parameter IDs/order, presets, saved state and latency.
+- Add a static DSP-contract regression that rejects per-sample reads of these enable parameters.
+- Bump plugin and host-reported version to 1.9.32.
+
 ## StrattTrack 1.9.31 — transparent hybrid-triode Valve voicing
 
 - Move the Valve DC servo and HF shade entirely onto the nonlinear harmonic residual; preserve the original dry programme path.
