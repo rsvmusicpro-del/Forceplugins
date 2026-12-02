@@ -220,3 +220,8 @@ The shared Airwindows Console7 input stage flushes recursive biquad and ADAA-his
 ## Numerical stability update (1.5.2)
 
 The peaking-biquad design now normalizes coefficients in double precision and rejects non-finite or non-Schur-stable denominator coefficients before they reach the audio state; a rejected update retains the last valid filter. Adaptive bandwidth-to-Q conversion and bell coefficient design use double-precision intermediates, reducing rounding sensitivity in the upper bands near Nyquist. No parameters, parameter order, presets, filter topology, or nominal frequency centres change.
+
+
+## StrattTrack 1.9.9 — post-EQ dynamics detection
+
+The linked Gate and Compressor now derive their shared peak detector from the actual signal after the serial HP/LP, Cleansweep, Pultec and 16-band graphic EQ stages. Previously, the audio was correctly filtered but the detector accidentally read the stale pre-filter/pre-EQ channel variables, so EQ cuts/boosts did not influence threshold decisions. The gain computer now follows the processed programme level, matching the documented signal path. Parameter IDs, ranges, smoothing times, presets, saved state and UI mappings are unchanged.

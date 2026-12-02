@@ -822,7 +822,8 @@ public:
             }
             // One linked-stereo dynamics detector/gain computer: both channels
             // receive exactly the same gain reduction and gate envelope.
-            const float peak=std::fmax(std::fabs(xL),std::fabs(xR));
+            // Gate and compressor detectors follow the actual post-filter / post-EQ programme signal.
+            const float peak=std::fmax(std::fabs(*samples[0]),std::fabs(*samples[1]));
             const float envCoef=peak>detector_?compAtk:compRel;
             detector_=envCoef*detector_+(1.0f-envCoef)*peak;
             const float over=detector_/std::fmax(compThreshold,1.0e-9f);

@@ -311,3 +311,10 @@ Key 61, Key 37, Force (32-bit) and MPC Live III, MPC XL and later (64-bit).
 ## StrattTrack 1.4.0 — fixed 16-band graphic EQ
 
 Replaced the active four-band parametric EQ path and EQ-page controls with sixteen fixed-frequency stereo-linked graphic bands (20 Hz–20 kHz, ±12 dB, constant-Q bell filters). Existing EQ parameter slots remain inert at their original indices for saved-session/automation compatibility; sixteen gain-only parameters are appended. Minimum-phase IIR, 10 ms smoothing and 64-frame coefficient refresh avoid linear-phase latency and audio-thread allocation. Research and provenance: `plugins/StrattTrack/GRAPHIC-EQ-RESEARCH.md`.
+
+
+## StrattTrack 1.9.9 — post-EQ dynamics detector
+
+- Corrected the linked Gate/Compressor detector tap to use the live stereo samples after HP/LP, Cleansweep, Pultec and the 16-band graphic EQ.
+- EQ and filter boosts/cuts now influence dynamics threshold decisions as expected by the documented serial signal flow.
+- Added a regression contract for detector placement and the post-EQ signal source. No parameter IDs, preset values, host mappings or saved project state changed.
