@@ -337,6 +337,7 @@ void checkFullPathStress()
         plugin.set(kMonoThreshold,40.0f);
         plugin.set(kToneWarmth,100.0f);
         plugin.set(kToneClarity,100.0f);
+        plugin.set(kVelvetColor,100.0f);
         for(int band=0;band<16;++band)
             plugin.set(kGraphicEq01+band,(band&1)?-12.0f:12.0f);
         plugin.prepare(sr,blockFrames);
@@ -358,6 +359,7 @@ void checkFullPathStress()
                 plugin.set(kMonoCompatibility,alternate?0.0f:1.0f);
                 plugin.set(kToneWarmth,alternate?0.0f:100.0f);
                 plugin.set(kToneClarity,alternate?100.0f:0.0f);
+                plugin.set(kVelvetColor,alternate?0.0f:100.0f);
                 plugin.set(kCompThresh,alternate?-18.0f:-30.0f);
                 plugin.set(kCompRatio,alternate?3.0f:18.0f);
                 plugin.set(kCsHpFreq,alternate?30.0f:250.0f);
@@ -812,7 +814,7 @@ int main()
     plugin.effect_=&fakeEffect;
     plugin.host_=&telemetryHostCallback;
     plugin.prepare(48000.0, kFrames);
-    if (plugin.numParams() != 73 || plugin.param(kCompGR).automatable || !plugin.param(kCompGR).transient) {
+    if (plugin.numParams() != 74 || plugin.param(kCompGR).automatable || !plugin.param(kCompGR).transient) {
         std::fprintf(stderr, "Comp GR must remain non-automatable transient telemetry\n");
         return 1;
     }
@@ -879,6 +881,6 @@ int main()
         std::fprintf(stderr, "Comp GR reset must clear telemetry\n");
         return 1;
     }
-    std::puts("StrattTrack live telemetry and full-path Warmth/Clarity audio regressions OK");
+    std::puts("StrattTrack live telemetry and full-path Warmth/Clarity/Velvet audio regressions OK");
     return 0;
 }
