@@ -407,7 +407,7 @@ assert "integrateShortTubeInterval(lo,hi)/(hi-lo)" in src
 assert "if(ax<=1.0/kMediumMuScale && ap<=1.0/kMediumMuScale)" in src
 assert "midpoint+eta*(midpoint*midpoint+d2/12.0)" in src
 assert "residualLowpass_=flushDenormal(residualLowpass_+hfAlpha*(acResidual-residualLowpass_));" in (root/"src"/"tube_colour.h").read_text()
-assert "tubeHfAlpha_=1.0f-std::exp(-2.0f*kPi*std::fmin(18000.0f,0.45f*sr_)/sr_);" in src
+assert "tubeHfAlpha_=onePoleLowpassAlpha(sr_,std::fmin(18000.0f,0.45f*sr_));" in src
 assert "ptHighAttenAlpha=onePoleLowpassAlpha(sr_,ptHfAttF)" in src
 # The fixed nonlinear-residual and Pultec HF smoothing poles must remain below
 # Nyquist even at the plugin's documented 8 kHz lower preparation boundary.
