@@ -446,14 +446,14 @@ public:
         addParam(mpc::floatParam("circuit_mix","Circuit Mix",0,100,0,"%",2));
         addParam(mpc::floatParam("out_pan","Out Pan",-100,100,0,"%",3));
         // Pulse Techniques EQP-1A controls appended after the original stable IDs.
-        addParam(mpc::choiceParam("pt_lf_freq","PT LF Freq",{"20","30","60","100"},2));
-        addParam(mpc::floatParam("pt_lf_boost","PT LF Boost",0,13.5f,0,"dB",2));
-        addParam(mpc::floatParam("pt_lf_atten","PT LF Atten",0,17.5f,0,"dB",2));
-        addParam(mpc::choiceParam("pt_hf_freq","PT HF Freq",{"3k","4k","5k","8k","10k","12k","16k"},2));
-        addParam(mpc::floatParam("pt_hf_boost","PT HF Boost",0,18,0,"dB",2));
-        addParam(mpc::floatParam("pt_bandwidth","PT Bandwidth",0,100,50,"%",2));
-        addParam(mpc::choiceParam("pt_hf_atten_freq","PT HF Att",{"5k","10k","20k"},1));
-        addParam(mpc::floatParam("pt_hf_atten","PT HF Atten",0,16,0,"dB",2));
+        addParam(mpc::choiceParam("pt_lf_freq","LF Freq",{"20","30","60","100"},2));
+        addParam(mpc::floatParam("pt_lf_boost","LF Boost",0,13.5f,0,"dB",2));
+        addParam(mpc::floatParam("pt_lf_atten","LF Atten",0,17.5f,0,"dB",2));
+        addParam(mpc::choiceParam("pt_hf_freq","HF Freq",{"3k","4k","5k","8k","10k","12k","16k"},2));
+        addParam(mpc::floatParam("pt_hf_boost","HF Boost",0,18,0,"dB",2));
+        addParam(mpc::floatParam("pt_bandwidth","Bandwidth",0,100,50,"%",2));
+        addParam(mpc::choiceParam("pt_hf_atten_freq","HF Att",{"5k","10k","20k"},1));
+        addParam(mpc::floatParam("pt_hf_atten","HF Atten",0,16,0,"dB",2));
         addParam(mpc::floatParam("console_fader","Console Fader",0,1,0.772f,"",4));
         // Appended controls preserve every existing parameter ID and index.
         addParam(mpc::boolParam("invert_lr","Invert L-R",false));
@@ -950,7 +950,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1916;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1917;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
