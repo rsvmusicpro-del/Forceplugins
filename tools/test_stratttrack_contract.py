@@ -78,10 +78,10 @@ readme=(root/"README.md").read_text()
 assert "\\n" not in readme, "README contains literal escaped newlines instead of Markdown line breaks"
 assert "\\n" not in notes, "DSP notes contain literal escaped newlines instead of Markdown line breaks"
 assert "\\n" not in (root.parents[1]/"docs"/"changelog.md").read_text(), "changelog contains literal escaped newlines"
-assert "the fixed, low-level ADAA valve stage remains active independently" in readme
+assert "its legacy low-level ADAA valve voicing remains active internally" in readme
 assert "Bass Mono → Correlation → Mono Compatibility / Mono Threshold → Width" in readme
-assert "the user-facing mono protection now acts once, at its specified Imager position before Width" in readme
-assert "The fixed ADAA valve stage remains after Circuit Mix" in notes
+assert "The Auto mono-protection decision acts at its specified Imager position before Width" in readme
+assert "The legacy fixed, low-level ADAA valve voicing is implemented as Circuit Mix's final internal substage" in notes
 assert "complete nonlinear path is parallel-blended, so 0% is true clean bypass" not in notes
 assert manifest["uid"]=="S4X3" and manifest["numInputs"]==2 and manifest["numOutputs"]==2
 assert len(manifest["knobs"])==3 and len(manifest["shiftKnobs"])==3
@@ -364,7 +364,8 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192000.0):
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
 assert "x.version=1912;" in src
 assert "previousTubeDcInput=stratt::dsp::flushDenormal(voiced);" in src and "previousTubeDcOutput=stratt::dsp::flushDenormal(y);" in src
-assert src.index("*samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix)") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("ctx.outputs[0][i]=xL*oL*og;")
+assert "Circuit Mix -> fixed ADAA valve stage -> output balance" not in src
+assert src.index("*samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix)") < src.index("Circuit Mix includes the legacy fixed, low-level ADAA valve") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("ctx.outputs[0][i]=xL*oL*og;")
 r=math.exp(-2.0*math.pi*3.0/44100.0)
 y, x_prev = 0.0, 0.0
 for _ in range(100000):

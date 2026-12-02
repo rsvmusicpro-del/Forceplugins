@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: MIT
 // Signal flow: preamp -> L/R polarity -> M/S invert -> Console7 fader -> dual input pan ->
 // Bass Mono -> Correlation -> Mono Compatibility -> Width -> HP/LP -> Cleansweep -> Pultec -> graphic EQ ->
-// gate -> compressor -> Drive -> Warmth -> Clarity -> Circuit Mix -> fixed ADAA valve stage -> output balance -> Output.
+// gate -> compressor -> Drive -> Warmth -> Clarity -> Circuit Mix (including its legacy valve voicing) -> Out Pan -> Output.
 //
 // All clean stages use linear gain and stable cookbook biquads. The Drive/Circuit
-// control affects only its own parallel colour path; the fixed valve stage is
-// separate, permanently active, and has no parameter or UI mapping.
+// control affects only its parallel colour path; the fixed valve voicing
+// remains parameter-free and is implemented internally by Circuit Mix.
 // No allocation, locks, I/O or per-sample transcendental functions occur in process().
 
 #include "mpc_plugin.h"
@@ -876,11 +876,12 @@ public:
                 driveTone=tone.driveToneClarityLow.run(driveTone);
                 driveTone=tone.driveToneClarityPresence.run(driveTone);
                 *samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix);
-            }
-            // Permanent, invisible valve-amplifier coloration remains after the
-            // user-controlled Drive / Warmth / Clarity / Circuit Mix stages.
-            for(int ch=0;ch<2;++ch)
+                // Circuit Mix includes the legacy fixed, low-level ADAA valve
+                // voicing as its final internal substage. This preserves the
+                // established transfer without adding a separate processor
+                // after the requested Circuit Mix -> Out Pan -> Output chain.
                 *samples[ch]=ch_[ch].tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_);
+            }
             // Rebuild L/R from the processed audio channels before output balance.
             xL=*samples[0];
             xR=*samples[1];
