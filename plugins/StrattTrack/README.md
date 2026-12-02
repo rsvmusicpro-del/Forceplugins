@@ -1,3 +1,7 @@
+## StrattTrack 1.9.33 — full-band covariance guard for Width
+
+The Width ceiling now uses a dedicated 50 ms covariance estimator on the complete post-Bass-Mono L/R signal, matching the spectrum to which Width is applied. The separate high-passed correlation detector remains unchanged, so low-frequency anti-phase content does not unnecessarily narrow healthy upper-band width. This closes a cross-band gap where correlated upper content could authorize expansion that worsened residual low-frequency anti-correlation. Expansion is held at unity until valid broadband detector energy is available; narrowing and 100% Width remain immediate. No new parameters, allocation, latency, preset/state changes or Q-Link changes are introduced.
+
 ## StrattTrack 1.9.32 — block-rate Cleansweep parameter snapshots
 
 The HP/LP enable switches are now read once per 64-frame DSP control chunk and reused by the sample loop. This removes two atomic parameter reads per audio sample while preserving the existing 10 ms enable smoothing, filter transfer, automation response to within one internal chunk, parameter IDs/order, presets, saved-state compatibility, latency and audio output. No filter coefficients or sound-shaping curves change.

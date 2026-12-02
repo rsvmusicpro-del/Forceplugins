@@ -40,6 +40,17 @@ int main()
     assert(near(monoSafeWidthGain(2.0f,1.0f,1.0f,-0.5f,1.0e-9f),1.0f));
     assert(near(monoSafeWidthGain(2.0f,1.0f,1.0f,0.0f,1.0e-9f),1.0f));
     assert(near(monoSafeWidthGain(2.0f,1.0f,1.0f,-1.0f,1.0e-9f),1.0f));
+    // Cross-band regression: 80 Hz anti-phase Side survives the finite-slope
+    // Bass Mono filter, while 1 kHz Mid dominates the HP-only correlation view.
+    // The full-band covariance is already negative, so expansion must remain
+    // unity and must not make that existing negative covariance worse.
+    const float hpOnlyGain=monoSafeWidthGain(2.0f,0.05369662f,0.05369662f,0.03628483f,1.0e-9f);
+    const float fullBandGain=monoSafeWidthGain(2.0f,0.09778149f,0.09778149f,-0.00778149f,1.0e-9f);
+    assert(near(hpOnlyGain,2.0f));
+    assert(near(fullBandGain,1.0f));
+    const double inputCovariance=-0.00778149;
+    const double outputCovariance=0.045-fullBandGain*fullBandGain*0.05278149;
+    assert(outputCovariance>=inputCovariance-1.0e-8);
     assert(near(monoSafeWidthGain(2.0f,4.0f,1.0f,1.0f,1.0e-9f),std::sqrt(7.0/3.0),2.0e-6f));
     assert(near(monoSafeWidthGain(2.0f,1.0f,1.0f,0.0f,2.0f),2.0f));
     assert(near(monoSafeWidthGain(2.0f,0.0f,1.0f,0.0f,1.0e-9f),2.0f));

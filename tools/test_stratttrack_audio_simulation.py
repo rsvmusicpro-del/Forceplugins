@@ -41,6 +41,40 @@ def side_gain(left: float, right: float, gain: float) -> tuple[float, float]:
     return mid + side, mid - side
 
 
+def covariance_width_gain(requested: float, power_l: float, power_r: float,
+                           cross: float, floor: float = 1.0e-9) -> float:
+    if requested <= 1.0:
+        return requested
+    if not all(math.isfinite(v) for v in (requested, power_l, power_r, cross, floor)):
+        return 1.0
+    if floor < 0.0 or power_l < 0.0 or power_r < 0.0:
+        return 1.0
+    if power_l <= floor or power_r <= floor:
+        return requested
+    mid_power = 0.25 * (power_l + power_r + 2.0 * cross)
+    side_power = 0.25 * (power_l + power_r - 2.0 * cross)
+    if mid_power < 0.0 or side_power < 0.0 or mid_power <= floor:
+        return 1.0
+    if side_power <= floor:
+        return requested
+    maximum = math.sqrt(mid_power / side_power)
+    return min(requested, max(1.0, min(2.0, maximum)))
+
+
+def biquad_highpass_magnitude(frequency: float, cutoff: float,
+                              sample_rate: float) -> float:
+    q = 1.0 / math.sqrt(2.0)
+    w0 = 2.0 * math.pi * cutoff / sample_rate
+    c, s = math.cos(w0), math.sin(w0)
+    alpha = s / (2.0 * q)
+    b0, b1, b2 = (1.0 + c) * 0.5, -(1.0 + c), (1.0 + c) * 0.5
+    a0, a1, a2 = 1.0 + alpha, -2.0 * c, 1.0 - alpha
+    w = 2.0 * math.pi * frequency / sample_rate
+    z = complex(math.cos(-w), math.sin(-w))
+    return abs((b0 + b1 * z + b2 * z * z) /
+               (a0 + a1 * z + a2 * z * z))
+
+
 def rms(values: list[float]) -> float:
     return math.sqrt(sum(x * x for x in values) / max(1, len(values)))
 
@@ -209,6 +243,38 @@ def main() -> None:
                 assert metrics["rho_output"] > 0.99
             reports.append({"sample_rate": sr, **metrics})
         write_wav(args.out_dir / f"StrattTrack-math-{sr}Hz.wav", sr, rendered)
+    # Cross-band regression: anti-phase bass survives Bass Mono's finite slope,
+    # while the separate high-passed correlation detector sees mostly in-phase
+    # upper content. A high-band-only width ceiling can therefore authorize
+    # expansion that makes the complete post-Bass-Mono signal more anti-correlated.
+    sr, bass_cutoff = 48000.0, 120.0
+    bass_side, mid = 0.8, 0.3
+    bass_hp = biquad_highpass_magnitude(80.0, bass_cutoff, sr)
+    detector_bass_hp = biquad_highpass_magnitude(80.0, bass_cutoff, sr)
+    detector_mid_hp = biquad_highpass_magnitude(1000.0, bass_cutoff, sr)
+    broadband_mid_power = 0.5 * mid * mid
+    broadband_side_power = 0.5 * (bass_side * bass_hp) ** 2
+    broadband_power = broadband_mid_power + broadband_side_power
+    broadband_cross = broadband_mid_power - broadband_side_power
+    detector_mid_power = 0.5 * (mid * detector_mid_hp) ** 2
+    detector_side_power = 0.5 * (bass_side * bass_hp * detector_bass_hp) ** 2
+    detector_power = detector_mid_power + detector_side_power
+    detector_cross = detector_mid_power - detector_side_power
+    high_band_gain = covariance_width_gain(
+        2.0, detector_power, detector_power, detector_cross)
+    full_band_gain = covariance_width_gain(
+        2.0, broadband_power, broadband_power, broadband_cross)
+    high_band_output_covariance = detector_mid_power - high_band_gain ** 2 * detector_side_power
+    full_band_output_covariance = broadband_mid_power - full_band_gain ** 2 * broadband_side_power
+    assert high_band_gain > 1.0, high_band_gain
+    assert full_band_gain == 1.0, full_band_gain
+    assert broadband_cross < 0.0 and high_band_output_covariance >= -1.0e-12
+    # The input is already slightly anti-correlated: the safe ceiling must not
+    # make that covariance more negative (rather than promising to repair it).
+    assert full_band_output_covariance >= broadband_cross - 1.0e-12
+    print(f"Cross-band width guard OK: HP-only gain={high_band_gain:.3f}, "
+          f"full-band gain={full_band_gain:.3f}, pre-width covariance={broadband_cross:+.5f}")
+
     # Algebraic contract: the two square-root stages equal the requested gain.
     for target in (0.0, 0.01, 0.1, 0.25, 0.5, 0.9, 1.0):
         assert abs(math.sqrt(target) * math.sqrt(target) - target) < 1.0e-14

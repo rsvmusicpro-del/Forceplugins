@@ -29,10 +29,10 @@ inline float normalizedCorrelation(float cross, float powerL, float powerR,
 // Mild phase differences are left alone; stronger anti-correlation progressively
 // narrows Side, reaching full requested depth only at severe negative rho.
 
- // Covariance-bounded Width expansion. The Mid/Side matrix preserves the mono
- // fold-down, while this ceiling prevents widening from creating a new negative
- // L/R cross-covariance. Narrowing and neutral width remain exactly unchanged.
- // Mean-square powers are smoothed detector values; called once per DSP chunk.
+ // Covariance-bounded Width expansion. Feed this helper the covariance of the
+ // complete post-Bass-Mono signal because Width expands the complete Side band.
+ // Narrowing and neutral width remain exactly unchanged. Mean-square powers are
+ // smoothed detector values; call once per DSP chunk.
 inline float monoSafeWidthGain(float requestedWidth, float powerL, float powerR,
                                float cross, float minimumPower)
 {

@@ -586,6 +586,7 @@ public:
             correlationDetectorHp_[c].pass(sr_,bassMonoFreq_.v,true);
         }
         corrPowerL_=corrPowerR_=corrCross_=0.0f;
+        widthPowerL_=widthPowerR_=widthCross_=0.0f;
         hpFreq_.snap(finiteClamp(get(kHpFreq),20,1000,20));
         lpFreq_.snap(finiteClamp(get(kLpFreq),1000,22000,22000));
         for(int i=0;i<16;++i) graphicEqGain_[i].snap(finiteClamp(get(kGraphicEq01+i),-12.0f,12.0f,0.0f));
@@ -622,6 +623,9 @@ public:
         const int csHpOrder=mpc::clamp(getInt(kCsHpOrder)+1,1,6);
         const int csLpOrder=mpc::clamp(getInt(kCsLpOrder)+1,1,6);
         const float correlationAlpha=1.0f-std::exp(-1.0f/(0.050f*sr_));
+        // Width protection measures the same full-band signal that Width will
+        // expand. The separate HP correlation detector above remains frequency-aware.
+        const float widthCovarianceAlpha=1.0f-std::exp(-1.0f/(0.050f*sr_));
         const float monoCorrelationAlpha=1.0f-std::exp(-1.0f/(0.020f*sr_));
         // Smooth the Side-gain target so the soft knee cannot flutter with programme correlation.
         const float correlationEngage=1.0f-std::exp(-1.0f/(0.008f*sr_));
@@ -699,8 +703,13 @@ public:
             const float width=width_.next(finiteClamp(get(kWidth),0,200,100)*0.01f,filterSmooth);
             // Calculate the covariance ceiling once per 64-frame chunk; the
             // correlation detector itself continues to update sample-by-sample.
-            const float safeWidth=stratt::dsp::monoSafeWidthGain(
-                width,corrPowerL_,corrPowerR_,corrCross_,1.0e-9f);
+            // A cold/quiet detector cannot authorize expansion. Narrowing remains
+            // available immediately; expansion waits for valid broadband energy.
+            const float safeWidth=width<=1.0f?width:
+                ((widthPowerL_>1.0e-9f && widthPowerR_>1.0e-9f)
+                    ? stratt::dsp::monoSafeWidthGain(
+                        width,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f)
+                    : 1.0f);
             const float correlation=correlation_.next(finiteClamp(get(kCorrelation),0,100,0)*0.01f,filterSmooth);
             const float monoMode=monoCompatibility_.next(finiteClamp(static_cast<float>(getInt(kMonoCompatibility)),0,2,0),filterSmooth);
             const float monoThreshold=monoThreshold_.next(finiteClamp(get(kMonoThreshold),0,100,50)*0.01f,filterSmooth);
@@ -794,6 +803,12 @@ public:
             const float bassSide=0.5f*(xL-xR);
             const float bassMonoSide=bassMonoSideHp_.run(bassSide);
             stratt::dsp::decodeMidSide(bassMid,bassMonoSide,xL,xR);
+            // Full-band covariance follows the actual post-Bass-Mono programme.
+            // Width acts on this complete signal, so a high-passed-only estimate
+            // could miss residual low-frequency Side and permit unsafe expansion.
+            widthPowerL_+=widthCovarianceAlpha*(xL*xL-widthPowerL_);
+            widthPowerR_+=widthCovarianceAlpha*(xR*xR-widthPowerR_);
+            widthCross_+=widthCovarianceAlpha*(xL*xR-widthCross_);
             // Correlation is measured after Bass Mono and above its crossover so
             // low-frequency anti-phase content cannot narrow healthy upper width.
             const float corrL=correlationDetectorHp_[0].run(xL);
@@ -976,7 +991,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1932;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1933;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
@@ -1035,6 +1050,7 @@ private:
     Biquad bassMonoSideHp_;
     Biquad correlationDetectorHp_[2];
     float corrPowerL_=0.0f, corrPowerR_=0.0f, corrCross_=0.0f;
+    float widthPowerL_=0.0f, widthPowerR_=0.0f, widthCross_=0.0f;
     Smooth hpFreq_,lpFreq_;
     Smooth graphicEqGain_[16];
     Smooth ptLowFreq_,ptLowBoost_,ptLowAtten_,ptHighFreq_,ptHighBoost_,ptBandwidth_,ptHighAttenFreq_,ptHighAtten_;
