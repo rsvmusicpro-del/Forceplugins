@@ -405,7 +405,7 @@ assert "tubeIntegral(xd)-tubeIntegral(pd)" in src
 assert "integrateShortTubeInterval(lo,hi)/(hi-lo)" in src
 assert "if(ax<=1.0/kMediumMuScale && ap<=1.0/kMediumMuScale)" in src
 assert "midpoint+eta*(midpoint*midpoint+d2/12.0)" in src
-assert "previousTubeColor=stratt::dsp::flushDenormal(previousTubeColor+hfAlpha*(color-previousTubeColor));" in src
+assert "residualLowpass_=flushDenormal(residualLowpass_+hfAlpha*(acResidual-residualLowpass_));" in (root/"src"/"tube_colour.h").read_text()
 assert "tubeHfAlpha_=1.0f-std::exp(-2.0f*kPi*std::fmin(18000.0f,0.45f*sr_)/sr_);" in src
 assert "ptHighAttenAlpha=onePoleLowpassAlpha(sr_,ptHfAttF)" in src
 # The fixed nonlinear-residual and Pultec HF smoothing poles must remain below
@@ -417,8 +417,9 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192200.0):
         assert 0.0 < alpha < 1.0
         assert cutoff < 0.5 * sample_rate
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
-assert "x.version=1930;" in src
-assert "previousTubeDcInput=stratt::dsp::flushDenormal(voiced);" in src and "previousTubeDcOutput=stratt::dsp::flushDenormal(y);" in src
+assert "x.version=1931;" in src
+assert "stratt::dsp::TubeColour tubeColour;" in src and "tubeColour.reset();" in src
+assert "const float linearReference=hasPreviousTubeInput?0.5f*(x+previous/tubeDrive):x;" in src
 assert "Circuit Mix -> fixed ADAA valve stage -> output balance" not in src
 assert src.index("*samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix)") < src.index("Circuit Mix includes the legacy fixed, low-level ADAA valve") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("velvetStage(*samples[ch],velvetColor,velvetHfAlpha_,valveDcCoef_)") < src.index("ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);")
 r=math.exp(-2.0*math.pi*3.0/44100.0)
@@ -429,7 +430,7 @@ for _ in range(100000):
     x_prev = x
 assert abs(y) < 1.0e-12
 # A constant tube-stage input settles to zero after DC blocking.
-assert "const float y=voiced-previousTubeDcInput+pole*previousTubeDcOutput;" in src
+assert "const float acResidual=nonlinearResidual-residualDcInput_+dcPole*residualDcOutput_;" in (root/"src"/"tube_colour.h").read_text()
 
 def onepole_shelf_mag(fc,gain_db,freq,sr=44100.0):
     alpha=1.0-math.exp(-2.0*math.pi*fc/sr)
