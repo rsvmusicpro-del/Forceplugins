@@ -670,11 +670,13 @@ public:
             const float ptLowAttenAlpha=onePoleLowpassAlpha(sr_,ptLfF*1.41421356f);
             const float ptHighAttenAlpha=onePoleLowpassAlpha(sr_,ptHfAttF);
             const float ptLowBoostGain=db(ptLfBoost), ptLowAttenGain=db(-ptLfAtten), ptHighAttenGain=db(-ptHfAtten);
+            // Pulse Techniques describes the LF boost/cut interaction dip about one decade above the selected CPS corner.
+            // Keep the measured shelf split (sqrt(2)) and place the fitted interaction contour at that documented decade.
             const float ptInteractionDb=(ptLfBoost>0 && ptLfAtten>0)?5.0f*(1.0f-std::exp(-std::fmin(ptLfBoost,ptLfAtten)/5.0f)):0.0f;
             const float ptHfQ=1.60f-1.15f*(ptBandwidth*0.01f);
             for(int c=0;c<2;++c) {
                 ch_[c].ptHighBoost.resonantBoost(sr_,ptHfF,ptHfQ,ptHfBoost*(0.5f+0.5f*(1.0f-ptBandwidth*0.01f)));
-                ch_[c].ptLfInteraction.bell(sr_,finiteClamp(ptLfF*8.0f,100.0f,sr_*0.45f,800.0f),0.70f,-ptInteractionDb);
+                ch_[c].ptLfInteraction.bell(sr_,finiteClamp(ptLfF*10.0f,100.0f,sr_*0.45f,1000.0f),0.70f,-ptInteractionDb);
             }
             // Refresh stereo-image controls every 64 frames, not once per host callback.
             // This keeps pan, width and M/S inversion automation smooth at large block sizes.
@@ -950,7 +952,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1926;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1927;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
