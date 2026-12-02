@@ -998,7 +998,7 @@ print("StrattTrack 20 kHz graphic-EQ centre preservation checks OK")
 
 
 # Out Pan is an output-balance control and must also affect a mono host fold-down.
-assert "if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::monoFoldDown(xL,xR)*og;" in src
+assert "if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(stratt::dsp::monoFoldDown(xL,xR)*og);" in src
 assert src.index("xL*=oL;") < src.index("if(monoMode>=1.5f)") < src.index("stratt::dsp::applyMonoSideGain(xL,xR,fullMonoSideGain);") < src.index("monoFoldDown(xL,xR)")
 assert src.index("xL*=oL;") < src.index("xR*=oR;") < src.index("if(monoMode>=1.5f)") < src.index("ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);")
 for pan in (-1.0,0.0,1.0):
@@ -1053,7 +1053,7 @@ signal_stages = [
     "xR*=oR;",
     "if(monoMode>=1.5f) {",
     "stratt::dsp::applyMonoSideGain(xL,xR,fullMonoSideGain);",
-    "if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::monoFoldDown(xL,xR)*og;",
+    "if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(stratt::dsp::monoFoldDown(xL,xR)*og);",
     "ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);"
 ]
 signal_stage_positions = [src.index(stage) for stage in signal_stages]
