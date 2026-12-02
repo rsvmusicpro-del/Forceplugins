@@ -1,3 +1,10 @@
+## StrattTrack 1.9.27 — Pultec low-frequency interaction calibration
+
+- Re-centre the fitted low-frequency boost/attenuation interaction contour at 10 × the selected CPS frequency, matching Pulse Techniques' published description of the signature dip about one decade above the low shelf.
+- Retain the measured √2 offset between boost and attenuation shelf turnovers, all existing Pultec control ranges and precision, parameter IDs/order, presets, Q-Link mappings, latency and DSP signal order.
+- Expand independent complex-frequency regression coverage for all LF selector settings, HF resonant peak settings, bandwidth endpoints and HF attenuation shelf endpoints across 44.1–384 kHz.
+- Bump the plugin and host-reported version to 1.9.27.
+
 ## StrattTrack 1.9.25 — asymmetric Drive harmonics
 
 Drive/Circuit now adds a restrained, Drive-scaled even-harmonic component to its existing rational soft-saturation curve. The asymmetry is zero at Drive=0 and rises smoothly to 5.5% at full Drive, adding a subtle second-harmonic character without changing the existing control layout, parameter IDs, automation range, presets, or signal order. The ADAA antiderivative now includes the exact integral of the squared saturation branch; a cancellation-safe small-signal series and the existing adaptive input/Drive trajectory integration keep the new component antialiased under fast automation. The downstream 3 Hz DC servo removes the asymmetric transfer's DC component. Independent numerical tests compare the transfer and integrated output against high-resolution Simpson references.
