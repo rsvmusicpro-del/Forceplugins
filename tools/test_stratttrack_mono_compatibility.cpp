@@ -120,6 +120,28 @@ int main()
         }
     }
 
+    // Invalid samples are contained at the shared M/S boundary; invalid gain
+    // falls back to transparent unity while valid width remains allowed to 200%.
+    {
+        const float qnan=std::numeric_limits<float>::quiet_NaN();
+        const float pinf=std::numeric_limits<float>::infinity();
+        float left=qnan,right=1.0f;
+        applyMonoSideGain(left,right,1.0f);
+        assert(near(left,0.0f) && near(right,1.0f));
+        left=-1.0f; right=pinf;
+        applyMonoSideGain(left,right,0.0f);
+        assert(near(left,-0.5f) && near(right,-0.5f));
+        left=0.25f; right=-0.75f;
+        applyMonoSideGain(left,right,qnan);
+        assert(near(left,0.25f) && near(right,-0.75f));
+        left=0.25f; right=-0.75f;
+        applyMonoSideGain(left,right,pinf);
+        assert(near(left,0.25f) && near(right,-0.75f));
+        left=1.0f; right=-1.0f;
+        applyMonoSideGain(left,right,4.0f);
+        assert(near(left,2.0f) && near(right,-2.0f));
+    }
+
     // Regression: nearly identical channels expose cancellation in the final
     // L-R matrix. Compare every output against a double-precision reference.
     for (int exponent = -20; exponent <= 20; ++exponent) {

@@ -1,3 +1,7 @@
+## StrattTrack 1.9.23 — finite-safe M/S sample boundary
+
+The shared M/S matrix now contains non-finite channel samples locally (invalid samples become silence), treats a non-finite Side gain as transparent unity, and bounds the Side gain to the Imager's supported 0–200% range. Double-precision matrix arithmetic remains in place and the final float conversion is bounded to the representable float range. Valid in-range programme material is unchanged. Regression coverage includes NaN/Inf in either channel, invalid gain, and the maximum supported Width.
+
 ## StrattTrack 1.9.21 — correlation power-domain guard
 
 Normalized correlation is defined only for non-negative mean-square powers and a non-negative activity floor. The shared helper now fails neutral (rho = 0) for negative powers, zero/negative channel powers, or an invalid negative floor before forming the double-precision denominator. The live detector supplies positive EMA powers and a positive 1e-9 floor, so normal programme transfer, the activity threshold, smoothing, Side gain, Mid invariance, CPU path and parameter/state compatibility are unchanged. Independent regression vectors cover negative powers, invalid floors, zero power and the valid zero-floor boundary.

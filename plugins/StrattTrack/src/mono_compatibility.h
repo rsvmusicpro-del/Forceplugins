@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include <cmath>
+#include <limits>
 // Small, allocation-free M/S compatibility primitives shared with unit tests.
 #pragma once
 
@@ -87,12 +88,22 @@ inline float smoothMonoSideGain(float current, float target,
 
 inline void applyMonoSideGain(float& left, float& right, float sideGain)
 {
-    const double l = static_cast<double>(left);
-    const double r = static_cast<double>(right);
+    // This primitive sits on several stereo-image paths. Contain malformed
+    // samples locally so one NaN/Inf cannot poison both output channels or
+    // the detector state downstream. Width is intentionally allowed above
+    // unity, but its supported control range is 0..200%.
+    const double l = std::isfinite(left) ? static_cast<double>(left) : 0.0;
+    const double r = std::isfinite(right) ? static_cast<double>(right) : 0.0;
+    const double gain = std::isfinite(sideGain)
+                      ? (sideGain < 0.0f ? 0.0 : (sideGain > 2.0f ? 2.0 : sideGain))
+                      : 1.0;
     const double mid = 0.5 * (l + r);
-    const double side = 0.5 * (l - r) * static_cast<double>(sideGain);
-    left = static_cast<float>(mid + side);
-    right = static_cast<float>(mid - side);
+    const double side = 0.5 * (l - r) * gain;
+    const double maxFloat = static_cast<double>(std::numeric_limits<float>::max());
+    const double outL = mid + side;
+    const double outR = mid - side;
+    left = static_cast<float>(std::fmax(-maxFloat, std::fmin(maxFloat, outL)));
+    right = static_cast<float>(std::fmax(-maxFloat, std::fmin(maxFloat, outR)));
 }
 
 } // namespace dsp

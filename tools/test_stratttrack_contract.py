@@ -73,8 +73,8 @@ assert "previousDrive_" in circuit and "variableDriveAverage" in circuit
 assert "driveDelta" in circuit and "driveSegment" in circuit
 assert "adaptiveDriveSegment" in circuit and "depth>=3" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.22"
-assert "x.version=1922;" in src, "Host PluginInfo version must match manifest 1.9.22"
+assert manifest["version"]=="1.9.23"
+assert "x.version=1923;" in src, "Host PluginInfo version must match manifest 1.9.22"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
