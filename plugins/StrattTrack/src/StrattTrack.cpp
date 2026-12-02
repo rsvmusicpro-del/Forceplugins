@@ -14,6 +14,7 @@
 #include "cleansweep_cascade.h"
 #include "circuit_adaa.h"
 #include "velvet_colour.h"
+#include "tube_colour.h"
 #include "mono_compatibility.h"
 #include "dsp/airwindows_console7.h"
 #include "dsp_numerics.h"
@@ -340,22 +341,22 @@ struct Channel {
     float ptLowBoostState=0,ptLowAttenState=0,ptHighAttenState=0;
     float previousTubeInput=0.0f;
     bool hasPreviousTubeInput=false;
-    float previousTubeColor=0.0f;
-    float previousTubeDcInput=0.0f, previousTubeDcOutput=0.0f;
+    stratt::dsp::TubeColour tubeColour;
     void reset(){console.reset();circuit.reset();velvet.reset();hp.reset();lp.reset();csHp.reset();csHpOld.reset();csLp.reset();csLpOld.reset();for(int i=0;i<16;++i) graphic[i].reset();
         ptHighBoost.reset();ptLfInteraction.reset();
         toneWarmthLow.reset();toneWarmthHigh.reset();toneClarityLow.reset();toneClarityPresence.reset();
         driveToneWarmthLow.reset();driveToneWarmthHigh.reset();driveToneClarityLow.reset();driveToneClarityPresence.reset();
         ptLowBoostState=ptLowAttenState=ptHighAttenState=0;
-        previousTubeInput=previousTubeColor=previousTubeDcInput=previousTubeDcOutput=0.0f;
-        hasPreviousTubeInput=false;}
+        previousTubeInput=0.0f;
+        hasPreviousTubeInput=false;
+        tubeColour.reset();}
     float tubeStage(float x,float pole,float hfAlpha) {
         // Fail closed on corrupted upstream state and bound the ADAA input so
         // one pathological sample cannot poison the antiderivative or DC memory.
         if(!std::isfinite(x)) {
-            previousTubeInput=previousTubeColor=0.0f;
-            previousTubeDcInput=previousTubeDcOutput=0.0f;
+            previousTubeInput=0.0f;
             hasPreviousTubeInput=false;
+            tubeColour.reset();
             return 0.0f;
         }
         x=mpc::clamp(x,-64.0f,64.0f);
@@ -363,16 +364,13 @@ struct Channel {
         const float driven=x*tubeDrive;
         const float previous=hasPreviousTubeInput?previousTubeInput:driven;
         const float shaped=adaaTube(driven,previous)/tubeDrive;
+        const float linearReference=hasPreviousTubeInput?0.5f*(x+previous/tubeDrive):x;
         previousTubeInput=stratt::dsp::flushDenormal(driven);
         hasPreviousTubeInput=true;
-        // Filter only the nonlinear residual; preserve the unity small-signal path.
-        const float color=shaped-x;
-        previousTubeColor=stratt::dsp::flushDenormal(previousTubeColor+hfAlpha*(color-previousTubeColor));
-        const float voiced=x+0.72f*previousTubeColor+0.28f*color;
-        const float y=voiced-previousTubeDcInput+pole*previousTubeDcOutput;
-        previousTubeDcInput=stratt::dsp::flushDenormal(voiced);
-        previousTubeDcOutput=stratt::dsp::flushDenormal(y);
-        return stratt::dsp::flushDenormal(y);
+        // Remove the matching first-order ADAA identity midpoint. Only the
+        // generated harmonics enter the Valve DC servo and HF shading.
+        const float nonlinearResidual=shaped-linearReference;
+        return tubeColour.process(x,nonlinearResidual,pole,hfAlpha);
     }
     float velvetStage(float x,float amount,float lowpassAlpha,float dcPole) {
         return velvet.process(x,amount,lowpassAlpha,dcPole);
@@ -976,7 +974,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1930;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1931;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {

@@ -20,6 +20,7 @@ on:
       - "tools/test_stratttrack_mono_compatibility.cpp"
       - "tools/test_stratttrack_audio_simulation.py"
       - "tools/test_stratttrack_velvet.cpp"
+      - "tools/test_stratttrack_tube_colour.cpp"
       - "tools/host-sim/host_sim.cpp"
       - "framework/**"
       - "tools/build.py"
@@ -117,6 +118,10 @@ jobs:
         run: |
           c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_circuit_adaa.cpp -o /tmp/test_stratttrack_circuit_adaa
           /tmp/test_stratttrack_circuit_adaa
+      - name: Verify Valve residual-only voicing and transparent dry path
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_tube_colour.cpp -o /tmp/test_stratttrack_tube_colour
+          /tmp/test_stratttrack_tube_colour
       - name: Verify Velvet residual-only coloration and clean-path invariance
         run: |
           c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_velvet.cpp -o /tmp/test_stratttrack_velvet

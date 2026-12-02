@@ -1,3 +1,8 @@
+## StrattTrack 1.9.31 — transparent hybrid-triode Valve voicing
+
+The fixed Valve stage now subtracts the matching first-order ADAA identity midpoint and applies its 3 Hz DC servo and 18 kHz HF shading to the nonlinear harmonic residual only. The original programme path is no longer passed through the DC blocker, preventing low-frequency gain/phase loss while retaining the existing 72/28 warm/sharp voicing balance, hybrid ECC83/6SN7 curve, harmonic character and host-state compatibility. A compiled C++ regression covers exact zero-residual transparency, DC rejection, headroom, malformed-sample recovery and independent stereo histories.
+
+
 ## StrattTrack 1.9.30 — residual-only Velvet coloration
 
 Velvet now filters and blends only the nonlinear saturation residual, not a low-passed copy of the entire programme. Its residual calculation also subtracts the matching first-order ADAA identity midpoint, preventing the antialiasing integrator's half-sample response from changing the clean signal. This preserves the clean signal's small-signal gain and phase response while retaining the 3 Hz residual DC servo, 13.5 kHz harmonic shading, independent stereo state, ADAA, smooth 0–100% control and exact 0% bypass. Parameter IDs/order, presets, Q-Link mappings, latency and the Coloration page remain unchanged.

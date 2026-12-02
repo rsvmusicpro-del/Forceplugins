@@ -80,8 +80,11 @@ assert "void snap(float x) { v=std::isfinite(x)?x:0.0f; }" in src
 assert '#include "dsp_numerics.h"' in src
 assert "z1=stratt::dsp::flushDenormal(z1)" in src and "z2=stratt::dsp::flushDenormal(z2)" in src
 assert "return stratt::dsp::flushDenormal(y)" in src
-assert "previousTubeColor=stratt::dsp::flushDenormal(" in src
-assert "previousTubeDcOutput=stratt::dsp::flushDenormal(y)" in src
+assert '#include "tube_colour.h"' in src
+assert "stratt::dsp::TubeColour tubeColour;" in src
+assert "const float nonlinearResidual=shaped-linearReference;" in src
+assert "return tubeColour.process(x,nonlinearResidual,pole,hfAlpha);" in src
+assert "previousTubeDcOutput" not in src
 assert "flushDenormal" in (root.parents[1]/"framework"/"dsp"/"two_pole_filter.h").read_text()
 assert "flushDenormal" in (root/"src"/"cleansweep_cascade.h").read_text()
 circuit=(root/"src"/"circuit_adaa.h").read_text()
@@ -93,8 +96,8 @@ assert "0.055*d*base*base" in circuit
 assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.30"
-assert "x.version=1930;" in src, "Host PluginInfo version must match manifest 1.9.30"
+assert manifest["version"]=="1.9.31"
+assert "x.version=1931;" in src, "Host PluginInfo version must match manifest 1.9.31"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()

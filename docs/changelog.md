@@ -1,3 +1,11 @@
+## StrattTrack 1.9.31 — transparent hybrid-triode Valve voicing
+
+- Move the Valve DC servo and HF shade entirely onto the nonlinear harmonic residual; preserve the original dry programme path.
+- Subtract the matching first-order ADAA identity midpoint to prevent the ADAA half-sample response from changing the clean path.
+- Preserve the existing hybrid ECC83/6SN7 transfer, asymmetric harmonic profile, 72/28 voicing blend, fixed stage placement and all host-state mappings.
+- Add a compiled C++ regression for transparent dry path, DC rejection, headroom, malformed input recovery and stereo state isolation.
+- Bump plugin and host-reported version to 1.9.31.
+
 ## StrattTrack 1.9.30 — residual-only Velvet coloration
 
 - Correct the Velvet parallel blend to filter and add only the nonlinear saturation residual, rather than blending a low-passed copy of the entire programme; subtract the first-order ADAA identity midpoint so the colour path does not inherit linear phase/magnitude droop.
