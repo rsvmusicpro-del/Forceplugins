@@ -68,6 +68,17 @@ int main()
     assert(near(monoCompatibilityTarget(1.0f, -1.0f, false, 0.5f), 1.0f));
     assert(near(monoCompatibilityTarget(1.0f, -1.0f, true, 1.0f), 0.0f));
 
+    // Auto and Full split attenuation around downstream colour/output stages.
+    // The product remains the detector's target (not target squared), while
+    // Off bypasses both stages exactly.
+    using stratt::dsp::monoCompatibilityStageGain;
+    assert(near(monoCompatibilityStageGain(0.0f,0.25f),1.0f));
+    assert(near(monoCompatibilityStageGain(1.0f,0.25f) *
+                monoCompatibilityStageGain(1.0f,0.25f),0.25f));
+    assert(near(monoCompatibilityStageGain(2.0f,0.0f),0.0f));
+    assert(near(monoCompatibilityStageGain(1.0f,
+                std::numeric_limits<float>::quiet_NaN()),1.0f));
+
     // Correlation Side control uses an 8 ms attack / 120 ms release so the
     // soft-knee detector does not flutter around its transition region.
     const float corrEngage=1.0f-std::exp(-1.0f/(0.008f*48000.0f));
