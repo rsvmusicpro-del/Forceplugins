@@ -883,6 +883,17 @@ public:
             // Rebuild L/R from the processed audio channels before output balance.
             xL=*samples[0];
             xR=*samples[1];
+            // Full is a strict dual-mono output mode. Channel-local filter/valve
+            // memories downstream of the Imager can leave a residual Side term
+            // even after the single Imager detector has collapsed its input.
+            // Reuse that same smoothed gain here: no second detector or state,
+            // and the output lock follows the existing 5 ms engage / 100 ms release.
+            if(monoMode>=1.5f) {
+                const float finalMid=0.5f*(xL+xR);
+                const float finalSide=0.5f*(xL-xR)*monoSafety;
+                xL=finalMid+finalSide;
+                xR=finalMid-finalSide;
+            }
             // Output balance is applied before the final master Output gain.
             if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::monoFoldDown(xL,xR)*og;
             else {
