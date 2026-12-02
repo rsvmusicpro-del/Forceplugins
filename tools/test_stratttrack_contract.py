@@ -562,7 +562,7 @@ assert 'addParam(mpc::logParam("bass_mono","Bass Mono",20,400,120,"Hz",1))' in s
 assert "const float imageMid=0.5f*(xL+xR);" in src and "const float imageSide=0.5f*(xL-xR);" in src
 assert "stratt::dsp::correlationSideGain(rho,correlation)" in src
 assert "correlationSafety_.snap(correlationSafety);" in src
-assert "const float shapedSide=imageSide*correlationSafety*fullMonoSideGain*width;" in src
+assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*width;" in src
 assert "bassMonoSideHp_.pass(sr_,bassFreq,true);" in src
 assert "stratt::dsp::decodeMidSide(imageMid,shapedSide,xL,xR);" in src
 assert [x["param"] for x in next(p for p in ui["pages"] if p["name"]=="Output")["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
@@ -580,7 +580,7 @@ for left,right in ((1.0,1.0),(1.0,-1.0),(0.25,-0.75),(-0.3,0.8)):
 assert abs((1.0+1.0)*0.5-1.0)<1.0e-12  # mono input has zero Side, so Width cannot invent stereo
 assert "bassMonoSideHp_.pass(sr_,bassFreq,true);" in src
 assert "const float bassMonoSide=bassMonoSideHp_.run(bassSide);" in src
-assert "const float shapedSide=imageSide*correlationSafety*fullMonoSideGain*width;" in src
+assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*width;" in src
 
 # Invert L-R is an M/S Side sign transition: Mid remains exactly invariant.
 assert "const float swapMid=0.5f*(phaseL+phaseR);" in src
@@ -758,7 +758,7 @@ assert "monoSafety_.v,monoSafetyTarget,monoSafetyEngage,monoSafetyRelease" in sr
 assert "stratt::dsp::monoCompatibilityTarget(" in src
 assert "stratt::dsp::normalizedCorrelation(\n                monoCorrCross_,monoCorrPowerL_,monoCorrPowerR_,1.0e-9f)" in src
 assert "monoDenom" not in src
-assert "const float shapedSide=imageSide*correlationSafety*fullMonoSideGain*width;" in src
+assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*width;" in src
 mono_helper=(root/"src"/"mono_compatibility.h").read_text()
 assert "if (mode >= 1.5f) return 0.0f;" in mono_helper
 assert "correlation <= -threshold" in mono_helper
