@@ -794,7 +794,13 @@ public:
             // Correlation safety -> Mono Compatibility -> Width on the live Side.
             const float imageMid=0.5f*(xL+xR);
             const float imageSide=0.5f*(xL-xR);
-            const float shapedSide=imageSide*correlationSafety*monoSafety*width;
+            // Full mode also constrains Side after the channel-local colour stages.
+            // Split the requested attenuation equally in amplitude (sqrt × sqrt):
+            // applying monoSafety at both points would square the intended gain,
+            // over-narrowing the image during the 5 ms engage / 100 ms recovery.
+            const float fullMonoStageGain = monoMode >= 1.5f
+                ? std::sqrt(finiteClamp(monoSafety,0.0f,1.0f,1.0f)) : monoSafety;
+            const float shapedSide=imageSide*correlationSafety*fullMonoStageGain*width;
             stratt::dsp::decodeMidSide(imageMid,shapedSide,xL,xR);
             float *samples[2]={&xL,&xR};
             // Clean filtering and EQ precede the linked dynamics detector.
@@ -891,7 +897,8 @@ public:
             // Reuse that same smoothed gain here: no second detector or state,
             // and the output lock follows the existing 5 ms engage / 100 ms release.
             if(monoMode>=1.5f) {
-                stratt::dsp::applyMonoSideGain(xL,xR,monoSafety);
+                const float fullMonoOutputGain = std::sqrt(finiteClamp(monoSafety,0.0f,1.0f,1.0f));
+                stratt::dsp::applyMonoSideGain(xL,xR,fullMonoOutputGain);
             }
             // Output balance is applied before the final master Output gain.
             if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::monoFoldDown(xL*oL,xR*oR)*og;
@@ -940,7 +947,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1912;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1913;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
