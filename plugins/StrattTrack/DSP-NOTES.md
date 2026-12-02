@@ -505,3 +505,15 @@ For a mono host output, the fold-down now uses \(y=(g_Lx_L+g_Rx_R)/2\), where \(
 ## StrattTrack 1.9.12 — Pultec upper attenuation frequency
 
 The one-pole splitter coefficient \(\alpha=\sqrt{d^2+2d}-d\), \(d=1-\cos(2\pi f_c/F_s)\), is stable for the extended \(f_c\le0.49F_s\) range and preserves the exact −3.0103 dB low-pass corner. At 44.1 kHz, the Pultec's 20 kHz high-attenuation choice therefore stays at 20 kHz rather than being clipped to 0.45 \(F_s\). The upper bound remains below Nyquist and the response regression covers all supported sample-rate boundaries.
+
+
+## StrattTrack 1.9.30 — residual-only Velvet colour
+
+Let the ADAA saturation output be s[n] and the bounded input be x[n]. The colour stage derives only the nonlinear residual r[n]=s[n]-x[n] on the first sample and r[n]=s[n]-(x[n]+x[n-1])/2 thereafter, then applies a 3 Hz DC blocker and a 13.5 kHz one-pole shade to that residual. The final output is y[n]=x[n]+0.48a·LP13.5k(HP3Hz(r[n])), where a is in [0,1]. The former parallel blend x+(LP(s)-x)·0.48a filtered the complete programme and therefore changed the clean fundamental's magnitude/phase response even at infinitesimal levels. Residual-only processing subtracts the exact identity-path ADAA midpoint, preventing the ADAA half-sample phase response from entering the colour path and making added colour asymptotically zero as input level approaches zero, retains the existing even-harmonic ADAA transfer, and leaves the original dry path untouched. The ADAA, DC-blocker and shade states remain channel-local; non-finite recovery and the exact 0% bypass are covered by a compiled C++ regression.
+
+No parameter identity/order, range, display precision, automation mapping, factory preset, Q-Link mapping, host ABI, latency or signal-chain position changes.
+
+
+## StrattTrack 1.9.31 — Valve residual-only voicing
+
+The hybrid ECC83/6SN7 ADAA output is compared with the identity-path interval average, not the instantaneous sample: for current input x[n] and previous input x[n−1], the linear reference is (x[n]+x[n−1])/2. The nonlinear residual is r[n]=ADAA_Tube(x[n],x[n−1])−(x[n]+x[n−1])/2. The existing 3 Hz DC servo and 18 kHz HF shade operate only on r[n], and the original dry path is summed unchanged with the established 72% shaded / 28% direct harmonic residual. This prevents the DC servo from imposing low-frequency phase shift or attenuation on the complete programme and prevents first-order ADAA's half-sample linear response from contaminating the harmonic branch. The transfer curve, drive factor, hybrid blend, asymmetry, knees, parameter IDs, presets, Q-Link mappings, latency and stage position remain unchanged. The compiled regression verifies dry-path transparency, residual DC rejection, headroom, finite recovery and independent L/R state.

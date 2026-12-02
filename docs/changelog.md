@@ -1,3 +1,26 @@
+## StrattTrack 1.9.32 — block-rate Cleansweep parameter snapshots
+
+- Read the HP and LP enable parameters once per 64-frame control chunk instead of performing two atomic reads for every audio sample.
+- Preserve the existing per-sample 10 ms smoothing, filter coefficients, transition behaviour, parameter IDs/order, presets, saved state and latency.
+- Add a static DSP-contract regression that rejects per-sample reads of these enable parameters.
+- Bump plugin and host-reported version to 1.9.32.
+
+## StrattTrack 1.9.31 — transparent hybrid-triode Valve voicing
+
+- Move the Valve DC servo and HF shade entirely onto the nonlinear harmonic residual; preserve the original dry programme path.
+- Subtract the matching first-order ADAA identity midpoint to prevent the ADAA half-sample response from changing the clean path.
+- Preserve the existing hybrid ECC83/6SN7 transfer, asymmetric harmonic profile, 72/28 voicing blend, fixed stage placement and all host-state mappings.
+- Add a compiled C++ regression for transparent dry path, DC rejection, headroom, malformed input recovery and stereo state isolation.
+- Bump plugin and host-reported version to 1.9.31.
+
+## StrattTrack 1.9.30 — residual-only Velvet coloration
+
+- Correct the Velvet parallel blend to filter and add only the nonlinear saturation residual, rather than blending a low-passed copy of the entire programme; subtract the first-order ADAA identity midpoint so the colour path does not inherit linear phase/magnitude droop.
+- Preserve the clean signal's small-signal gain/phase response while retaining ADAA even harmonics, the 3 Hz DC servo, 13.5 kHz residual shading, smooth amount and exact 0% bypass.
+- Add a compiled C++ regression for neutral bypass, low-level clean-path invariance, harmonic generation, peak bounds, independent stereo state and non-finite recovery.
+- Preserve all historical parameter IDs/order, ranges, display precision, presets, Q-Link mappings, signal order, latency and UID S4X3.
+- Bump plugin and host-reported version to 1.9.30.
+
 ## StrattTrack 1.9.29 — Velvet warm-shaded coloration
 
 - Add an independently adjustable Velvet colour stage after the existing Drive/Warmth/Clarity/Circuit/valve coloration and before output balance.
