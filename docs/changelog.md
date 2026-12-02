@@ -1,3 +1,25 @@
+## StrattTrack 1.9.29 — Velvet warm-shaded coloration
+
+- Add an independently adjustable Velvet colour stage after the existing Drive/Warmth/Clarity/Circuit/valve coloration and before output balance.
+- Reuse the tested analytic ADAA rational transfer at a low drive ceiling for restrained even harmonics, with a 3 Hz DC servo and a parallel 13.5 kHz top-softening pole.
+- Smooth the new 0–100% control; exact 0% bypass; independent stereo state; no added latency or audio-thread allocation.
+- Append the new parameter after all historical IDs and add neutral values to factory programs; add it to the Coloration page.
+- Bump plugin and host-reported version to 1.9.29.
+
+## StrattTrack 1.9.28 — cached Coloration coefficient design
+
+- Cache Warmth/Clarity RBJ shelf and bell coefficients against the smoothed control values; skip redundant coefficient design on unchanged 64-frame blocks.
+- Update clean/driven paths and both stereo channels together while preserving independent recursive filter memories.
+- Invalidate on reset/prepare; preserve all filter curves, smoothing, parameter identities/order, precision, presets, Q-Link mappings, latency and audio transfer.
+- Bump the plugin and host-reported version to 1.9.28.
+
+## StrattTrack 1.9.27 — Pultec low-frequency interaction calibration
+
+- Re-centre the fitted low-frequency boost/attenuation interaction contour at 10 × the selected CPS frequency, matching Pulse Techniques' published description of the signature dip about one decade above the low shelf.
+- Retain the measured √2 offset between boost and attenuation shelf turnovers, all existing Pultec control ranges and precision, parameter IDs/order, presets, Q-Link mappings, latency and DSP signal order.
+- Expand independent complex-frequency regression coverage for all LF selector settings, HF resonant peak settings, bandwidth endpoints and HF attenuation shelf endpoints across 44.1–384 kHz.
+- Bump the plugin and host-reported version to 1.9.27.
+
 ## StrattTrack 1.9.25 — asymmetric Drive harmonics
 
 Drive/Circuit now adds a restrained, Drive-scaled even-harmonic component to its existing rational soft-saturation curve. The asymmetry is zero at Drive=0 and rises smoothly to 5.5% at full Drive, adding a subtle second-harmonic character without changing the existing control layout, parameter IDs, automation range, presets, or signal order. The ADAA antiderivative now includes the exact integral of the squared saturation branch; a cancellation-safe small-signal series and the existing adaptive input/Drive trajectory integration keep the new component antialiased under fast automation. The downstream 3 Hz DC servo removes the asymmetric transfer's DC component. Independent numerical tests compare the transfer and integrated output against high-resolution Simpson references.

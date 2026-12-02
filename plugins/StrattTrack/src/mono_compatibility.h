@@ -28,6 +28,44 @@ inline float normalizedCorrelation(float cross, float powerL, float powerR,
 // A soft-knee negative-correlation guard for the INPUT-page Correlation control.
 // Mild phase differences are left alone; stronger anti-correlation progressively
 // narrows Side, reaching full requested depth only at severe negative rho.
+
+ // Covariance-bounded Width expansion. The Mid/Side matrix preserves the mono
+ // fold-down, while this ceiling prevents widening from creating a new negative
+ // L/R cross-covariance. Narrowing and neutral width remain exactly unchanged.
+ // Mean-square powers are smoothed detector values; called once per DSP chunk.
+inline float monoSafeWidthGain(float requestedWidth, float powerL, float powerR,
+                               float cross, float minimumPower)
+{
+    if (!std::isfinite(requestedWidth)) requestedWidth = 1.0f;
+    if (requestedWidth < 0.0f) requestedWidth = 0.0f;
+    if (requestedWidth > 2.0f) requestedWidth = 2.0f;
+    if (requestedWidth <= 1.0f) return requestedWidth;
+    if (!std::isfinite(powerL) || !std::isfinite(powerR) ||
+        !std::isfinite(cross) || !std::isfinite(minimumPower) ||
+        minimumPower < 0.0f || !(powerL > minimumPower) ||
+        !(powerR > minimumPower))
+        return requestedWidth;
+
+    const double sum = static_cast<double>(powerL) + powerR;
+    const double midPower = 0.25 * (sum + 2.0 * static_cast<double>(cross));
+    const double sidePower = 0.25 * (sum - 2.0 * static_cast<double>(cross));
+    if (!std::isfinite(midPower) || !std::isfinite(sidePower) ||
+        midPower < 0.0 || sidePower < 0.0)
+        return 1.0f;
+    if (midPower <= static_cast<double>(minimumPower))
+        return 1.0f;
+    if (sidePower <= static_cast<double>(minimumPower))
+        return requestedWidth;
+
+    // E[L'R'] = Pmid - gain^2 * Pside. The ceiling keeps this non-negative
+    // when the input covariance is non-negative; negative covariance is not
+    // made worse because expansion is capped to unity in that case.
+    const double maximumGain = std::sqrt(midPower / sidePower);
+    if (!std::isfinite(maximumGain)) return 1.0f;
+    const double safeMaximum = std::fmax(1.0, std::fmin(2.0, maximumGain));
+    return static_cast<float>(std::fmin(static_cast<double>(requestedWidth), safeMaximum));
+}
+
 inline float correlationSideGain(float correlation, float amount)
 {
     if (!(amount > 0.0f) || !(correlation >= -1.0f && correlation <= 1.0f))

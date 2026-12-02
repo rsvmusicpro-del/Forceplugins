@@ -337,6 +337,7 @@ void checkFullPathStress()
         plugin.set(kMonoThreshold,40.0f);
         plugin.set(kToneWarmth,100.0f);
         plugin.set(kToneClarity,100.0f);
+        plugin.set(kVelvetColor,100.0f);
         for(int band=0;band<16;++band)
             plugin.set(kGraphicEq01+band,(band&1)?-12.0f:12.0f);
         plugin.prepare(sr,blockFrames);
@@ -358,6 +359,7 @@ void checkFullPathStress()
                 plugin.set(kMonoCompatibility,alternate?0.0f:1.0f);
                 plugin.set(kToneWarmth,alternate?0.0f:100.0f);
                 plugin.set(kToneClarity,alternate?100.0f:0.0f);
+                plugin.set(kVelvetColor,alternate?0.0f:100.0f);
                 plugin.set(kCompThresh,alternate?-18.0f:-30.0f);
                 plugin.set(kCompRatio,alternate?3.0f:18.0f);
                 plugin.set(kCsHpFreq,alternate?30.0f:250.0f);
@@ -657,9 +659,11 @@ StereoMetrics measureStereoScenario(float width,float correlation,float bassMono
 
 void checkStereoControlIntegration()
 {
-    const StereoMetrics mono=measureStereoScenario(0.0f,0.0f,20.0f,0,997.0, -1.0);
-    const StereoMetrics normal=measureStereoScenario(100.0f,0.0f,20.0f,0,997.0, -1.0);
-    const StereoMetrics wide=measureStereoScenario(200.0f,0.0f,20.0f,0,997.0, -1.0);
+    // Use correlated but level-asymmetric channels: this provides real Side
+    // energy while leaving positive covariance, so Width expansion remains allowed.
+    const StereoMetrics mono=measureStereoScenario(0.0f,0.0f,20.0f,0,997.0, 0.5);
+    const StereoMetrics normal=measureStereoScenario(100.0f,0.0f,20.0f,0,997.0, 0.5);
+    const StereoMetrics wide=measureStereoScenario(200.0f,0.0f,20.0f,0,997.0, 0.5);
     if(mono.differenceRms>1.0e-7 || !(normal.differenceRms>1.0e-4) ||
        std::fabs(wide.differenceRms/normal.differenceRms-2.0)>0.06) {
         std::fprintf(stderr,"Width integration mismatch: mono %.8g normal %.8g wide %.8g\\n",
@@ -810,8 +814,9 @@ int main()
     plugin.effect_=&fakeEffect;
     plugin.host_=&telemetryHostCallback;
     plugin.prepare(48000.0, kFrames);
-    if (plugin.numParams() != 73 || plugin.param(kCompGR).automatable || !plugin.param(kCompGR).transient) {
-        std::fprintf(stderr, "Comp GR must remain non-automatable transient telemetry\n");
+    const mpc::Param& compGrParam=plugin.param(kCompGR);
+    if (plugin.numParams() != 74 || compGrParam.automatable || !compGrParam.transient) {
+        std::fprintf(stderr, "Comp GR telemetry contract: params=%d index=%d automatable=%d transient=%d\n", plugin.numParams(), kCompGR, compGrParam.automatable?1:0, compGrParam.transient?1:0);
         return 1;
     }
     if (plugin.get(kToneWarmth) != 0.0f || plugin.get(kToneClarity) != 0.0f) {
@@ -877,6 +882,6 @@ int main()
         std::fprintf(stderr, "Comp GR reset must clear telemetry\n");
         return 1;
     }
-    std::puts("StrattTrack live telemetry and full-path Warmth/Clarity audio regressions OK");
+    std::puts("StrattTrack live telemetry and full-path Warmth/Clarity/Velvet audio regressions OK");
     return 0;
 }

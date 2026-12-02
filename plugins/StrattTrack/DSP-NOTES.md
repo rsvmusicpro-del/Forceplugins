@@ -1,3 +1,19 @@
+## StrattTrack 1.9.29 — Velvet coloration stage
+
+For amount `a` in [0, 1], Velvet uses the existing independently tested `CircuitAdaa` rational transfer with a deliberately low drive ceiling `d = 0.28a`: `k = 0.22d(1 + 5d)`, `base = x / (1 + k|x|)`, `F(x,d) = base + 0.055d·base²`. Its analytic antiderivative integrates both the odd saturation branch and the even-harmonic term, avoiding the foldback of a memoryless waveshaper. A 3 Hz DC servo removes the asymmetry's offset; a one-pole 13.5 kHz low-pass rounds the top, and a 48% × amount parallel blend keeps the effect deliberately restrained. The control is smoothed at the existing 64-frame cadence, its ADAA/filter/DC histories are independent from Drive and reset safely, and amount 0 returns the original sample exactly. No oversampling, allocation, locks, I/O, or per-sample transcendental calls are added. This is an original Airwindows-inspired colour treatment, not a port or bit-exact emulation.
+
+## StrattTrack 1.9.28 — Coloration coefficient caching
+
+Warmth and Clarity use the same RBJ low/high shelves and bell sections on the clean and driven parallel paths. Their coefficient design is now cached against the smoothed control values. Coefficients are regenerated only when Warmth or Clarity changes, and both channels/paths are updated as one control-rate operation; recursive delay memories are never copied or reset by the cache. Reset/prepare invalidates the cache so the first process block always designs coefficients for the current sample rate and restored parameter state. The transfer functions, smoothing law, frequency/Q/gain values, parallel blend, filter histories, CPU real-time constraints and host parameter contract are unchanged. This specifically removes repeated sin/cos/sqrt/pow work from steady-state coloration without altering rendered samples.
+
+## StrattTrack 1.9.27 — Pultec low-frequency interaction calibration
+
+The fitted EQP-1A low-frequency interaction contour is centred at 10 × the selected 20/30/60/100 CPS frequency, following Pulse Techniques' published description of the lift-and-dip feature approximately one decade above the selected low shelf. The independent boost and attenuation shelves keep their √2 corner-frequency offset. Their control laws, maximum depth, HF boost Q/gain relationship, HF attenuation shelf, per-channel state, 64-frame coefficient cadence and signal-chain placement are unchanged. The updated numerical contract checks the low-shelf split, decade-centred contour, HF resonant peak and high-shelf endpoints. This is a curve-informed digital approximation; it does not claim component-level or bit-exact UAD emulation.
+
+## StrattTrack 1.9.26 — covariance-bounded stereo width
+
+The Width control retains its Mid/Side matrix, so the mono fold-down reference (Mid) remains unchanged. For expansion above 100%, a block-rate ceiling is derived from the measured high-passed L/R covariance: widening cannot create negative output cross-covariance from a non-negative starting point; already negative covariance is not made worse because expansion is capped to unity. Positively correlated material can still widen up to the covariance limit; neutral or anti-correlated material is not pushed further toward phase opposition. Narrowing and 100% width remain unchanged. The correlation detector continues updating sample-by-sample; only the square-root ceiling is evaluated once per 64-frame chunk. No parameter IDs/order, defaults, presets, Q-Link mappings, latency or saved-state layout change. Compiled regressions cover positive, zero and negative correlation, unequal channel powers, quiet/invalid detector windows and the covariance inequality.
+
 ## StrattTrack 1.9.25 — asymmetric Drive harmonics
 
 Drive/Circuit now adds a restrained, Drive-scaled even-harmonic component to its existing rational soft-saturation curve. The asymmetry is zero at Drive=0 and rises smoothly to 5.5% at full Drive, adding a subtle second-harmonic character without changing the existing control layout, parameter IDs, automation range, presets, or signal order. The ADAA antiderivative now includes the exact integral of the squared saturation branch; a cancellation-safe small-signal series and the existing adaptive input/Drive trajectory integration keep the new component antialiased under fast automation. The downstream 3 Hz DC servo removes the asymmetric transfer's DC component. Independent numerical tests compare the transfer and integrated output against high-resolution Simpson references.
@@ -186,7 +202,7 @@ StrattTrack and StrattPultek use the same TwoPoleButterworth implementation from
 - Pulse Techniques EQP-1A stage (after filters, before the 16-band graphic EQ):
   - LF boost and attenuation use first-order low shelves with selectable 20/30/60/100 Hz turnovers.
   - The attenuation turnover is offset by sqrt(2), matching the approximately half-octave higher corner visible in EQP-1A3 response sweeps.
-  - A broad LF boost/attenuation interaction bell approximates the measured combined lift-and-dip contour; its depth is bounded and saturating, centred at 8× the selected LF frequency.
+  - A broad LF boost/attenuation interaction bell approximates the measured combined lift-and-dip contour; its depth is bounded and saturating, centred at 10× the selected LF frequency.
   - HF boost uses an RBJ peaking section at 3/4/5/8/10/12/16 kHz; Q maps from 1.60 (sharp) to 0.45 (broad); the maximum peak gain is reduced by 9 dB from sharp to broad, matching the published measurement comparison.
   - HF attenuation is a first-order high shelf at 5/10/20 kHz.
   - Controls are smoothed in log-frequency or linear gain space; coefficients refresh at the bounded 64-frame cadence; filter memory is per channel.

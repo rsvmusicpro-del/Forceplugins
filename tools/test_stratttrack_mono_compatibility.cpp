@@ -30,6 +30,37 @@ int main()
     assert(near(correlationSideGain(-1.0f,0.0f),1.0f));
     assert(near(correlationSideGain(std::numeric_limits<float>::quiet_NaN(),1.0f),1.0f));
 
+    // Width expansion is covariance-bounded: it may widen positive-correlation
+    // material, but cannot create a new negative L/R covariance. Narrowing is
+    // unchanged and neutral/quiet/invalid detector cases remain well-defined.
+    using stratt::dsp::monoSafeWidthGain;
+    assert(near(monoSafeWidthGain(0.5f,1.0f,1.0f,0.0f,1.0e-9f),0.5f));
+    assert(near(monoSafeWidthGain(1.0f,1.0f,1.0f,0.0f,1.0e-9f),1.0f));
+    assert(near(monoSafeWidthGain(2.0f,1.0f,1.0f,0.5f,1.0e-9f),std::sqrt(3.0f),2.0e-6f));
+    assert(near(monoSafeWidthGain(2.0f,1.0f,1.0f,-0.5f,1.0e-9f),1.0f));
+    assert(near(monoSafeWidthGain(2.0f,1.0f,1.0f,0.0f,1.0e-9f),1.0f));
+    assert(near(monoSafeWidthGain(2.0f,1.0f,1.0f,-1.0f,1.0e-9f),1.0f));
+    assert(near(monoSafeWidthGain(2.0f,4.0f,1.0f,1.0f,1.0e-9f),std::sqrt(7.0/3.0),2.0e-6f));
+    assert(near(monoSafeWidthGain(2.0f,1.0f,1.0f,0.0f,2.0f),2.0f));
+    assert(near(monoSafeWidthGain(2.0f,0.0f,1.0f,0.0f,1.0e-9f),2.0f));
+    assert(near(monoSafeWidthGain(std::numeric_limits<float>::quiet_NaN(),1.0f,1.0f,0.5f,1.0e-9f),1.0f));
+    for (float pl : {0.25f,1.0f,4.0f}) {
+        for (float pr : {0.25f,1.0f,4.0f}) {
+            const float limit=std::sqrt(pl*pr);
+            for (float fraction : {-0.95f,-0.5f,0.0f,0.25f,0.75f,0.95f}) {
+                const float cross=fraction*limit;
+                const float gain=monoSafeWidthGain(2.0f,pl,pr,cross,1.0e-9f);
+                const double midPower=0.25*(static_cast<double>(pl)+pr+2.0*cross);
+                const double sidePower=0.25*(static_cast<double>(pl)+pr-2.0*cross);
+                const double inputCovariance=cross;
+                const double outputCovariance=midPower-gain*gain*sidePower;
+                if(inputCovariance>=0.0) assert(outputCovariance>=-2.0e-6);
+                else assert(outputCovariance>=inputCovariance-2.0e-6);
+                assert(gain>=1.0f && gain<=2.0f);
+            }
+        }
+    }
+
     // Correlation estimation is scale-invariant, bounded and quiet/invalid-safe.
     assert(near(normalizedCorrelation(-0.5f,1.0f,1.0f,1.0e-9f),-0.5f));
     assert(near(normalizedCorrelation(-0.5e-6f,1.0e-6f,1.0e-6f,1.0e-9f),-0.5f));

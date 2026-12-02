@@ -370,7 +370,10 @@
           "widget": "knob"
         },
         "empty",
-        "empty",
+        {
+          "param": "Velvet",
+          "widget": "knob"
+        },
         "empty",
         "empty",
         "empty",
