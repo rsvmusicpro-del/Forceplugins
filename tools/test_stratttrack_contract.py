@@ -1165,5 +1165,7 @@ for sample_rate in (44100.0,48000.0,96000.0,192000.0):
 assert "return x+(velvetLowpass-x)*(0.48f*amount);" in src
 assert "velvetCircuit.process(x,0.28f*amount)" in src
 assert "stratt::dsp::CircuitAdaa velvetCircuit;" in src
+assert "velvetCircuit.process(x,0.28f*amount)" in src
+assert "stratt::dsp::CircuitAdaa velvetCircuit;" in src
 print("StrattTrack Velvet harmonic, boundedness and exact 13.5 kHz pole checks OK")
 

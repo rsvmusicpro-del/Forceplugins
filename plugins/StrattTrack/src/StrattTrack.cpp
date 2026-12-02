@@ -331,6 +331,7 @@ struct Channel {
     Biquad driveToneWarmthLow,driveToneWarmthHigh,driveToneClarityLow,driveToneClarityPresence;
     stratt::dsp::Console7Channel console;
     stratt::dsp::CircuitAdaa circuit;
+    stratt::dsp::CircuitAdaa velvetCircuit;
     stratt::dsp::CleansweepButterworth csHp{stratt::dsp::CleansweepButterworth::Mode::Highpass};
     stratt::dsp::CleansweepButterworth csHpOld{stratt::dsp::CleansweepButterworth::Mode::Highpass};
     stratt::dsp::CleansweepButterworth csLp{stratt::dsp::CleansweepButterworth::Mode::Lowpass};
@@ -341,7 +342,7 @@ struct Channel {
     float previousTubeColor=0.0f;
     float previousTubeDcInput=0.0f, previousTubeDcOutput=0.0f;
     float velvetLowpass=0.0f,velvetDcInput=0.0f,velvetDcOutput=0.0f;
-    void reset(){console.reset();circuit.reset();hp.reset();lp.reset();csHp.reset();csHpOld.reset();csLp.reset();csLpOld.reset();for(int i=0;i<16;++i) graphic[i].reset();
+    void reset(){console.reset();circuit.reset();velvetCircuit.reset();hp.reset();lp.reset();csHp.reset();csHpOld.reset();csLp.reset();csLpOld.reset();for(int i=0;i<16;++i) graphic[i].reset();
         ptHighBoost.reset();ptLfInteraction.reset();
         toneWarmthLow.reset();toneWarmthHigh.reset();toneClarityLow.reset();toneClarityPresence.reset();
         driveToneWarmthLow.reset();driveToneWarmthHigh.reset();driveToneClarityLow.reset();driveToneClarityPresence.reset();
@@ -376,28 +377,26 @@ struct Channel {
     }
     float velvetStage(float x,float amount,float lowpassAlpha,float dcPole) {
         if(!std::isfinite(x)) {
+            velvetCircuit.reset();
             velvetLowpass=velvetDcInput=velvetDcOutput=0.0f;
             return 0.0f;
         }
         amount=finiteClamp(amount,0.0f,1.0f,0.0f);
         if(amount<=1.0e-6f) {
+            velvetCircuit.reset();
             velvetLowpass=velvetDcInput=velvetDcOutput=0.0f;
             return x;
         }
-        // A restrained, level-neutral rational saturator with a small even-harmonic
-        // asymmetry. The DC servo removes its offset; a parallel 13.5 kHz pole
-        // gently rounds the top, giving a warm, softly shaded finish.
-        const float drive=1.0f+1.25f*amount;
-        const float driven=mpc::clamp(x,-8.0f,8.0f)*drive;
-        const float magnitude=std::fabs(driven);
-        const float biased=driven+(0.035f*amount*driven*driven)/(1.0f+0.25f*magnitude);
-        const float square=biased*biased;
-        const float shaped=(biased*(1.0f+0.12f*square)/(1.0f+0.42f*square))/drive;
+        // Reuse the independently tested analytic ADAA rational transfer at a
+        // deliberately low drive ceiling: gentle even harmonics without foldback.
+        // The separate CircuitAdaa state keeps this layer independent from Drive.
+        const float shaped=velvetCircuit.process(x,0.28f*amount);
         const float dc=shaped-velvetDcInput+dcPole*velvetDcOutput;
         velvetDcInput=stratt::dsp::flushDenormal(shaped);
         velvetDcOutput=stratt::dsp::flushDenormal(dc);
         velvetLowpass=stratt::dsp::flushDenormal(velvetLowpass+lowpassAlpha*(dc-velvetLowpass));
         if(!std::isfinite(velvetLowpass)) {
+            velvetCircuit.reset();
             velvetLowpass=velvetDcInput=velvetDcOutput=0.0f;
             return 0.0f;
         }
