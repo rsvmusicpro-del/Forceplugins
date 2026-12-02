@@ -107,9 +107,11 @@ assert all(page.get("background")=="Fond.png" for page in ui["pages"])
 background_png=(root/"assets"/"Fond.png").read_bytes()
 assert background_png[:8]==bytes((137,80,78,71,13,10,26,10))
 assert struct.unpack(">II",background_png[16:24])==(1280,628), "StrattTrack background must match the 1280x628 MPC tab area"
-filter_page=next(p for p in ui["pages"] if p["name"]=="EQ1")
-assert [x["param"] for x in filter_page["controls"] if isinstance(x,dict)]==["HP Freq","LP Freq","CS HP On","CS HP Freq","CS HP Ord","CS LP On","CS LP Freq","CS LP Ord","PT LF Freq","PT LF Boost","PT LF Atten","PT HF Freq","PT HF Boost","PT Bandwidth","PT HF Att","PT HF Atten"]
-assert len(filter_page["controls"])<=16
+filter_page=next(p for p in ui["pages"] if p["name"]=="Filters")
+assert [x["param"] for x in filter_page["controls"] if isinstance(x,dict)]==["HP Freq","LP Freq","CS HP On","CS HP Freq","CS HP Ord","CS LP On","CS LP Freq","CS LP Ord"]
+pultec_page=next(p for p in ui["pages"] if p["name"]=="EQ1")
+assert [x["param"] for x in pultec_page["controls"] if isinstance(x,dict)]==["PT LF Freq","PT LF Boost","PT LF Atten","PT HF Freq","PT HF Boost","PT Bandwidth","PT HF Att","PT HF Atten"]
+assert len(filter_page["controls"])==16 and len(pultec_page["controls"])==16
 assert "CleansweepButterworth" in src and "csHp.set(sr_,csHp,csHpAppliedOrder)" in src and "csLp.set(sr_,csLp,csLpAppliedOrder)" in src
 assert "csHpOrderFade_.v>=0.9999f && ch_[0].csHp.order()!=csHpOrder" in src
 assert "csLpOrderFade_.v>=0.9999f && ch_[0].csLp.order()!=csLpOrder" in src
