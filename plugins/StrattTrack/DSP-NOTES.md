@@ -1,3 +1,7 @@
+## StrattTrack 1.9.14 — Full Mono protection after output balance
+
+Out Pan is applied before the final Full-mode Side guard. This closes a mono-compatibility hole: asymmetric output balance can regenerate Side after an earlier M/S collapse. The final guard reuses the existing 5 ms engage / 100 ms recovery gain and detector, preserving the mono Mid component without a new detector, parameter, latency or allocation. Off and Auto modes retain their existing output-balance law.
+
 ## StrattTrack 1.9.12 — requested signal-path contract
 
 The eight-page MPC layout and the requested processing order are now stated consistently across the implementation and documentation. The fixed legacy ADAA valve voicing is explicitly owned by Circuit Mix as its final internal substage; this is a structural clarification only, with the same transfer function, per-channel memory, ordering relative to the parallel blend, output level and latency. It is not a separate user-visible processor after Circuit Mix. The full Mono Compatibility mode retains its final strict dual-mono invariant by reusing the Imager's smoothed Side-gain decision; Auto continues to act in the Imager before Width.

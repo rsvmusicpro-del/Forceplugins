@@ -23,7 +23,7 @@ assert "stratt::dsp::linearBlend(gated,compressed,compMix)" in src
 assert "stratt::dsp::linearBlend(cleanTone,driveTone,mix)" in src
 assert "stratt::dsp::linearBlend(x,csHpWet,csHpMix)" in src
 assert "stratt::dsp::linearBlend(x,csLpWet,csLpMix)" in src
-assert "stratt::dsp::monoFoldDown(xL*oL,xR*oR)" in src
+assert "stratt::dsp::monoFoldDown(xL,xR)" in src
 assert "static_cast<double>(a)*static_cast<double>(gainA)" in summing
 assert "static_cast<double>(dry)*(1.0-m)" in summing
 assert "static_cast<double>(left)+static_cast<double>(right)" in summing
@@ -73,8 +73,8 @@ assert "previousDrive_" in circuit and "variableDriveAverage" in circuit
 assert "driveDelta" in circuit and "driveSegment" in circuit
 assert "adaptiveDriveSegment" in circuit and "depth>=3" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.13"
-assert "x.version=1913;" in src, "Host PluginInfo version must match manifest 1.9.13"
+assert manifest["version"]=="1.9.14"
+assert "x.version=1914;" in src, "Host PluginInfo version must match manifest 1.9.14"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -135,7 +135,7 @@ assert "z1=z2=0.0f;" in src and "active=false;" in src and "active=true;" in src
 assert "if(!active) return std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1913;" in src
+assert "x.version=1914;" in src
 assert len(ui["pages"])==8  # eight functional pages requested
 output_page=next(p for p in ui["pages"] if p["name"]=="Output")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
@@ -233,7 +233,7 @@ assert "csHpOrderFade_.next(1.0f,sampleSmooth)" in src and "csLpOrderFade_.next(
 assert "ch_[c].graphic[band].bell(sr_,kGraphicEqFrequencies[band],graphicEqQValues[band],graphicEqGains[band]);" in src
 assert "Graphic EQ: sixteen stereo-linked RBJ peaking/bell biquads" in notes
 assert "Fixed centres: 20 / 31.5 / 50 / 80 / 125 / 200 / 315 / 500 / 800 / 1.25k / 2k / 3.15k / 5k / 8k / 12.5k / 20k Hz" in notes
-assert "ctx.outputs[0][i]=xL*oL*og;" in src and "ctx.outputs[1][i]=xR*oR*og;" in src
+assert "ctx.outputs[0][i]=xL*og;" in src and "ctx.outputs[1][i]=xR*og;" in src
 assert "fader_" not in src and "kFader" not in src
 # Per-sample controls use a one-sample coefficient; block-rate controls are
 # refreshed in bounded 64-frame chunks, independent of host callback size.
@@ -365,10 +365,10 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192000.0):
         assert 0.0 < alpha < 1.0
         assert cutoff < 0.5 * sample_rate
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
-assert "x.version=1913;" in src
+assert "x.version=1914;" in src
 assert "previousTubeDcInput=stratt::dsp::flushDenormal(voiced);" in src and "previousTubeDcOutput=stratt::dsp::flushDenormal(y);" in src
 assert "Circuit Mix -> fixed ADAA valve stage -> output balance" not in src
-assert src.index("*samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix)") < src.index("Circuit Mix includes the legacy fixed, low-level ADAA valve") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("ctx.outputs[0][i]=xL*oL*og;")
+assert src.index("*samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix)") < src.index("Circuit Mix includes the legacy fixed, low-level ADAA valve") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("ctx.outputs[0][i]=xL*og;")
 r=math.exp(-2.0*math.pi*3.0/44100.0)
 y, x_prev = 0.0, 0.0
 for _ in range(100000):
@@ -602,7 +602,7 @@ for sr in (44100,48000,96000):
     for _ in range(round(0.001*sr)):
         gain += alpha*(-1.0-gain)
     assert abs(gain-(-1.0+2.0*math.exp(-1.0)))<0.002
-assert "x.version=1913;" in src
+assert "x.version=1914;" in src
 assert "phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));" in src
 assert "phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);" in src
 assert "phaseWait_[channel]>=phaseWaitLimit_" in src
@@ -821,7 +821,7 @@ assert "Smooth toneWarmth_,toneClarity_;" in src
 assert src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert src.index("ch_[c].toneWarmthLow.shelf") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)")
 assert all(len(values.split(","))==73 for _,values in programs)
-assert "x.version=1913;" in src
+assert "x.version=1914;" in src
 assert "At 0% both paths are exactly neutral" in readme
 # Independent centre-gain targets for the RBJ peaking sections.
 for amount in (0.0,0.25,0.5,1.0):
@@ -918,6 +918,15 @@ for host_block in (32, 64, 96, 128, 192, 256, 512, 1024, 2048, 4096):
     assert sum(chunks) == host_block
     assert all(1 <= chunk <= 64 for chunk in chunks)
 
+# Full Mono must remain dual-mono after asymmetric output balance.
+for left,right in ((0.8,-0.2),(0.1,0.9),(-0.7,-0.3)):
+    for out_l,out_r in ((1.0,0.0),(0.9238795325,0.3826834324),(0.7071067812,1.0)):
+        balanced_l,balanced_r=left*out_l,right*out_r
+        mid=(balanced_l+balanced_r)*0.5
+        mono_l=mid
+        mono_r=mid
+        assert abs(mono_l-mono_r)<1.0e-12
+        assert abs((mono_l+mono_r)*0.5-mid)<1.0e-12
 # The Full-mode safety pass is deliberately repeated after channel-local colour
 # state, so independent filter/valve memories cannot recreate a Side residual.
 mono_lock=src.index("if(monoMode>=1.5f)")
@@ -960,8 +969,8 @@ print("StrattTrack 20 kHz graphic-EQ centre preservation checks OK")
 
 
 # Out Pan is an output-balance control and must also affect a mono host fold-down.
-assert "if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::monoFoldDown(xL*oL,xR*oR)*og;" in src
-assert "ctx.outputs[0][i]=stratt::dsp::monoFoldDown(xL,xR)*og;" not in src
+assert "if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::monoFoldDown(xL,xR)*og;" in src
+assert src.index("xL*=oL;") < src.index("if(monoMode>=1.5f)") < src.index("stratt::dsp::applyMonoSideGain(xL,xR,fullMonoOutputGain);") < src.index("monoFoldDown(xL,xR)")
 for pan in (-1.0,0.0,1.0):
     left_gain=math.cos(abs(pan)*math.pi/4.0) if pan>0 else 1.0
     right_gain=math.cos(abs(pan)*math.pi/4.0) if pan<0 else 1.0

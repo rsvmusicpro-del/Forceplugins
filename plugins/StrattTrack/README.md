@@ -1,4 +1,8 @@
-# StrattTrack 1.9.13
+# StrattTrack 1.9.14
+
+## 1.9.14 Full Mono protection after output balance
+
+Full Mono Compatibility now constrains the Side component after Out Pan as well as at the Imager and post-colour boundary. A left/right output-balance move can otherwise recreate a Side component after the previous mono guard, contradicting the Full-mode dual-mono contract. The final guard reuses the existing smoothed mono-safety gain and detector; it adds no parameter, detector, latency or audio-thread allocation. Off and Auto output balance are unchanged.
 
 ## 1.9.7 bounded Drive automation cost
 The Drive/Circuit ADAA path keeps its existing rational transfer and input/Drive trajectory integration, but caps adaptive Gauss–Legendre refinement at three levels. The worst-case quadrature budget falls from 2,550 to 310 transfer evaluations per channel for a zero-crossing interval. The compiled regression continues to compare the full-range automation sweep against an independent high-resolution Simpson reference (2e-6 absolute tolerance). No parameter IDs/order, ranges, defaults, presets, Q-Link mappings, latency or steady-state transfer are changed.

@@ -1,3 +1,9 @@
+## StrattTrack 1.9.14 — Full Mono output-balance protection
+
+- Apply Out Pan before the final Full-mode Side guard so asymmetric output balance cannot recreate stereo Side after the Imager's mono-protection stage.
+- Reuse the existing smoothed mono-safety gain; add no detector, parameter, latency or audio-thread allocation.
+- Preserve Off/Auto output-balance behaviour, all 73 parameter identities/order, presets, Q-Link mappings and saved-state compatibility.
+
 ## StrattTrack 1.9.7 — bounded Drive automation CPU cost
 
 - Cap adaptive five-point Gauss–Legendre refinement in the Drive/Circuit ADAA at depth three, reducing the worst-case quadrature work from 2,550 to 310 transfer evaluations per channel per input/Drive interval, including a zero-crossing split.

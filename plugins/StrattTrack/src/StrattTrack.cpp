@@ -891,20 +891,21 @@ public:
             // Rebuild L/R from the processed audio channels before output balance.
             xL=*samples[0];
             xR=*samples[1];
-            // Full is a strict dual-mono output mode. Channel-local filter/valve
-            // memories downstream of the Imager can leave a residual Side term
-            // even after the single Imager detector has collapsed its input.
-            // Reuse that same smoothed gain here: no second detector or state,
-            // and the output lock follows the existing 5 ms engage / 100 ms release.
+            // Apply output balance first. In Full Mono mode this balance can
+            // recreate a Side component even when the Imager has already collapsed it.
+            // Reuse the same smoothed protection after balance: no second detector,
+            // no extra state, and the established 5 ms engage / 100 ms recovery remain.
+            xL*=oL;
+            xR*=oR;
             if(monoMode>=1.5f) {
                 const float fullMonoOutputGain = std::sqrt(finiteClamp(monoSafety,0.0f,1.0f,1.0f));
                 stratt::dsp::applyMonoSideGain(xL,xR,fullMonoOutputGain);
             }
-            // Output balance is applied before the final master Output gain.
-            if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::monoFoldDown(xL*oL,xR*oR)*og;
+            // The final master Output gain follows the mono-safe output balance.
+            if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::monoFoldDown(xL,xR)*og;
             else {
-                if(ctx.outputs[0]) ctx.outputs[0][i]=xL*oL*og;
-                if(ctx.outputs[1]) ctx.outputs[1][i]=xR*oR*og;
+                if(ctx.outputs[0]) ctx.outputs[0][i]=xL*og;
+                if(ctx.outputs[1]) ctx.outputs[1][i]=xR*og;
                 for(int c=2;c<ctx.numOutputs;++c) if(ctx.outputs[c]) ctx.outputs[c][i]=0.0f;
             }
             }
@@ -947,7 +948,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1913;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1914;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
