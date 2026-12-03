@@ -1,0 +1,46 @@
+// Regression tests for host block-size changes, invalid buffers and MIDI event lengths.
+#include "mpc_plugin.h"
+#include <cassert>
+class ProcessBoundsPlugin : public mpc::Plugin
+{
+public:
+    explicit ProcessBoundsPlugin(const mpc::PluginInfo& info) : mpc::Plugin(info) {}
+    void prepare(double, int maxBlockSize) override { preparedBlockSize = maxBlockSize; ++prepareCalls; }
+    void process(mpc::ProcessContext& ctx) override { ++processCalls; assert(ctx.numFrames <= preparedBlockSize); }
+    int preparedBlockSize = 0; int prepareCalls = 0; int processCalls = 0;
+};
+class MidiBoundsPlugin : public mpc::Plugin
+{
+public:
+    MidiBoundsPlugin() : mpc::Plugin(mpc::PluginInfo{}) {}
+    void process(mpc::ProcessContext&) override {}
+    int midiCount() const { return numMidiIn_; }
+};
+int main()
+{
+    mpc::PluginInfo info; info.numInputs = 0; info.numOutputs = 1;
+    ProcessBoundsPlugin plugin(info);
+    plugin.internalSetSampleRate(48000.0); plugin.internalSetBlockSize(64); plugin.internalResume();
+    assert(plugin.preparedBlockSize == 64 && plugin.prepareCalls == 1);
+    float output[128] = {}; float* outputs[] = {output};
+    plugin.internalProcess(nullptr, outputs, 128);
+    assert(plugin.preparedBlockSize == 128 && plugin.prepareCalls == 2 && plugin.processCalls == 1);
+    output[0] = 123.0f;
+    plugin.internalProcess(nullptr, outputs, -1); assert(plugin.processCalls == 1 && output[0] == 123.0f);
+    plugin.internalProcess(nullptr, outputs, 0); assert(plugin.processCalls == 1 && output[0] == 123.0f);
+    plugin.internalProcess(nullptr, nullptr, 64); assert(plugin.processCalls == 1 && output[0] == 123.0f);
+    {
+        MidiBoundsPlugin midiPlugin;
+        struct EventList { VstInt32 numEvents; VstIntPtr reserved; VstEvent* events[2]; } list{};
+        VstEvent shortEvent{}; shortEvent.type = kVstMidiType; shortEvent.byteSize = (VstInt32)sizeof(VstMidiEvent) - 1;
+        list.numEvents = 1; list.events[0] = &shortEvent;
+        midiPlugin.internalAddMidi(reinterpret_cast<const VstEvents*>(&list));
+        assert(midiPlugin.midiCount() == 0);
+        VstMidiEvent validEvent{}; validEvent.type = kVstMidiType; validEvent.byteSize = (VstInt32)sizeof(VstMidiEvent);
+        validEvent.midiData[0] = (char)0x90; validEvent.midiData[1] = 60; validEvent.midiData[2] = 100;
+        list.events[0] = reinterpret_cast<VstEvent*>(&validEvent);
+        midiPlugin.internalAddMidi(reinterpret_cast<const VstEvents*>(&list));
+        assert(midiPlugin.midiCount() == 1);
+    }
+    return 0;
+}
