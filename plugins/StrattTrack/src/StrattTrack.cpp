@@ -762,8 +762,7 @@ public:
             const float drive=drive_.next(finiteClamp(get(kDrive)*0.01f,0,1,0),filterSmooth);
             const float driveModel=driveModel_.next(finiteClamp(static_cast<float>(getInt(kDriveModel)),0,5,0),filterSmooth);
             const float driveBassProtect=driveBassProtect_.next(finiteClamp(get(kDriveBassProtect)*0.01f,0,1,0),filterSmooth);
-            const float samplerModelValue=samplerModel_.next(finiteClamp(static_cast<float>(getInt(kSamplerModel)),0,3,0),filterSmooth);
-            const int samplerModel=mpc::clamp(static_cast<int>(std::lround(samplerModelValue)),0,3);
+            const float samplerModel=samplerModel_.next(finiteClamp(static_cast<float>(getInt(kSamplerModel)),0,3,0),filterSmooth);
             const float ptLfF=smoothLog(ptLowFreq_.v,ptLowFrequency(getInt(kPtLowFreq)),filterSmooth); ptLowFreq_.snap(ptLfF);
             const float ptLfBoost=ptLowBoost_.next(finiteClamp(get(kPtLowBoost),0,13.5f,0),filterSmooth);
             const float ptLfAtten=ptLowAtten_.next(finiteClamp(get(kPtLowAtten),0,17.5f,0),filterSmooth);
