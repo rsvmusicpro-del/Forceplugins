@@ -409,6 +409,7 @@
           "widget": "knob",
           "overlay": "menu"
         },
+        "empty",
         {
           "param": "Drive Bass",
           "widget": "knob"
@@ -418,7 +419,6 @@
           "widget": "knob",
           "overlay": "menu"
         },
-        "empty",
         "empty",
         "empty",
         "empty",
