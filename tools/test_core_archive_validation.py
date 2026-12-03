@@ -13,7 +13,7 @@ import validate
 
 class LegacyArchiveTests(unittest.TestCase):
     def test_extract_rejects_parent_absolute_windows_and_symlink_paths(self):
-        cases = ("../escape.txt", "/tmp/escape.txt", "C:/escape.txt", "folder\\\\escape.txt")
+        cases = ("../escape.txt", "/tmp/escape.txt", "C:/escape.txt", r"folder\escape.txt")
         for name in cases:
             with self.subTest(name=name), tempfile.TemporaryDirectory() as root:
                 archive = os.path.join(root, "bad.zip")
