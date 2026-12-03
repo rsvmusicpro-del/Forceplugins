@@ -75,9 +75,9 @@ class BuildError(Exception):
 
 def resolve_build_output_path(root, relative):
     """Resolve a manifest binary path without allowing writes outside the output folder."""
-    if not isinstance(relative, str) or not relative or "\\x00" in relative:
+    if not isinstance(relative, str) or not relative or "\x00" in relative:
         raise BuildError("plugin.json binary path must be a non-empty relative path")
-    portable = relative.replace("\\\\", "/")
+    portable = relative.replace("\\", "/")
     if portable.startswith("/") or re.match(r"^[A-Za-z]:", portable):
         raise BuildError("plugin.json binary path must be relative to the output folder: %r" % relative)
     if ".." in portable.split("/"):
