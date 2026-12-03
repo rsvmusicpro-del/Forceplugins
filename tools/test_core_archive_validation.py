@@ -46,6 +46,19 @@ class LegacyArchiveTests(unittest.TestCase):
             legacy_convert.safe_extract(archive, dest)
             self.assertTrue(os.path.isfile(os.path.join(dest, "Plugin", "VST", "plugin.so")))
 
+    def test_copy_missing_rejects_symlink_resources(self):
+        with tempfile.TemporaryDirectory() as parent:
+            root = os.path.join(parent, "plugin")
+            outside = os.path.join(parent, "outside.txt")
+            dest = os.path.join(parent, "dest")
+            os.mkdir(root)
+            os.mkdir(dest)
+            with open(outside, "w", encoding="utf-8") as fh:
+                fh.write("outside")
+            os.symlink(outside, os.path.join(root, "linked.txt"))
+            with self.assertRaises(legacy_convert.ConvertError):
+                legacy_convert.copy_missing(root, dest)
+
     def test_legacy_binary_path_rejects_traversal_and_symlink_escape(self):
         with tempfile.TemporaryDirectory() as parent:
             root = os.path.join(parent, "plugin")
