@@ -29,13 +29,15 @@ static double simpsonProfile(double lo,double hi,double d,int model){
     for(int i=1;i<n;++i)s+=(i&1?4.0:2.0)*profileRef(lo+i*h,d,model);
     return s*h/(3*(hi-lo));
 }
+static double interpolatedProfileRef(double x,double d,double m){
+    const int lo=static_cast<int>(m),hi=lo<5?lo+1:lo;const double f=m-lo;
+    return profileRef(x,d,lo)*(1.0-f)+profileRef(x,d,hi)*f;
+}
 static double simpsonModelRamp(double x0,double x1,double d0,double d1,double m0,double m1){
-    const int n=20000;const double h=1.0/n;double sum=profileRef(x0,d0,static_cast<int>(m0))+profileRef(x1,d1,static_cast<int>(m1));
+    const int n=20000;const double h=1.0/n;double sum=interpolatedProfileRef(x0,d0,m0)+interpolatedProfileRef(x1,d1,m1);
     for(int i=1;i<n;++i){
         const double t=i*h, m=m0+(m1-m0)*t, d=d0+(d1-d0)*t, x=x0+(x1-x0)*t;
-        const int lo=static_cast<int>(m), hi=lo<5?lo+1:lo, f=m-lo;
-        const double y=profileRef(x,d,lo)*(1.0-f)+profileRef(x,d,hi)*f;
-        sum+=(i&1?4.0:2.0)*y;
+        sum+=(i&1?4.0:2.0)*interpolatedProfileRef(x,d,m);
     }
     return sum*h/3.0;
 }
