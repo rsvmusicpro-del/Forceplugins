@@ -11,408 +11,130 @@
     {
       "name": "Input",
       "controls": [
-        "empty",
-        {
-          "param": "Preamp",
-          "widget": "knob"
-        },
-        "empty",
-        "empty",
-        "empty",
-        {
-          "param": "Phase L",
-          "widget": "switch"
-        },
-        {
-          "param": "Phase R",
-          "widget": "switch"
-        },
-        "empty",
-        "empty",
-        {
-          "param": "Invert L-R",
-          "widget": "switch"
-        },
-        "empty",
-        "empty",
-        "empty",
-        {
-          "param": "Console Fader",
-          "widget": "fader",
-          "polarity": "unipolar",
-          "overlay": "knob"
-        },
-        "empty",
-        "empty"
+        {"param":"Preamp","widget":"knob"},
+        {"param":"Console Fader","widget":"fader","polarity":"unipolar","overlay":"knob"},
+        {"param":"Phase L","widget":"switch"},
+        {"param":"Phase R","widget":"switch"},
+        {"param":"Invert L-R","widget":"switch"},
+        "empty","empty","empty",
+        "empty","empty","empty","empty",
+        "empty","empty","empty","empty"
       ],
       "background": "Fond.png"
     },
     {
       "name": "Imager",
       "controls": [
+        {"param":"Pan L","widget":"knob","polarity":"bipolar"},
+        {"param":"Pan R","widget":"knob","polarity":"bipolar"},
+        {"param":"Bass Mono","widget":"knob"},
+        {"param":"Correlation","widget":"knob"},
+        {"param":"Mono Compatibility","widget":"knob","overlay":"menu"},
+        {"param":"Mono Threshold","widget":"knob"},
+        {"param":"Width","widget":"knob"},
         "empty",
-        {
-          "param": "Pan L",
-          "widget": "knob",
-          "polarity": "bipolar"
-        },
-        {
-          "param": "Pan R",
-          "widget": "knob",
-          "polarity": "bipolar"
-        },
-        "empty",
-        "empty",
-        {
-          "param": "Bass Mono",
-          "widget": "knob"
-        },
-        {
-          "param": "Correlation",
-          "widget": "knob"
-        },
-        "empty",
-        "empty",
-        {
-          "param": "Mono Compatibility",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mono Threshold",
-          "widget": "knob"
-        },
-        "empty",
-        "empty",
-        {
-          "param": "Width",
-          "widget": "knob"
-        },
-        "empty",
-        "empty"
+        "empty","empty","empty","empty",
+        "empty","empty","empty","empty"
       ],
       "background": "Fond.png"
     },
     {
       "name": "Filters",
       "controls": [
-        "empty",
-        {
-          "param": "HP Freq",
-          "widget": "knob"
-        },
-        {
-          "param": "LP Freq",
-          "widget": "knob"
-        },
-        "empty",
-        {
-          "param": "CS HP On",
-          "widget": "switch"
-        },
-        {
-          "param": "CS HP Freq",
-          "widget": "knob"
-        },
-        {
-          "param": "CS HP Ord",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        "empty",
-        {
-          "param": "CS LP On",
-          "widget": "switch"
-        },
-        {
-          "param": "CS LP Freq",
-          "widget": "knob"
-        },
-        {
-          "param": "CS LP Ord",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        "empty",
-        "empty",
-        "empty",
-        "empty",
-        "empty"
+        {"param":"HP Freq","widget":"knob"},
+        {"param":"LP Freq","widget":"knob"},
+        {"param":"CS HP On","widget":"switch"},
+        {"param":"CS HP Freq","widget":"knob"},
+        {"param":"CS HP Ord","widget":"knob","overlay":"menu"},
+        {"param":"CS LP On","widget":"switch"},
+        {"param":"CS LP Freq","widget":"knob"},
+        {"param":"CS LP Ord","widget":"knob","overlay":"menu"},
+        "empty","empty","empty","empty",
+        "empty","empty","empty","empty"
       ],
       "background": "Fond.png"
     },
     {
       "name": "EQ1",
       "controls": [
-        "empty",
-        {
-          "param": "Low Frequency",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "LF Boost",
-          "widget": "knob"
-        },
-        "empty",
-        "empty",
-        {
-          "param": "LF Attenuation",
-          "widget": "knob"
-        },
-        {
-          "param": "High Frequency",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        "empty",
-        "empty",
-        {
-          "param": "HF Boost",
-          "widget": "knob"
-        },
-        {
-          "param": "HF Bandwidth (Q)",
-          "widget": "knob"
-        },
-        "empty",
-        "empty",
-        {
-          "param": "HF Attenuation Frequency",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "HF Attenuation",
-          "widget": "knob"
-        },
-        "empty"
+        {"param":"Low Frequency","widget":"knob","overlay":"menu"},
+        {"param":"LF Boost","widget":"knob"},
+        {"param":"LF Attenuation","widget":"knob"},
+        {"param":"High Frequency","widget":"knob","overlay":"menu"},
+        {"param":"HF Boost","widget":"knob"},
+        {"param":"HF Bandwidth (Q)","widget":"knob"},
+        {"param":"HF Attenuation Frequency","widget":"knob","overlay":"menu"},
+        {"param":"HF Attenuation","widget":"knob"},
+        "empty","empty","empty","empty",
+        "empty","empty","empty","empty"
       ],
       "background": "Fond.png"
     },
     {
       "name": "EQ2",
       "controls": [
-        {
-          "param": "20 Hz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "31.5 Hz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "50 Hz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "80 Hz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "125 Hz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "200 Hz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "315 Hz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "500 Hz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "800 Hz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "1.25 kHz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "2 kHz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "3.15 kHz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "5 kHz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "8 kHz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "12.5 kHz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "20 kHz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        }
+        {"param":"20 Hz","widget":"fader","polarity":"bipolar","overlay":"knob"},
+        {"param":"31.5 Hz","widget":"fader","polarity":"bipolar","overlay":"knob"},
+        {"param":"50 Hz","widget":"fader","polarity":"bipolar","overlay":"knob"},
+        {"param":"80 Hz","widget":"fader","polarity":"bipolar","overlay":"knob"},
+        {"param":"125 Hz","widget":"fader","polarity":"bipolar","overlay":"knob"},
+        {"param":"200 Hz","widget":"fader","polarity":"bipolar","overlay":"knob"},
+        {"param":"315 Hz","widget":"fader","polarity":"bipolar","overlay":"knob"},
+        {"param":"500 Hz","widget":"fader","polarity":"bipolar","overlay":"knob"},
+        {"param":"800 Hz","widget":"fader","polarity":"bipolar","overlay":"knob"},
+        {"param":"1.25 kHz","widget":"fader","polarity":"bipolar","overlay":"knob"},
+        {"param":"2 kHz","widget":"fader","polarity":"bipolar","overlay":"knob"},
+        {"param":"3.15 kHz","widget":"fader","polarity":"bipolar","overlay":"knob"},
+        {"param":"5 kHz","widget":"fader","polarity":"bipolar","overlay":"knob"},
+        {"param":"8 kHz","widget":"fader","polarity":"bipolar","overlay":"knob"},
+        {"param":"12.5 kHz","widget":"fader","polarity":"bipolar","overlay":"knob"},
+        {"param":"20 kHz","widget":"fader","polarity":"bipolar","overlay":"knob"}
       ],
       "background": "Fond.png"
     },
     {
       "name": "Dynamics",
       "controls": [
-        {
-          "param": "Gate Thresh",
-          "widget": "knob"
-        },
-        {
-          "param": "Gate Range",
-          "widget": "knob"
-        },
-        {
-          "param": "Gate Attack",
-          "widget": "knob"
-        },
-        {
-          "param": "Gate Hold",
-          "widget": "knob"
-        },
-        "empty",
-        {
-          "param": "Gate Release",
-          "widget": "knob"
-        },
-        "empty",
-        "empty",
-        {
-          "param": "Comp Thresh",
-          "widget": "knob"
-        },
-        {
-          "param": "Comp Ratio",
-          "widget": "knob"
-        },
-        {
-          "param": "Comp Attack",
-          "widget": "knob"
-        },
-        {
-          "param": "Comp Release",
-          "widget": "knob"
-        },
-        {
-          "param": "Comp Mix",
-          "widget": "knob"
-        },
-        {
-          "param": "Comp GR",
-          "widget": "readout"
-        },
-        {
-          "param": "Comp Makeup",
-          "widget": "knob"
-        },
+        {"param":"Gate Thresh","widget":"knob"},
+        {"param":"Gate Range","widget":"knob"},
+        {"param":"Gate Attack","widget":"knob"},
+        {"param":"Gate Hold","widget":"knob"},
+        {"param":"Gate Release","widget":"knob"},
+        "empty","empty","empty",
+        {"param":"Comp Thresh","widget":"knob"},
+        {"param":"Comp Ratio","widget":"knob"},
+        {"param":"Comp Attack","widget":"knob"},
+        {"param":"Comp Release","widget":"knob"},
+        {"param":"Comp Mix","widget":"knob"},
+        {"param":"Comp GR","widget":"readout"},
+        {"param":"Comp Makeup","widget":"knob"},
         "empty"
       ],
       "background": "Fond.png"
     },
     {
-      "name": "Coloration",
+      "name": "Colour",
       "controls": [
-        {
-          "param": "Drive",
-          "widget": "knob"
-        },
-        {
-          "param": "Warmth",
-          "widget": "knob"
-        },
-        {
-          "param": "Clarity",
-          "widget": "knob"
-        },
-        {
-          "param": "Circuit Mix",
-          "widget": "knob"
-        },
-        "empty",
-        {
-          "param": "Velvet",
-          "widget": "knob"
-        },
-        "empty",
-        "empty",
-        "empty",
-        "empty",
-        "empty",
-        "empty",
-        "empty",
-        "empty",
-        "empty",
-        "empty"
+        {"param":"Drive","widget":"knob"},
+        {"param":"Warmth","widget":"knob"},
+        {"param":"Clarity","widget":"knob"},
+        {"param":"Circuit Mix","widget":"knob"},
+        {"param":"Velvet","widget":"knob"},
+        "empty","empty","empty",
+        "empty","empty","empty","empty",
+        "empty","empty","empty","empty"
       ],
       "background": "Fond.png"
     },
     {
       "name": "Output",
       "controls": [
-        "empty",
-        "empty",
-        "empty",
-        "empty",
-        "empty",
-        {
-          "param": "Out Pan",
-          "widget": "knob",
-          "polarity": "bipolar"
-        },
-        {
-          "param": "Output",
-          "widget": "knob"
-        },
-        "empty",
-        "empty",
-        "empty",
-        "empty",
-        "empty",
-        "empty",
-        "empty",
-        "empty",
-        "empty"
+        {"param":"Output","widget":"knob"},
+        {"param":"Out Pan","widget":"knob","polarity":"bipolar"},
+        "empty","empty",
+        "empty","empty","empty","empty",
+        "empty","empty","empty","empty",
+        "empty","empty","empty","empty"
       ],
       "background": "Fond.png"
     }
