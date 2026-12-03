@@ -4,11 +4,31 @@
 #include <atomic>
 #include <cassert>
 #include <cmath>
+#include <limits>
 #include <thread>
 #include <vector>
 
 int main()
 {
+    {
+        std::atomic<bool> ok{true};
+        std::vector<std::thread> threads;
+        for (int t = 0; t < 8; ++t)
+        {
+            threads.emplace_back([&ok]() {
+                mpc::dsp::WavetableSine sine;
+                sine.setSampleRate(44100.0);
+                sine.setFrequency(440.0f);
+                for (int i = 0; i < 1000; ++i)
+                {
+                    const float value = sine.process();
+                    if (!std::isfinite(value)) ok.store(false);
+                }
+            });
+        }
+        for (auto& thread : threads) thread.join();
+        assert(ok.load());
+    }
     {
         mpc::dsp::WavetableSine sine;
         assert(std::fabs(mpc::dsp::WavetableSine::lookup(0.25f) - 1.0f) < 1.0e-5f);
@@ -65,24 +85,5 @@ int main()
         assert(std::isfinite(osc.phase()));
     }
 
-    {
-        std::atomic<bool> ok{true};
-        std::vector<std::thread> threads;
-        for (int t = 0; t < 8; ++t)
-        {
-            threads.emplace_back([&ok]() {
-                mpc::dsp::WavetableSine sine;
-                sine.setSampleRate(44100.0);
-                sine.setFrequency(440.0f);
-                for (int i = 0; i < 1000; ++i)
-                {
-                    const float value = sine.process();
-                    if (!std::isfinite(value)) ok.store(false);
-                }
-            });
-        }
-        for (auto& thread : threads) thread.join();
-        assert(ok.load());
-    }
     return 0;
 }
