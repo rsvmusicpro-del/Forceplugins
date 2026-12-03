@@ -634,7 +634,7 @@ assert not any(token in src for token in ("s.lf.run","s.lm.run","s.hm.run","s.hf
 # Input page Q-Link contract and appended, project-safe stereo controls.
 input_page=next(p for p in ui["pages"] if p["name"]=="Input")
 assert ui["qlinkGroups"]=="rows"
-assert [x["param"] for x in input_page["controls"] if isinstance(x,dict)]==["Preamp","Phase L","Phase R","Invert L-R","Console Fader"]
+assert [x["param"] for x in input_page["controls"] if isinstance(x,dict)]==["Preamp","Console Fader","Phase L","Phase R","Invert L-R"]
 assert not any(isinstance(x,dict) and x.get("param")=="Input" for x in input_page["controls"])
 assert "kInvertLR, kWidth, kCorrelation, kBassMono," in src and "kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,\n    kMonoCompatibility, kMonoThreshold," in src and "kGraphicEq01" in src and "kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kCount" in src
 assert 'addParam(mpc::boolParam("invert_lr","Invert L-R",false))' in src
@@ -647,7 +647,7 @@ assert "correlationSafety_.snap(correlationSafety);" in src
 assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;" in src
 assert "bassMonoSideHp_.pass(sr_,bassFreq,true);" in src
 assert "stratt::dsp::decodeMidSide(imageMid,shapedSide,xL,xR);" in src
-assert [x["param"] for x in next(p for p in ui["pages"] if p["name"]=="Output")["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
+assert [x["param"] for x in next(p for p in ui["pages"] if p["name"]=="Output")["controls"] if isinstance(x,dict)]==["Output","Out Pan"]
 
 # Independent mid/side invariants: decode round-trip and mono fold-down.
 for left,right in ((1.0,1.0),(1.0,-1.0),(0.25,-0.75),(-0.3,0.8)):
