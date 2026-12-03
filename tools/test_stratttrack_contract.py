@@ -135,7 +135,7 @@ assert "\\n" not in (root.parents[1]/"docs"/"changelog.md").read_text(), "change
 assert "its legacy low-level ADAA valve voicing remains active internally" in readme
 assert "Rotation → Bass Mono → Correlation → Mono Compatibility / Mono Threshold → Width / Stereo Doubler → Low/Mid/High Width → Center / Depth" in readme
 assert "The Auto mono-protection decision acts in the Imager before width shaping." in readme
-assert "The legacy fixed, low-level ADAA valve voicing is implemented as Circuit Mix's final internal substage" in notes
+assert "The fixed, low-level ADAA valve voicing remains Circuit Mix's final internal substage" in notes
 assert "complete nonlinear path is parallel-blended, so 0% is true clean bypass" not in notes
 assert manifest["uid"]=="S4X3" and manifest["numInputs"]==2 and manifest["numOutputs"]==2
 assert len(manifest["knobs"])==3 and len(manifest["shiftKnobs"])==3
