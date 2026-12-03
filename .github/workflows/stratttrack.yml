@@ -41,6 +41,10 @@ jobs:
         run: |
           c++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -Iframework tools/test_framework_oscillators.cpp -o /tmp/test_framework_oscillators
           /tmp/test_framework_oscillators
+      - name: Verify DelayLine size and read boundaries
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -Iframework tools/test_framework_delay_line.cpp -o /tmp/test_framework_delay_line
+          /tmp/test_framework_delay_line
       - name: Static parameter and DSP contract
         run: python tools/test_stratttrack_contract.py
       - name: Run key DSP regressions with AddressSanitizer and UBSan
