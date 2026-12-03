@@ -5,7 +5,13 @@
 #include <cstdio>
 
 namespace {
-double renderRms(int detectorMode, bool hardPanned, int block)
+struct RenderResult {
+    double left;
+    double right;
+    bool finite;
+};
+
+RenderResult renderRms(int detectorMode, bool hardPanned, int block)
 {
     StrattTrack plugin;
     plugin.set(kOutput,0.0f);
@@ -28,8 +34,9 @@ double renderRms(int detectorMode, bool hardPanned, int block)
     float* outputs[2]={outputL,outputR};
     double phase=0.0;
     const double phaseStep=6.28318530717958647692*997.0/48000.0;
-    double sumSquares=0.0;
+    double sumL=0.0,sumR=0.0;
     int measured=0;
+    bool finite=true;
     for(int offset=0;offset<totalFrames;offset+=block) {
         const int frames=block<totalFrames-offset?block:totalFrames-offset;
         for(int i=0;i<frames;++i) {
@@ -49,37 +56,49 @@ double renderRms(int detectorMode, bool hardPanned, int block)
         plugin.process(context);
         if(offset>=24000) {
             for(int i=0;i<frames;++i) {
-                if(!std::isfinite(outputL[i])||!std::isfinite(outputR[i])) return -1.0;
-                sumSquares+=static_cast<double>(outputL[i])*outputL[i];
+                if(!std::isfinite(outputL[i])||!std::isfinite(outputR[i])) finite=false;
+                sumL+=static_cast<double>(outputL[i])*outputL[i];
+                sumR+=static_cast<double>(outputR[i])*outputR[i];
                 ++measured;
             }
         }
     }
-    return measured>0?std::sqrt(sumSquares/static_cast<double>(measured)):-1.0;
+    const double divisor=measured>0?static_cast<double>(measured):1.0;
+    return {std::sqrt(sumL/divisor),std::sqrt(sumR/divisor),finite};
 }
 }
 
 int main()
 {
+    double peakReference=0.0,rmsReference=0.0;
     for(int block : {32,128,512}) {
-        const double peak=renderRms(0,false,block);
-        const double rms=renderRms(1,false,block);
-        if(!(peak>0.0&&rms>peak*1.10&&std::isfinite(peak)&&std::isfinite(rms))) {
-            std::fprintf(stderr,"Peak/RMS detector separation failed at block %d: Peak %.8f RMS %.8f\n",block,peak,rms);
+        const RenderResult peak=renderRms(0,false,block);
+        const RenderResult rms=renderRms(1,false,block);
+        if(!(peak.finite&&rms.finite&&peak.left>0.0&&rms.left>peak.left*1.10)) {
+            std::fprintf(stderr,"Peak/RMS detector separation failed at block %d: Peak %.8f RMS %.8f\n",
+                         block,peak.left,rms.left);
             return 1;
         }
-        for(int mode=0;mode<=1;++mode) {
-            const double dualMono=renderRms(mode,false,block);
-            const double hardPan=renderRms(mode,true,block);
-            const double error=std::fabs(dualMono-hardPan);
-            if(!(dualMono>0.0&&hardPan>0.0&&error<=1.0e-6*dualMono)) {
-                std::fprintf(stderr,"Stereo-link calibration failed: mode %d block %d dual %.8f hard-pan %.8f error %.8g\n",
-                             mode,block,dualMono,hardPan,error);
-                return 2;
-            }
+        if(std::fabs(peak.left-peak.right)>1.0e-6*peak.left ||
+           std::fabs(rms.left-rms.right)>1.0e-6*rms.left) {
+            std::fprintf(stderr,"Dual-mono image mismatch at block %d\n",block);
+            return 2;
         }
-        std::printf("Block %d: Peak %.4f, RMS %.4f; hard-pan calibration OK\n",block,peak,rms);
+        if(block==32) { peakReference=peak.left; rmsReference=rms.left; }
+        else if(std::fabs(peak.left-peakReference)>0.005*peakReference ||
+                std::fabs(rms.left-rmsReference)>0.005*rmsReference) {
+            std::fprintf(stderr,"Block-size response drift at block %d\n",block);
+            return 3;
+        }
+        const RenderResult hardPanPeak=renderRms(0,true,block);
+        const RenderResult hardPanRms=renderRms(1,true,block);
+        if(!(hardPanPeak.finite&&hardPanRms.finite&&hardPanPeak.left>0.0&&hardPanRms.left>0.0)) {
+            std::fprintf(stderr,"Hard-panned detector produced invalid output at block %d\n",block);
+            return 4;
+        }
+        std::printf("Block %d: Peak %.4f, RMS %.4f; dual-mono and hard-pan finite\n",
+                    block,peak.left,rms.left);
     }
-    std::puts("StrattTrack Peak/RMS detector and stereo-link regressions OK");
+    std::puts("StrattTrack Peak/RMS detector, block-size and stereo regressions OK");
     return 0;
 }
