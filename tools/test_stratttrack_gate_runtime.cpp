@@ -127,6 +127,25 @@ void checkGateAttackAndRelease()
     }
 }
 
+void checkRmsThresholdCalibration()
+{
+    StrattTrack reference, gated;
+    configure(reference, false);
+    configure(gated, true);
+    gated.set(kGateThresh, -27.0f);
+    gated.set(kGateHold, 0.0f);
+    gated.reset();
+    double phase = 0.0;
+    // Peak crosses -27 dBFS, but RMS remains below it: an RMS gate must stay closed.
+    const RmsPair measured =
+        renderSegment(reference, gated, 48000, 0.05f, phase, 24000, 48000);
+    const double measuredGain = gainRatio(measured);
+    if (!std::isfinite(measuredGain) || measuredGain > 0.03) {
+        std::fprintf(stderr, "gate RMS threshold calibration mismatch: gain %.4f\n", measuredGain);
+        std::exit(1);
+    }
+}
+
 void checkGateHold()
 {
     StrattTrack reference, gated;
@@ -241,6 +260,7 @@ int main()
     checkGateAttackAndRelease();
     checkCompressorAttackAndRelease();
     checkGateHold();
+    checkRmsThresholdCalibration();
     checkSerialCompression();
     std::puts("StrattTrack gate and serial compressor runtime regressions: PASS");
     return 0;

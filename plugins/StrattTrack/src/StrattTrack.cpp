@@ -688,7 +688,7 @@ public:
         const float compAtk=coeff(get(kCompAttack),sr_), compRel=coeff(get(kCompRelease),sr_);
         // A fast, fixed detector makes threshold decisions stable; user timing
         // controls shape the audible gain envelope independently.
-        const float gateDetectAtk=coeff(1.0f,sr_), gateDetectRel=coeff(10.0f,sr_);
+        const float gateDetectAtk=coeff(2.0f,sr_), gateDetectRel=coeff(35.0f,sr_);
         const float cmix=finiteClamp(get(kCircuitMix)*0.01f,0,1,0);
         const float samplerTasteTarget=finiteClamp(get(kSamplerTaste),0,100,0)*0.01f;
         const float tapeTarget=finiteClamp(get(kTape),0,100,0)*0.01f;
@@ -1043,15 +1043,23 @@ public:
             // The compressor envelope already supplies the specified attack/release.
             // Applying a second identical smoother to gain would double its timing.
             compGain_=targetComp;
-            // Independent gate envelope: gate timing must not follow compressor timing.
-            const float gateDetectCoef=peak>gateDetector_?gateDetectAtk:gateDetectRel;
-            gateDetector_=gateDetectCoef*gateDetector_+(1.0f-gateDetectCoef)*peak;
-            // 3 dB hysteresis prevents gate chatter around its opening threshold.
-            const float gateClose=gateThreshold*db(-3.0f);
-            if(gateDetector_>gateThreshold) {
+            // Independent stereo-linked RMS gate detector. Squared amplitude
+            // removes sensitivity to waveform zero-crossings; maximum channel
+            // energy keeps threshold response stable when a source is panned.
+            // Bound samples before squaring to avoid overflow on malformed audio.
+            const float gateL=finiteClamp(std::fabs(*samples[0]),0.0f,16.0f,0.0f);
+            const float gateR=finiteClamp(std::fabs(*samples[1]),0.0f,16.0f,0.0f);
+            const float gateInstantPower=std::fmax(gateL*gateL,gateR*gateR);
+            const float gateDetectCoef=gateInstantPower>gateDetector_?gateDetectAtk:gateDetectRel;
+            gateDetector_=flushDenormal(gateDetectCoef*gateDetector_+
+                (1.0f-gateDetectCoef)*gateInstantPower);
+            const float gateThresholdPower=gateThreshold*gateThreshold;
+            // 3 dB amplitude hysteresis equals 6 dB in the power domain.
+            const float gateClosePower=gateThresholdPower*db(-6.0f);
+            if(gateDetector_>gateThresholdPower) {
                 gateOpen_=true;
                 gateHoldRemaining_=gateHoldSamples;
-            } else if(gateOpen_ && gateDetector_<gateClose) {
+            } else if(gateOpen_ && gateDetector_<gateClosePower) {
                 if(gateHoldRemaining_>0) --gateHoldRemaining_;
                 else gateOpen_=false;
             }
@@ -1166,7 +1174,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1952;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1953;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
