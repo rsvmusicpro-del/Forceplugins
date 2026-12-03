@@ -1,6 +1,6 @@
 ## StrattTrack 1.9.44 — compressor precision and Gain Reduction range
 
-- Replace ratio-dependent curve reconstruction in the 64-frame audio control loop with ratio-independent soft-knee reduction and 0.05 dB gain lookup tables built once during plugin construction.
+- Replace ratio-dependent curve reconstruction in the 64-frame audio control loop with ratio-independent soft-knee reduction and 0.05 dB gain lookup tables built once during plugin construction; move the GR logarithm to the 30 Hz meter worker.
 - Keep the 6 dB soft knee, fourth-power overdrive grid, smooth ratio automation, linked-stereo detector, and the same attack/release detector envelope.
 - Extend the transient, non-automatable Comp GR telemetry/display range from 60 dB to 132 dB; retain its existing parameter ID, index, UI slot and state exclusion.
 - Add runtime audio-output regressions below/inside/above the knee, for equal stereo-linked gain under asymmetric channel levels, and for real compressor attack/release timing.
