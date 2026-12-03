@@ -72,6 +72,22 @@ Detection workflow:
 
 Every PR must include a **Bug review** section: areas inspected, findings (or none found within scope), severity/confidence, reproduction/tests, fixes and remaining risks. Security-sensitive findings must not be disclosed in public issue text before the maintainer has assessed them; follow GitHub's private vulnerability reporting process if available.
 
+## Automatic GitHub Actions workflow repair — mandatory
+
+The agent may autonomously diagnose and repair workflow-file conflicts and CI workflow defects on its own task branch. This permission covers repository workflow source files (primarily `.github/workflows/**`) and their directly related workflow documentation/tests; it does not grant permission to change GitHub repository settings, secrets, environments, branch protections or organization policies.
+
+When a workflow fails or conflicts:
+1. Inspect the complete workflow YAML, related workflows, triggering branch/path filters, job dependencies, matrices, permissions, reusable workflows, action versions, artifacts/cache paths, environment variables, and the exact GitHub Actions logs/check annotations.
+2. Distinguish a YAML/parse error, an Actions schema/expression error, a runner/toolchain failure, a real plugin test/build failure, and a branch/merge conflict. Do not treat every red check as a workflow bug.
+3. For merge conflicts in workflow files, inspect both sides and the PR/base-branch intent. Reconcile the intended triggers, jobs, validation coverage and artifact contracts; never resolve by blindly choosing ours/theirs or deleting a job/check.
+4. Correct clear, in-scope defects automatically on the agent branch: malformed YAML, invalid expressions/keys, incorrect branch/path filters, broken job dependencies, stale artifact paths, missing required setup steps, incorrect working directories, and demonstrably incorrect workflow wiring.
+5. Preserve least-privilege permissions, required checks, test coverage, release/deployment gates and human approval. Never make a workflow green by disabling a failing test, weakening assertions, removing a required job, skipping validation, adding broad write permissions, exposing secrets or suppressing errors.
+6. If a repair would change security permissions, protected-branch policy, release/deployment behavior, secrets, environment approvals, or the meaning of a required status check, stop and request owner approval. Do not modify those repository settings or security controls.
+7. Validate the edited YAML and GitHub Actions structure with repository-available validators (for example actionlint or equivalent when installed), inspect the diff, and run any locally available workflow tests. Push the correction only to the task branch and use fresh GitHub Actions results as final CI evidence.
+8. If CI cannot be run locally or the GitHub runner result is unavailable, state that the repair is prepared but not yet verified. Report the failing run/check, root cause, files changed, checks performed and remaining uncertainty in the PR.
+
+A PR that changes workflow files must include a **Workflow repair** section describing the original conflict/failure, root cause, resolution, preserved checks/security boundaries and validation evidence. The agent may resolve workflow-file merge conflicts on its task branch, but must never merge the PR itself.
+
 ## Execution loop
 
 1. Translate the idea into observable behavior, affected plugins/files, non-goals, compatibility risks and acceptance tests.
