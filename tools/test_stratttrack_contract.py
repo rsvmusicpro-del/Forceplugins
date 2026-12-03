@@ -1235,7 +1235,7 @@ assert 'monoDoublerMix_.next(doublerTarget,doublerCoefficient)' in src
 assert 'const float generatedDoublerSide=stereoDoubler_.process(imageMid)*doublerMix;' in src
 assert 'imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide' in src
 assert 'stereoDoubler_.prepare(sr_);' in src and 'stereoDoubler_.reset();' in src
-doubler_header=(root/"src"/"stereo_doubler.h").read_text()
+doubler_header=(root/"src"/"mono_compatibility.h").read_text()
 assert 'BiquadCoeffs::allpass(sr, 240.0f' in doubler_header
 assert 'BiquadCoeffs::allpass(sr, 1100.0f' in doubler_header
 assert 'BiquadCoeffs::allpass(sr, 4300.0f' in doubler_header
