@@ -150,7 +150,7 @@ expected_page_controls = {
     "EQ1": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
     "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp GR", "Comp Makeup"],
     "Colour": ["Drive", "Warmth", "Clarity", "Circuit Mix", "Velvet", "Sampler Taste"],
-    "Output": ["Output", "Out Pan"],
+    "Output": ["Out Pan", "Output"],
 }
 for page in ui["pages"]:
     visible = [control["param"] for control in page["controls"] if isinstance(control, dict) and "param" in control]
