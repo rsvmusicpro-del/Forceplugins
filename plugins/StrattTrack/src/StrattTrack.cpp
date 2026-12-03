@@ -1051,7 +1051,7 @@ public:
             const float gateR=finiteClamp(std::fabs(*samples[1]),0.0f,16.0f,0.0f);
             const float gateInstantPower=std::fmax(gateL*gateL,gateR*gateR);
             const float gateDetectCoef=gateInstantPower>gateDetector_?gateDetectAtk:gateDetectRel;
-            gateDetector_=flushDenormal(gateDetectCoef*gateDetector_+
+            gateDetector_=stratt::dsp::flushDenormal(gateDetectCoef*gateDetector_+
                 (1.0f-gateDetectCoef)*gateInstantPower);
             const float gateThresholdPower=gateThreshold*gateThreshold;
             // 3 dB amplitude hysteresis equals 6 dB in the power domain.
