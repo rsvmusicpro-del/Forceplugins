@@ -242,7 +242,7 @@ for line in src.splitlines():
     if "addParam(compGr)" in line:
         parameter_ids.append("comp_gr")
     else:
-        match=re.search(r'addParam\\(mpc::(?:float|log|bool|choice)Param\\("([^"]+)"',line)
+        match=re.search(r'addParam\(mpc::(?:float|log|bool|choice)Param\("([^"]+)"',line)
         if match:
             parameter_ids.append(match.group(1))
 assert parameter_ids==[
