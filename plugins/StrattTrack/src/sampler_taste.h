@@ -30,9 +30,10 @@ public:
 
     float process(float input,float amount) {
         if (!std::isfinite(input)) { reset(); return 0.0f; }
-        if (!std::isfinite(amount) || amount<=0.0f) { if (active_) reset(); return input; }
+        pushDry(input);
+        if (!std::isfinite(amount) || amount<=0.0f) { if (active_) resetDsp(); return input; }
         const int intensity=static_cast<int>(amount>=1.0f?100.0f:amount*100.0f+0.5f);
-        if (intensity<=0) { if (active_) reset(); return input; }
+        if (intensity<=0) { if (active_) resetDsp(); return input; }
         active_=true;
         const float bounded=input>1.0f?1.0f:(input< -1.0f?-1.0f:input);
         pushInput(bounded);
@@ -76,11 +77,17 @@ public:
         // zero percent exits above before any converter/filter state is touched.
         const float wet=std::fmax(-1.25f,std::fmin(1.25f,v2));
         const float mix=static_cast<float>(intensity)*(1.0f/100.0f);
-        const float output=input+(wet-input)*mix;
+        const float dry=delayedDry();
+        const float output=dry+(wet-dry)*mix;
         return std::isfinite(output)?flushDenormal(output):0.0f;
     }
 
     void reset() {
+        std::memset(dryHistory_,0,sizeof(dryHistory_));
+        dryWrite_=0;
+        resetDsp();
+    }
+    void resetDsp() {
         std::memset(inputHistory_,0,sizeof(inputHistory_));
         std::memset(lowHistory_,0,sizeof(lowHistory_));
         inputWrite_=lowWrite_=phase_=0;
@@ -89,11 +96,22 @@ public:
         encoderStepIndex_=decoderStepIndex_=0;
         ic1_=ic2_=0.0f;
     }
+    void pushDry(float x) {
+        dryHistory_[dryWrite_]=x;
+        dryWrite_=(dryWrite_+1)%kDryHistory;
+    }
+    float delayedDry() const {
+        const int delay=((kTaps-1)/2)*(ratio_+1);
+        int index=dryWrite_-1-delay;
+        while(index<0) index+=kDryHistory;
+        return dryHistory_[index];
+    }
 
 private:
     static const int kTaps=63;
     static const int kHistory=32;
     static const int kMaxPhases=8;
+    static const int kDryHistory=320;
     struct SvfCoefficients { float a1=1.0f,a2=0.0f,a3=0.0f; };
 
     void buildPolyphase() {
@@ -175,6 +193,8 @@ private:
     }
 
     int ratio_=2,phaseTaps_=32,inputWrite_=0,lowWrite_=0,phase_=0;
+    float dryHistory_[kDryHistory]{};
+    int dryWrite_=0;
     float inputHistory_[kTaps]{};
     float lowHistory_[kHistory]{};
     float decimator_[kTaps]{};
