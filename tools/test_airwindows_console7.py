@@ -82,7 +82,7 @@ for i in range(1001):
 stratt_source = (root / "plugins/StrattTrack/src/StrattTrack.cpp").read_text()
 assert "monoStageGain" in stratt_source
 assert "monoCompatibilityStageGain" in stratt_source
-assert "x.version=1939;" in stratt_source
+assert "x.version=1940;" in stratt_source
 assert "ptLfF*10.0f" in stratt_source  # Pultec LF interaction contour follows the measured decade-above centre.
 
 assert checked == 1
