@@ -54,6 +54,22 @@ int main() {
         }
     }
 
+    // Rapid bypass/re-enable must not leak the pre-bypass programme from
+    // the latency-aligned dry ring while the reset wet path is still empty.
+    stratt::dsp::SamplerTaste toggled;
+    toggled.prepare(48000.0f);
+    for(int i=0;i<512;++i) {
+        const float x=0.65f*std::sin(static_cast<float>(2.0*pi*733.0*i/48000.0));
+        if(!std::isfinite(toggled.process(x,1.0f))) return 10;
+    }
+    toggled.process(0.0f,0.0f);
+    for(int i=0;i<16;++i)
+        if(toggled.process(0.0f,0.0f)!=0.0f) return 11;
+    for(int i=0;i<32;++i) {
+        const float y=toggled.process(0.0f,0.5f);
+        if(!std::isfinite(y) || std::fabs(y)>1.0e-7f) return 12;
+    }
+
     stratt::dsp::SamplerTaste left,right,reference;
     left.prepare(48000.0f); right.prepare(48000.0f); reference.prepare(48000.0f);
     for(int i=0;i<8192;++i) {

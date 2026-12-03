@@ -21,8 +21,8 @@ assert "An unavailable graphic-EQ band must be neutral" in src
 
 # Double-precision accumulation at stereo matrix and parallel dry/wet summing points.
 assert '#include "dsp_summing.h"' in src
-assert "stratt::dsp::sumProducts(consoleL,ilL,consoleR,irL)" in src
-assert "stratt::dsp::sumProducts(consoleL,ilR,consoleR,irR)" in src
+assert "stratt::dsp::sumProducts(invertL,ilL,invertR,irL)" in src
+assert "stratt::dsp::sumProducts(invertL,ilR,invertR,irR)" in src
 assert "*samples[ch]=compressed;" in src
 assert "stratt::dsp::linearBlend(gated,compressed" not in src
 assert 'legacyCompMix.automatable = false;' in src
@@ -136,6 +136,8 @@ assert "\\n" not in (root.parents[1]/"docs"/"changelog.md").read_text(), "change
 assert "its legacy low-level ADAA valve voicing remains active internally" in readme
 assert "Bass Mono → Correlation → Mono Compatibility / Mono Threshold → Stereo Doubler → Width" in readme
 assert "The Auto mono-protection decision acts at its specified Imager position before Width" in readme
+assert "Preamp → Phase L/R → Invert L-R → Pan L/R → Console7 (Console Fader) → Bass Mono" in readme
+assert "Input (Preamp, Phase L/R, Invert L-R, Pan L/R, Console Fader)" in readme
 assert "The legacy fixed, low-level ADAA valve voicing is implemented as Circuit Mix's final internal substage" in notes
 assert "complete nonlinear path is parallel-blended, so 0% is true clean bypass" not in notes
 assert manifest["uid"]=="S4X3" and manifest["numInputs"]==2 and manifest["numOutputs"]==2
@@ -144,8 +146,8 @@ assert all(0<=x["parameter"]<41 for x in manifest["knobs"]+manifest["shiftKnobs"
 assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","EQ1","EQ2","Dynamics","Colour","Output"]
 # Keep every requested page's visible parameter order aligned with the signal-flow design.
 expected_page_controls = {
-    "Input": ["Preamp", "Console Fader", "Phase L", "Phase R", "Invert L-R"],
-    "Imager": ["Stereo Doubler", "Pan L", "Pan R", "Rotation", "Width", "Low Width", "Mid Width", "High Width", "Center", "Depth", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold"],
+    "Input": ["Preamp", "Phase L", "Phase R", "Invert L-R", "Pan L", "Pan R", "Console Fader"],
+    "Imager": ["Stereo Doubler", "Rotation", "Width", "Low Width", "Mid Width", "High Width", "Center", "Depth", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold"],
     "Filters": ["HP Freq", "LP Freq", "CS HP On", "CS HP Freq", "CS HP Ord", "CS LP On", "CS LP Freq", "CS LP Ord"],
     "EQ1": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
     "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp GR", "Comp Makeup"],
@@ -283,7 +285,7 @@ assert "c.inputDc.prepare(sr_,2.0)" in src
 assert "inputDc.reset()" in src
 assert "conditionedL=ch_[0].inputDc.process(finiteClamp(l,-16,16,0))" in src
 assert "conditionedR=ch_[1].inputDc.process(finiteClamp(r,-16,16,0))" in src
-assert src.index("conditionedL=ch_[0].inputDc.process") < src.index("applyPolarity(conditionedL*pg,0,phaseTargetL)") < src.index("decodeMidSide(swapMid,swapSide,invertL,invertR)") < src.index("console.process(invertL,consoleFader)") < src.index("sumProducts(consoleL,ilL,consoleR,irL)")
+assert src.index("conditionedL=ch_[0].inputDc.process") < src.index("applyPolarity(conditionedL*pg,0,phaseTargetL)") < src.index("decodeMidSide(swapMid,swapSide,invertL,invertR)") < src.index("sumProducts(invertL,ilL,invertR,irL)") < src.index("console.process(pannedL,consoleFader)")
 assert 'floatParam("input_' not in src and "inGain" not in src and "kInput" not in src
 assert "kOutput=0, kLegacyInputSlot, kPreamp" in src
 assert 'mpc::floatParam("input","Unused",0.0f,0.0f,0.0f,"",0)' in src
@@ -694,7 +696,7 @@ assert not any(token in src for token in ("s.lf.run","s.lm.run","s.hm.run","s.hf
 # Input page Q-Link contract and appended, project-safe stereo controls.
 input_page=next(p for p in ui["pages"] if p["name"]=="Input")
 assert ui["qlinkGroups"]=="rows"
-assert [x["param"] for x in input_page["controls"] if isinstance(x,dict)]==["Preamp","Console Fader","Phase L","Phase R","Invert L-R"]
+assert [x["param"] for x in input_page["controls"] if isinstance(x,dict)]==["Preamp","Phase L","Phase R","Invert L-R","Pan L","Pan R","Console Fader"]
 assert not any(isinstance(x,dict) and x.get("param")=="Input" for x in input_page["controls"])
 assert "kInvertLR, kWidth, kCorrelation, kBassMono," in src and "kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,\n    kMonoCompatibility, kMonoThreshold," in src and "kGraphicEq01" in src and "kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kCount" in src
 assert 'addParam(mpc::boolParam("invert_lr","Invert L-R",false))' in src
@@ -1196,8 +1198,8 @@ signal_stages = [
     "const float phaseL=applyPolarity(",
     "const float swapMid=0.5f*(phaseL+phaseR);",
     "stratt::dsp::decodeMidSide(swapMid,swapSide,invertL,invertR);",
-    "ch_[0].console.process(invertL,consoleFader);",
-    "float xL=stratt::dsp::sumProducts(consoleL,ilL,consoleR,irL);",
+    "ch_[0].console.process(pannedL,consoleFader);",
+    "float xL=consoleL;",
     "const float bassMid=0.5f*(xL+xR);",
     "const float rho=stratt::dsp::normalizedCorrelation(",
     "stratt::dsp::monoCompatibilityTarget(",
@@ -1225,7 +1227,7 @@ signal_stages = [
 signal_stage_positions = [src.index(stage) for stage in signal_stages]
 assert signal_stage_positions == sorted(signal_stage_positions), (
     "StrattTrack DSP signal order changed: Preamp -> Phase -> Invert L-R -> "
-    "Console Fader -> Pan -> Bass Mono -> Correlation -> Mono Compatibility -> "
+    "Pan L/R -> Console Fader -> Bass Mono -> Correlation -> Mono Compatibility -> "
     "Stereo Doubler -> Width -> HP/LP -> Cleansweep -> Pultec -> Graphic EQ -> Gate -> Comp -> "
     "Drive -> Warmth -> Clarity -> Circuit Mix -> Out Pan -> Output"
 )

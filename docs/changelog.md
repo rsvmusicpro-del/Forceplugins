@@ -5,6 +5,14 @@
 - Leave steady-drive transfer, plugin identity, parameter/state compatibility, presets, Q-Link mappings and latency unchanged.
 - Bump plugin and host-reported version to 1.9.49.
 
+
+## StrattTrack 1.9.47 — Input pan and Console Fader order
+
+- Move Pan L/R from Imager to Input and place Console Fader as the last Input control.
+- Reorder the actual DSP chain so the dual-input pan matrix precedes Console7; preserve the existing parameter IDs/order, saved preset vectors, automation identity and latency.
+- Add contract assertions for the Input/Imager page layout and the Pan L/R -> Console Fader signal order.
+- Bump plugin and host-reported version to 1.9.47.
+
 ## StrattTrack 1.9.45 — mono-compatible stereo doubler
 
 Add a one-switch mono-to-stereo doubler at the beginning of the Imager stage. One-channel host buses are centred; stereo buses are processed only when the full-band detector identifies balanced dual-mono material. A parallel three-band all-pass decorrelator creates a high-passed Side signal, encoded as Mid ± Side so the immediate mono fold-down preserves the original Mid at unity gain. Engage/release is smoothed, the stage adds no latency, and existing stereo programme remains unchanged by the doubler. No historical parameter IDs/order, UID, presets or MPC Sample knob mappings change; the new boolean is appended and defaults OFF.

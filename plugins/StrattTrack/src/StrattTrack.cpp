@@ -1,6 +1,6 @@
 // StrattTrack — transparent SSL-style stereo channel strip for MPC / Force.
 // SPDX-License-Identifier: MIT
-// Signal flow: preamp -> L/R polarity -> M/S invert -> Console7 fader -> dual input pan ->
+// Signal flow: preamp -> L/R polarity -> M/S invert -> dual input pan -> Console7 fader ->
 // Bass Mono -> Correlation -> Mono Compatibility -> Stereo Doubler -> Width -> HP/LP -> Cleansweep -> Pultec -> graphic EQ ->
 // gate -> compressor -> Drive -> Warmth -> Clarity -> Circuit Mix -> Sampler Taste -> Valve -> Velvet -> Out Pan -> Output.
 //
@@ -904,11 +904,13 @@ public:
             const float swapSide=0.5f*(phaseL-phaseR)*swapSideGain;
             float invertL=0.0f,invertR=0.0f;
             stratt::dsp::decodeMidSide(swapMid,swapSide,invertL,invertR);
-            // Console Fader follows preamp, phase and M/S inversion, before input pan.
-            const float consoleL=ch_[0].console.process(invertL,consoleFader);
-            const float consoleR=ch_[1].console.process(invertR,consoleFader);
-            float xL=stratt::dsp::sumProducts(consoleL,ilL,consoleR,irL);
-            float xR=stratt::dsp::sumProducts(consoleL,ilR,consoleR,irR);
+            // Input Pan L/R follows M/S inversion; Console Fader is last in the Input path.
+            const float pannedL=stratt::dsp::sumProducts(invertL,ilL,invertR,irL);
+            const float pannedR=stratt::dsp::sumProducts(invertL,ilR,invertR,irR);
+            const float consoleL=ch_[0].console.process(pannedL,consoleFader);
+            const float consoleR=ch_[1].console.process(pannedR,consoleFader);
+            float xL=consoleL;
+            float xR=consoleR;
             // Stereo rotation is an orthogonal L/R matrix; zero degrees is bit-transparent.
             if(rotation!=0.0f) {
                 const float rotatedL=rotationCos*xL-rotationSin*xR;
