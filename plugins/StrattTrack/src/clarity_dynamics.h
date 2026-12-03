@@ -1,0 +1,95 @@
+// Stereo-linked adaptive clarity control for StrattTrack.
+// A restrained dynamic bell-band attenuator follows the 3.2 kHz presence region.
+// The detector is peak-linked across L/R; attack/release coefficients are prepared
+// outside the audio callback. At zero amount this stage is sample-transparent.
+// SPDX-License-Identifier: MIT
+#pragma once
+#include <algorithm>
+#include <cmath>
+
+namespace stratt { namespace dsp {
+
+class ClarityDynamics {
+    struct Bandpass {
+        double b0=0.0, b1=0.0, b2=0.0, a1=0.0, a2=0.0;
+        double z1=0.0, z2=0.0;
+        void design(double sr, double frequency, double q) {
+            const double w=6.28318530717958647692*frequency/sr;
+            const double c=std::cos(w), sn=std::sin(w);
+            const double alpha=sn/(2.0*q), a0=1.0+alpha;
+            b0=alpha/a0; b1=0.0; b2=-alpha/a0;
+            a1=-2.0*c/a0; a2=(1.0-alpha)/a0;
+            reset();
+        }
+        double process(double x) {
+            const double y=b0*x+z1;
+            const double n1=b1*x-a1*y+z2;
+            const double n2=b2*x-a2*y;
+            if(!std::isfinite(y)||!std::isfinite(n1)||!std::isfinite(n2)) {
+                reset(); return 0.0;
+            }
+            z1=std::fabs(n1)<1.0e-30?0.0:n1;
+            z2=std::fabs(n2)<1.0e-30?0.0:n2;
+            return y;
+        }
+        void reset() { z1=z2=0.0; }
+    };
+
+public:
+    void prepare(double sampleRate) {
+        const double sr=(std::isfinite(sampleRate)&&sampleRate>=8000.0&&sampleRate<=384000.0)
+                      ?sampleRate:44100.0;
+        const double centre=std::min(3200.0,0.32*sr);
+        left_.design(sr,centre,0.80);
+        right_.design(sr,centre,0.80);
+        attack_=std::exp(-1.0/(0.0015*sr));
+        release_=std::exp(-1.0/(0.090*sr));
+        if(!std::isfinite(attack_)||attack_<0.0||attack_>=1.0) attack_=0.0;
+        if(!std::isfinite(release_)||release_<0.0||release_>=1.0) release_=0.0;
+        resetEnvelope();
+    }
+
+    void reset() {
+        left_.reset(); right_.reset(); resetEnvelope();
+    }
+
+    void process(float& left, float& right, float amount) {
+        if(!std::isfinite(left)||!std::isfinite(right)) {
+            reset();
+            if(!std::isfinite(left)) left=0.0f;
+            if(!std::isfinite(right)) right=0.0f;
+            return;
+        }
+        amount=std::isfinite(amount)?std::max(0.0f,std::min(1.0f,amount)):0.0f;
+        // A fully bypassed adaptive stage must not keep running its detector.
+        // Clear its histories so re-engagement starts from the current programme,
+        // rather than inheriting a stale envelope accumulated while bypassed.
+        if(amount<=1.0e-6f) { reset(); return; }
+        const double bandL=left_.process(static_cast<double>(left));
+        const double bandR=right_.process(static_cast<double>(right));
+        const double detector=std::max(std::fabs(bandL),std::fabs(bandR));
+        const double coefficient=detector>envelope_?attack_:release_;
+        envelope_=coefficient*envelope_+(1.0-coefficient)*detector;
+        if(!std::isfinite(envelope_)||envelope_<0.0) envelope_=0.0;
+        // A -15.9 dBFS band threshold avoids changing ordinary low-level detail.
+        // Reduction asymptotes to 22% (about 2.15 dB) at high level.
+        const double over=std::max(0.0,envelope_-0.16);
+        const double normalized=over/(envelope_+0.16+1.0e-20);
+        const double reduction=0.22*static_cast<double>(amount)*normalized;
+        if(amount>0.0f) {
+            const double outL=static_cast<double>(left)-reduction*bandL;
+            const double outR=static_cast<double>(right)-reduction*bandR;
+            left=std::isfinite(outL)?static_cast<float>(outL):0.0f;
+            right=std::isfinite(outR)?static_cast<float>(outR):0.0f;
+        }
+    }
+
+    double envelope() const { return envelope_; }
+
+private:
+    void resetEnvelope() { envelope_=0.0; }
+    Bandpass left_,right_;
+    double attack_=0.0,release_=0.0,envelope_=0.0;
+};
+
+}} // namespace stratt::dsp

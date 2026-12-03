@@ -1,0 +1,63 @@
+#include <cassert>
+#include <cmath>
+#include <limits>
+#include "clarity_dynamics.h"
+
+int main() {
+    const double pi=3.14159265358979323846;
+    const int n=48000;
+    stratt::dsp::ClarityDynamics bypass;
+    bypass.prepare(48000.0);
+    for(int i=0;i<4096;++i) {
+        float l=0.37f*std::sin(2.0*pi*997.0*i/48000.0);
+        float r=-0.21f*std::sin(2.0*pi*613.0*i/48000.0);
+        const float originalL=l,originalR=r;
+        bypass.process(l,r,0.0f);
+        assert(l==originalL && r==originalR);
+    }
+
+    stratt::dsp::ClarityDynamics active;
+    active.prepare(48000.0);
+    double inEnergy=0.0,outEnergy=0.0,inLeft=0.0,outLeft=0.0,inRight=0.0,outRight=0.0;
+    for(int i=0;i<n;++i) {
+        float l=0.8f*std::sin(2.0*pi*3200.0*i/48000.0);
+        float r=0.02f*std::sin(2.0*pi*3200.0*i/48000.0);
+        const float inL=l,inR=r;
+        active.process(l,r,1.0f);
+        if(i>12000) {
+            inEnergy+=static_cast<double>(inL)*inL+static_cast<double>(inR)*inR;
+            outEnergy+=static_cast<double>(l)*l+static_cast<double>(r)*r;
+            inLeft+=static_cast<double>(inL)*inL; outLeft+=static_cast<double>(l)*l;
+            inRight+=static_cast<double>(inR)*inR; outRight+=static_cast<double>(r)*r;
+        }
+        assert(std::isfinite(l)&&std::isfinite(r));
+    }
+    assert(outEnergy<inEnergy*0.90);
+    assert(active.envelope()>0.0);
+    float bypassL=0.25f,bypassR=-0.125f;
+    active.process(bypassL,bypassR,0.0f);
+    assert(bypassL==0.25f && bypassR==-0.125f);
+    assert(active.envelope()==0.0);
+    // Re-engagement must not inherit the detector history from before bypass.
+    float reengageL=0.0f,reengageR=0.0f;
+    active.process(reengageL,reengageR,1.0f);
+    assert(reengageL==0.0f && reengageR==0.0f && active.envelope()==0.0);
+    // The stronger left channel must not drive a different gain on the right.
+    assert(std::fabs(outLeft/inLeft-outRight/inRight)<1.0e-3);
+
+    stratt::dsp::ClarityDynamics low;
+    low.prepare(48000.0);
+    double lowIn=0.0,lowOut=0.0;
+    for(int i=0;i<n;++i) {
+        float l=0.8f*std::sin(2.0*pi*500.0*i/48000.0),r=l;
+        const float before=l;
+        low.process(l,r,1.0f);
+        if(i>12000) { lowIn+=static_cast<double>(before)*before; lowOut+=static_cast<double>(l)*l; }
+    }
+    assert(std::fabs(std::sqrt(lowOut/lowIn)-1.0)<0.002);
+
+    float bad=std::numeric_limits<float>::quiet_NaN(),right=0.25f;
+    active.process(bad,right,1.0f);
+    assert(std::isfinite(bad)&&std::isfinite(right)&&bad==0.0f);
+    return 0;
+}

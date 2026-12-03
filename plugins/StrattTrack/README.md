@@ -1,3 +1,15 @@
+## StrattTrack 1.9.42 — zero-cost adaptive Clarity bypass
+
+When Clarity is at its exact neutral setting, the adaptive 3.2 kHz detector and its two band-pass filters now stop processing and clear their recursive/envelope state. This removes needless per-sample detector work while the feature is bypassed and ensures re-engagement begins without stale gain reduction. The audio samples remain exactly unchanged at 0% Clarity. No parameter IDs/order, presets, Q-Link mappings, latency or active-stage transfer change. A compiled regression checks exact bypass, detector reset and clean re-engagement.
+
+## StrattTrack 1.9.41 — stereo-linked adaptive Clarity
+
+The Clarity stage now includes an adaptive 3.2 kHz band attenuator after the clean/driven tone blend. A linked peak detector uses the louder of the two channels, so both sides receive the same reduction and the stereo image does not wander when one channel has stronger presence energy. A 1.5 ms attack and 90 ms release preserve normal detail while restraining sustained or transient upper-mid buildup; maximum attenuation is bounded to 22%. At Clarity 0%, the stage leaves finite programme samples unchanged. Filter coefficients are prepared outside the audio callback, the detector is allocation-free, and no parameter IDs, order, presets, Q-Link mappings or latency change. This is a fixed adaptive tone refinement, not a user-adjustable dynamic-EQ band or a claim of mastering-grade de-essing.
+
+## DSP validation — ADAA spectral regression matrix
+
+The Drive/Circuit alias-rejection regression now sweeps 44.1, 48, 96 and 192 kHz, coherent tones spanning 466 Hz to 9 kHz, and three drive settings. Each case compares the static nonlinear transfer against the first-order ADAA output using non-harmonic FFT energy. The original 465.9 Hz / 0.8-drive reference retains its stricter 0.35 energy-ratio gate; the expanded matrix rejects non-finite results and gross regressions above 0.80. This is a regression screen, not a substitute for a high-rate oversampled reference or target-ARM profiling.
+
 ## StrattTrack 1.9.40 - live cutoff automation during Cleansweep order transitions
 
 The outgoing HP/LP filter now follows cutoff automation throughout the 10 ms order crossfade. Coefficients are refreshed at the existing 64-frame control cadence while preserving the outgoing filter's recursive history, preventing the old branch from temporarily retaining a stale cutoff during simultaneous frequency/order automation. Initial unconfigured filters remain a neutral bypass. No parameter IDs, ranges, presets, Q-Link mappings, latency or steady-state filter responses change.
@@ -354,3 +366,8 @@ Full Mono Compatibility attenuates the Side component at the Imager stage and ag
 The Drive/Circuit ADAA retains the same rational transfer, input/Drive trajectory, adaptive five-point Gauss–Legendre integrator and maximum recursion depth. Its relative refinement threshold is relaxed from 1e-9 to 1e-7 after independent full-range Simpson comparisons showed the tested automation ramps remain within 2e-6 absolute error (worst observed error below 3e-7). This avoids unnecessary recursive subdivisions on already-converged intervals, reducing quadrature work on the deterministic full-range automation sweep without changing the steady-Drive analytic ADAA, control smoothing, parameters, presets, latency or signal flow. The hard worst-case evaluation budget remains 310 transfer evaluations per channel for a zero-crossing interval.
 
 Validation target: StrattTrack 1.9.22.
+
+
+## Sampler Taste
+
+The optional Sampler Taste control adds a restrained vintage sampler-converter character before the permanent Valve stage: progressively coarser 16-to-12-bit quantization, gentle 14.5 kHz reconstruction shading and low-order asymmetric warmth. It is fully off by default; 0% is a transparent bypass. The control is deliberately subtle at low settings and can be pushed for more obvious 1990s-style grain. This is an original digital colour model, not an exact emulation of a named sampler.
