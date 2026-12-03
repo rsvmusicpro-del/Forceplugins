@@ -368,6 +368,7 @@ struct Channel {
     Biquad graphic[16],ptHighBoost,ptLfInteraction;
     Biquad toneWarmthLow,toneWarmthHigh,toneClarityLow,toneClarityPresence;
     Biquad driveToneWarmthLow,driveToneWarmthHigh,driveToneClarityLow,driveToneClarityPresence;
+    Biquad driveMidHp,driveMidLp;
     stratt::dsp::InputDcBlocker inputDc;
     stratt::dsp::Console7Channel console;
     stratt::dsp::CircuitAdaa circuit;
@@ -387,6 +388,7 @@ struct Channel {
         ptHighBoost.reset();ptLfInteraction.reset();
         toneWarmthLow.reset();toneWarmthHigh.reset();toneClarityLow.reset();toneClarityPresence.reset();
         driveToneWarmthLow.reset();driveToneWarmthHigh.reset();driveToneClarityLow.reset();driveToneClarityPresence.reset();
+        driveMidHp.reset();driveMidLp.reset();
         ptLowBoostState=ptLowAttenState=ptHighAttenState=0;
         driveBassLowState=0.0f;
         previousTubeInput=0.0f;
@@ -590,7 +592,7 @@ public:
         driveBassAlpha_=onePoleLowpassAlpha(sr_,140.0f);
         phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));
         phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);
-        for(auto &c:ch_) { c.inputDc.prepare(sr_,2.0); c.console.prepare(sr_); c.samplerTaste.prepare(sr_); c.tape.prepare(sr_); }
+        for(auto &c:ch_) { c.inputDc.prepare(sr_,2.0); c.console.prepare(sr_); c.samplerTaste.prepare(sr_); c.tape.prepare(sr_); c.driveMidHp.pass(sr_,720.0f,true); c.driveMidLp.pass(sr_,5200.0f,false); }
         reset();
         // Host/effect pointers are assigned by createEffect() before prepare().
         // Start the meter worker here, never from the real-time process callback.
@@ -762,6 +764,7 @@ public:
             const float drive=drive_.next(finiteClamp(get(kDrive)*0.01f,0,1,0),filterSmooth);
             const float driveModel=driveModel_.next(finiteClamp(static_cast<float>(getInt(kDriveModel)),0,5,0),filterSmooth);
             const float driveBassProtect=driveBassProtect_.next(finiteClamp(get(kDriveBassProtect)*0.01f,0,1,0),filterSmooth);
+            const float midDriveWeight=finiteClamp(1.0f-std::fabs(driveModel-3.0f),0.0f,1.0f,0.0f);
             const float samplerModel=samplerModel_.next(finiteClamp(static_cast<float>(getInt(kSamplerModel)),0,3,0),filterSmooth);
             const float ptLfF=smoothLog(ptLowFreq_.v,ptLowFrequency(getInt(kPtLowFreq)),filterSmooth); ptLowFreq_.snap(ptLfF);
             const float ptLfBoost=ptLowBoost_.next(finiteClamp(get(kPtLowBoost),0,13.5f,0),filterSmooth);
@@ -1095,9 +1098,13 @@ public:
                 // controls while the blend remains after both tone stages.
                 float driven=clean;
                 if(mix>0.0f && drive>0.0f) {
-                    const float driveInput=clean-protectedLow;
+                    float driveInput=clean-protectedLow;
+                    if(midDriveWeight>0.0f) {
+                        const float midBand=tone.driveMidLp.run(tone.driveMidHp.run(driveInput));
+                        driveInput=stratt::dsp::linearBlend(driveInput,midBand,midDriveWeight);
+                    } else { tone.driveMidHp.reset(); tone.driveMidLp.reset(); }
                     driven=tone.circuit.process(driveInput,drive,driveModel)+protectedLow;
-                } else tone.circuit.reset();
+                } else { tone.circuit.reset(); tone.driveMidHp.reset(); tone.driveMidLp.reset(); }
                 float cleanTone=clean;
                 cleanTone=tone.toneWarmthLow.run(cleanTone);
                 cleanTone=tone.toneWarmthHigh.run(cleanTone);
