@@ -1,4 +1,4 @@
-// Sampler Taste: polyphase sample-rate reduction, IMA ADPCM and TPT SVF colour.
+// Sampler Taste: polyphase sample-rate reduction, IMA ADPCM and modelled converter/filter profiles.
 // SPDX-License-Identifier: MIT
 #pragma once
 #include <cmath>
@@ -14,25 +14,29 @@ public:
         const double sr=(std::isfinite(sampleRate)&&sampleRate>=8000.0f)?sampleRate:44100.0;
         ratio_ = sr >= 128000.0 ? 8 : (sr > 64000.0 ? 4 : 2);
         buildPolyphase();
-        for (int i=0;i<=100;++i) {
+        for (int model=0;model<4;++model) for (int i=0;i<=100;++i) {
             const double a=static_cast<double>(i)/100.0;
-            const double cutoff=std::fmin(18000.0,sr*0.42)*(1.0-0.78*std::pow(a,1.15));
-            const double q=0.7071067811865476+0.95*a;
+            const double base=model==0?std::fmin(18000.0,sr*0.42):
+                (model==1?std::fmin(16000.0,sr*0.42):(model==2?std::fmin(12000.0,sr*0.38):std::fmin(15000.0,sr*0.40)));
+            const double depth=model==0?0.78:(model==1?0.48:(model==2?0.72:0.62));
+            const double cutoff=base*(1.0-depth*std::pow(a,1.15));
+            const double q=0.7071067811865476+(model==0?0.95:(model==1?0.35:(model==2?1.10:0.75)))*a;
             const double g=std::tan(3.14159265358979323846*cutoff/sr);
             const double k=1.0/q;
             const double denom=1.0+g*(g+k);
-            svf_[i].a1=static_cast<float>(1.0/denom);
-            svf_[i].a2=static_cast<float>(g/denom);
-            svf_[i].a3=static_cast<float>(g*g/denom);
+            svf_[model][i].a1=static_cast<float>(1.0/denom);
+            svf_[model][i].a2=static_cast<float>(g/denom);
+            svf_[model][i].a3=static_cast<float>(g*g/denom);
         }
         reset();
     }
 
-    float process(float input,float amount) {
+    float process(float input,float amount,int model=0) {
         if (!std::isfinite(input)) { reset(); return 0.0f; }
         pushDry(input);
         if (!std::isfinite(amount) || amount<=0.0f) { if (active_) resetDsp(); return input; }
         const int intensity=static_cast<int>(amount>=1.0f?100.0f:amount*100.0f+0.5f);
+        model=std::max(0,std::min(3,model));
         if (intensity<=0) { if (active_) resetDsp(); return input; }
         active_=true;
         const float bounded=input>1.0f?1.0f:(input< -1.0f?-1.0f:input);
@@ -58,11 +62,13 @@ public:
         }
         phase_=(phase_+1)%ratio_;
 
-        // Historical PCM word length follows the knob (12-bit down to 8-bit).
-        const int bits=12-(4*intensity)/100;
+        // Converter-inspired word-length and analogue reconstruction profiles.
+        // 0 retains the original 12->8 bit control law for preset compatibility.
+        static const int bitReduction[4]={4,2,4,3};
+        const int bits=12-(bitReduction[model]*intensity)/100;
         const float scale=static_cast<float>(1u<<(bits-1));
         const float pcm=std::floor(reconstructed*scale+0.5f)/scale;
-        const SvfCoefficients& c=svf_[intensity];
+        const SvfCoefficients& c=svf_[model][intensity];
         const float v3=pcm-ic2_;
         const float v1=c.a1*ic1_+c.a2*v3;
         const float v2=ic2_+c.a2*ic1_+c.a3*v3;
@@ -202,7 +208,7 @@ private:
     float lowHistory_[kHistory]{};
     float decimator_[kTaps]{};
     float interpolator_[kMaxPhases][kHistory]{};
-    SvfCoefficients svf_[101]{};
+    SvfCoefficients svf_[4][101]{};
     int encoderPredictor_=0,encoderStepIndex_=0,decoderPredictor_=0,decoderStepIndex_=0;
     bool active_=false;
     float ic1_=0.0f,ic2_=0.0f;
