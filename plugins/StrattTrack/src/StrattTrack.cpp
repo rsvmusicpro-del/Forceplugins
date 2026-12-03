@@ -426,7 +426,6 @@ inline float smoothLog(float x,float t,float a){x=finiteClamp(x,1,192000,1000);t
 inline float ptLowFrequency(int i){static const float f[]={20,30,60,100};return f[mpc::clamp(i,0,3)];}
 inline float ptHighFrequency(int i){static const float f[]={3000,4000,5000,8000,10000,12000,16000};return f[mpc::clamp(i,0,6)];}
 inline float ptHighAttenFrequency(int i){static const float f[]={5000,10000,20000};return f[mpc::clamp(i,0,2)];}
-}
 
 class StrattTrack : public mpc::Plugin {
 public:
@@ -1085,4 +1084,5 @@ private:
     float phaseFallbackAlpha_=0.022420575f;
     int phaseWaitLimit_=882;
 };
+} // namespace
 MPC_PLUGIN_ENTRY(StrattTrack)
