@@ -1,3 +1,7 @@
+## StrattTrack 1.9.38 - sample-rate-aware EQ and colour voicing
+
+The Pultec HF boost/attenuation, Warmth high shelf, Valve top shading and Velvet top shading now bypass when their selected/nominal corner is above the 0.49 × Fs design margin. Previously those controls could be clamped into the audible band at low sample rates, causing a selected 10-20 kHz setting to alter the 3-4 kHz region. Representable high-frequency choices retain their existing response. This also keeps low-rate presets from becoming unexpectedly dark or resonant. No parameter, preset, Q-Link mapping or latency change.
+
 ## StrattTrack 1.9.37 - transparent near-Nyquist low-pass behavior
 
 The HP/LP page no longer clamps a requested low-pass corner above 0.49 times sample rate down to a lower cutoff. That clamp silently darkened the default 22 kHz LP at 44.1 kHz (moving it to 19.845 kHz) and at 48 kHz (21.6 kHz). Such near-Nyquist LP requests now bypass transparently; representable corners remain active with their intended Butterworth response. The same rule applies to the optional 1st-6th-order Cleansweep LP. Filter state is cleared on bypass transitions, preventing stale recursive memory from leaking when the filter is re-enabled. HP behavior and all user controls, parameter IDs, presets, mappings and latency are unchanged.
