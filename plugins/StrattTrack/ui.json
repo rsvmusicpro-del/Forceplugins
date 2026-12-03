@@ -51,6 +51,10 @@
       "name": "Imager",
       "controls": [
         {
+          "param": "Stereo Doubler",
+          "widget": "switch"
+        },
+        {
           "param": "Pan L",
           "widget": "knob",
           "polarity": "bipolar"
@@ -108,7 +112,6 @@
           "param": "Mono Threshold",
           "widget": "knob"
         },
-        "empty",
         "empty"
       ],
       "background": "Fond.png"
