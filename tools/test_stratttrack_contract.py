@@ -240,7 +240,7 @@ assert "c.inputDc.prepare(sr_,2.0)" in src
 assert "inputDc.reset()" in src
 assert "conditionedL=ch_[0].inputDc.process(finiteClamp(l,-16,16,0))" in src
 assert "conditionedR=ch_[1].inputDc.process(finiteClamp(r,-16,16,0))" in src
-assert src.index("conditionedL=ch_[0].inputDc.process") < src.index("applyPolarity(conditionedL*pg,0,phaseTargetL)") < src.index("decodeMidSide(swapMid,swapSide,invertLR)") < src.index("console.process(invertL,consoleFader)") < src.index("sumProducts(consoleL,ilL,consoleR,irL)")
+assert src.index("conditionedL=ch_[0].inputDc.process") < src.index("applyPolarity(conditionedL*pg,0,phaseTargetL)") < src.index("decodeMidSide(swapMid,swapSide,invertL,invertR)") < src.index("console.process(invertL,consoleFader)") < src.index("sumProducts(consoleL,ilL,consoleR,irL)")
 assert "input_" not in src and "inGain" not in src and "kInput" not in src
 assert "kOutput=0, kLegacyInputSlot, kPreamp" in src
 assert 'mpc::floatParam("input","Unused",0.0f,0.0f,0.0f,"",0)' in src
