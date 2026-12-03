@@ -14,6 +14,32 @@ static double simpsonVariable(double x0,double x1,double d0,double d1){
     for(int i=1;i<n;++i){const double t=i*h;sum+=(i&1?4.0:2.0)*ref(x0+(x1-x0)*t,d0+(d1-d0)*t);}
     return sum*h/3.0;
 }
+
+static double profileRef(double x,double d,int model){
+    static const double curvature[6]={1.0,1.15,0.82,1.65,3.8,5.4};
+    static const double asymmetry[6]={1.0,2.0,0.65,0.35,0.08,2.8};
+    static const double cleanBlend[6]={0.0,0.0,0.48,0.12,0.0,0.0};
+    const double k=0.22*d*(1.0+5.0*d)*curvature[model];
+    const double base=x/(1.0+k*std::fabs(x));
+    return d*cleanBlend[model]*x+(1.0-d*cleanBlend[model])*base
+        +0.055*d*asymmetry[model]*base*base;
+}
+static double simpsonProfile(double lo,double hi,double d,int model){
+    const int n=4000;const double h=(hi-lo)/n;double s=profileRef(lo,d,model)+profileRef(hi,d,model);
+    for(int i=1;i<n;++i)s+=(i&1?4.0:2.0)*profileRef(lo+i*h,d,model);
+    return s*h/(3*(hi-lo));
+}
+static double simpsonModelRamp(double x0,double x1,double d0,double d1,double m0,double m1){
+    const int n=20000;const double h=1.0/n;double sum=profileRef(x0,d0,static_cast<int>(m0))+profileRef(x1,d1,static_cast<int>(m1));
+    for(int i=1;i<n;++i){
+        const double t=i*h, m=m0+(m1-m0)*t, d=d0+(d1-d0)*t, x=x0+(x1-x0)*t;
+        const int lo=static_cast<int>(m), hi=lo<5?lo+1:lo, f=m-lo;
+        const double y=profileRef(x,d,lo)*(1.0-f)+profileRef(x,d,hi)*f;
+        sum+=(i&1?4.0:2.0)*y;
+    }
+    return sum*h/3.0;
+}
+
 int main(){
     const double ds[]={0,0.001,0.05,0.2,0.5,0.75,1};
     // Drive adds a restrained even-harmonic component without changing the
@@ -73,5 +99,29 @@ int main(){
     stratt::dsp::CircuitAdaa s;if(s.process(.375f,0)!=.375f)return 4;
     if(s.process(std::numeric_limits<float>::quiet_NaN(),1)!=0)return 5;
     if(!std::isfinite(s.process(.25f,1)))return 6;
-    std::puts("StrattTrack Drive/Circuit ADAA, automation integration and numerical stability OK");return 0;
+    // Six circuit families expose distinct curves while retaining exact clean bypass.
+    for(int model=0;model<6;++model){
+        for(int i=0;i<=500;++i){
+            const double x=-8.0+16.0*i/500.0,d=0.73,h=1.0e-5*std::max(1.0,std::fabs(x));
+            const double derivative=(stratt::dsp::CircuitAdaa::antiderivative(x+h,d,model)-
+                stratt::dsp::CircuitAdaa::antiderivative(x-h,d,model))/(2*h);
+            if(std::fabs(derivative-profileRef(x,d,model))>3.0e-6*std::max(1.0,std::fabs(profileRef(x,d,model)))) return 13;
+        }
+        stratt::dsp::CircuitAdaa stage;
+        const double p=-1.37,x=2.19,d=0.68;
+        stage.process(static_cast<float>(p),static_cast<float>(d),static_cast<float>(model));
+        const double actual=stage.process(static_cast<float>(x),static_cast<float>(d),static_cast<float>(model));
+        const double expected=simpsonProfile(std::min(p,x),std::max(p,x),d,model);
+        if(std::fabs(actual-expected)>2.0e-5) return 14;
+        if(stratt::dsp::CircuitAdaa::staticTransfer(0.7,0.0,model)!=0.7) return 15;
+    }
+    // Changing Drive model and amount is integrated across the parameter trajectory.
+    {
+        stratt::dsp::CircuitAdaa stage;
+        stage.process(-0.9f,0.12f,0.2f);
+        const double actual=stage.process(1.3f,0.91f,4.7f);
+        const double expected=simpsonModelRamp(-0.9,1.3,0.12,0.91,0.2,4.7);
+        if(std::fabs(actual-expected)>2.5e-6) return 16;
+    }
+    std::puts("StrattTrack six-profile Drive ADAA, automation integration and numerical stability OK");return 0;
 }
