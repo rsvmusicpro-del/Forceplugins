@@ -105,6 +105,14 @@ int main()
         const double activeCorner = response(TwoPoleButterworth::Mode::Lowpass, 48000.0, 22000.0, 22000.0);
         if (check(std::fabs(activeCorner - 0.70710678) < 0.02,
                   "Representable 22 kHz LP corner mismatch", 48000.0, 22000.0)) return 20;
+        topEnd.setCutoff(44100.0, 1000.0f);
+        TwoPoleButterworth fresh(TwoPoleButterworth::Mode::Lowpass);
+        fresh.setCutoff(44100.0, 1000.0f);
+        for (int i = 0; i < 2048; ++i) {
+            const float x = static_cast<float>(0.4 * std::sin(0.13 * i));
+            if (check(topEnd.process(x) == fresh.process(x),
+                      "LP state leaked when leaving bypass", 44100.0, 1000.0)) return 21;
+        }
     }
 
     TwoPoleButterworth recovery(TwoPoleButterworth::Mode::Lowpass);
