@@ -1236,11 +1236,11 @@ assert 'const float generatedDoublerSide=stereoDoubler_.process(imageMid)*double
 assert 'imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide' in src
 assert 'stereoDoubler_.prepare(sr_);' in src and 'stereoDoubler_.reset();' in src
 doubler_header=(root/"src"/"mono_compatibility.h").read_text()
-assert 'BiquadCoeffs::allpass(sr, 240.0f' in doubler_header
-assert 'BiquadCoeffs::allpass(sr, 1100.0f' in doubler_header
-assert 'BiquadCoeffs::allpass(sr, 4300.0f' in doubler_header
-assert 'BiquadCoeffs::highpass(sr, 140.0f' in doubler_header
-assert 'return std::isfinite(side) ? side : 0.0f;' in doubler_header
+assert 'BiquadCoeffs::allpass(sr,240.0f' in doubler_header
+assert 'BiquadCoeffs::allpass(sr,1100.0f' in doubler_header
+assert 'BiquadCoeffs::allpass(sr,4300.0f' in doubler_header
+assert 'BiquadCoeffs::highpass(sr,140.0f' in doubler_header
+assert 'return std::isfinite(side)?side:0.0f;' in doubler_header
 
 # Velvet: colour only the nonlinear residual, not the clean programme path.
 velvet_header=(root/"src"/"velvet_colour.h").read_text()
