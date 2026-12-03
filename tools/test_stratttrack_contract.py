@@ -190,6 +190,19 @@ assert "ch_[c].csLpOld.set(sr_,csLp,ch_[c].csLpOld.order());" in src
 assert '#include "dsp/two_pole_filter.h"' in src
 assert "TwoPoleButterworth hp" in src and "TwoPoleButterworth lp" in src
 assert "for(int blockStart=0;blockStart<n;blockStart+=64)" in src
+# Hybrid musical/proportional-Q law: broad through 2 dB, then smoothly
+# narrows toward the band's nominal fractional-octave spacing at 12 dB.
+assert "constexpr float kGraphicEqFocusStartDb=2.0f;" in src
+assert "constexpr float kGraphicEqFocusEndDb=12.0f;" in src
+assert "(magnitude-kGraphicEqFocusStartDb)/(kGraphicEqFocusEndDb-kGraphicEqFocusStartDb)" in src
+assert "const float focus=amount*amount*(3.0f-2.0f*amount);" in src
+def hybrid_focus(gain_db):
+    amount=min(1.0,max(0.0,(abs(gain_db)-2.0)/10.0))
+    return amount*amount*(3.0-2.0*amount)
+for gain_db,expected in ((0.0,0.0),(1.0,0.0),(2.0,0.0),(3.0,0.028),(4.0,0.104),(6.0,0.352),(8.0,0.648),(10.0,0.896),(12.0,1.0)):
+    assert abs(hybrid_focus(gain_db)-expected)<1.0e-12, (gain_db,hybrid_focus(gain_db))
+assert all(hybrid_focus(g)==hybrid_focus(-g) for g in (0.0,1.0,2.0,3.0,6.0,9.0,12.0))
+assert all(hybrid_focus(a)<hybrid_focus(b) for a,b in ((2.0,3.0),(3.0,4.0),(4.0,6.0),(6.0,8.0),(8.0,10.0),(10.0,12.0)))
 # Fixed graphic-EQ gain smoothing and coefficient refresh share the bounded 64-frame cadence.
 assert "graphicEqGain_[band].next(" in src
 assert "graphicEqGains[band]=nominalFrequency<=sr_*0.49f?smoothedGraphicGain:0.0f;" in src
