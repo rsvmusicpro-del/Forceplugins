@@ -54,6 +54,14 @@ int main()
     assert(near(monoSafeWidthGain(2.0f,4.0f,1.0f,1.0f,1.0e-9f),std::sqrt(7.0/3.0),2.0e-6f));
     assert(near(monoSafeWidthGain(2.0f,1.0f,1.0f,0.0f,2.0f),2.0f));
     assert(near(monoSafeWidthGain(2.0f,0.0f,0.0f,0.0f,1.0e-9f),2.0f));
+    // Near-mono but nonzero Side must still be bounded even below the
+    // detector activity floor. Mid=1.1e-9, Side=0.9e-9: 200% would
+    // reverse covariance; the exact safe ceiling is sqrt(1.1/0.9).
+    const float nearMonoGain=monoSafeWidthGain(2.0f,2.0e-9f,2.0e-9f,2.0e-10f,1.0e-9f);
+    const double nearMonoOutputCovariance=1.1e-9-
+        static_cast<double>(nearMonoGain)*nearMonoGain*0.9e-9;
+    assert(nearMonoGain>1.0f && nearMonoGain<1.2f);
+    assert(nearMonoOutputCovariance>=-1.0e-15);
     // A one-sided signal is active, not a quiet stereo window. Widening a
     // silent-left / active-right input at 200% would create negative covariance.
     assert(near(monoSafeWidthGain(2.0f,0.0f,1.0f,0.0f,1.0e-9f),1.0f));
