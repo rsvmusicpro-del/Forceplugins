@@ -111,3 +111,12 @@ Every production DSP change must satisfy all of the following:
 - ITU-R BS.1770-5: https://www.itu.int/rec/R-REC-BS.1770-5-202311-I
 - EBU R 128 v5.0: https://tech.ebu.ch/fr/publications/r128
 - EBU Tech 3343-2023: https://tech.ebu.ch/docs/tech/tech3343.pdf
+
+
+## Release, hardware validation and Open-MPC handoff
+
+The DSP roadmap is only one part of delivery. Before any release, also follow [OPEN-MPC-RELEASE-VALIDATION.md](OPEN-MPC-RELEASE-VALIDATION.md), which captures the complementary Open-MPC catalog/release workflow, ARM32/ARM64 and MPC OS constraints, package manifest/checksum rules, on-device CPU benchmark interpretation, hardware-test evidence, catalog tiers, branding/licensing constraints and a StrattTrack release checklist.
+
+Authority order: the Akai SDK and actual target firmware remain authoritative for plugin ABI, registration, skin, Q-Links and device behavior. Open-MPC guidance is an additional distribution and validation layer; re-check its current scripts/specification before each release. The handoff document is intended to let a new contributor resume work without relying on chat history.
+
+No Open-MPC catalog submission, release ZIP, or hardware verification is implied by adding this documentation. Those are separate acceptance gates.
