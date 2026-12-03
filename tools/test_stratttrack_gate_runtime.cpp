@@ -132,11 +132,11 @@ void checkRmsThresholdCalibration()
     StrattTrack reference, gated;
     configure(reference, false);
     configure(gated, true);
-    gated.set(kGateThresh, -27.0f);
+    gated.set(kGateThresh, -24.0f);
     gated.set(kGateHold, 0.0f);
     gated.reset();
     double phase = 0.0;
-    // Peak crosses -27 dBFS, but RMS remains below it: an RMS gate must stay closed.
+    // Peak crosses -24 dBFS, but RMS remains below its close threshold: an RMS gate must stay closed.
     const RmsPair measured =
         renderSegment(reference, gated, 48000, 0.05f, phase, 24000, 48000);
     const double measuredGain = gainRatio(measured);
