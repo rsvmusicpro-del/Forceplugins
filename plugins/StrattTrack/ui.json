@@ -61,6 +61,36 @@
           "polarity": "bipolar"
         },
         {
+          "param": "Rotation",
+          "widget": "knob",
+          "polarity": "bipolar"
+        },
+        {
+          "param": "Width",
+          "widget": "knob"
+        },
+        {
+          "param": "Low Width",
+          "widget": "knob"
+        },
+        {
+          "param": "Mid Width",
+          "widget": "knob"
+        },
+        {
+          "param": "High Width",
+          "widget": "knob"
+        },
+        {
+          "param": "Center",
+          "widget": "knob",
+          "polarity": "bipolar"
+        },
+        {
+          "param": "Depth",
+          "widget": "knob"
+        },
+        {
           "param": "Bass Mono",
           "widget": "knob"
         },
@@ -77,16 +107,6 @@
           "param": "Mono Threshold",
           "widget": "knob"
         },
-        {
-          "param": "Width",
-          "widget": "knob"
-        },
-        "empty",
-        "empty",
-        "empty",
-        "empty",
-        "empty",
-        "empty",
         "empty",
         "empty",
         "empty"
