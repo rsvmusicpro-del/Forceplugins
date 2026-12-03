@@ -627,7 +627,7 @@ public:
         samplerTaste_.snap(finiteClamp(get(kSamplerTaste),0,100,0)*0.01f);
         imagerRotation_.snap(finiteClamp(get(kImagerRotation),-180,180,0));
         imagerCenter_.snap(finiteClamp(get(kImagerCenter),-12,12,0));
-        imagerDepth_.snap(finiteClamp(get(kImagerDepth),0,100,0)*0.01f);
+        imagerDepth_.snap(finiteClamp(get(kImagerDepth),0,100,0)*0.06f);
         imagerLowWidth_.snap(finiteClamp(get(kImagerLowWidth),0,200,100)*0.01f);
         imagerMidWidth_.snap(finiteClamp(get(kImagerMidWidth),0,200,100)*0.01f);
         imagerHighWidth_.snap(finiteClamp(get(kImagerHighWidth),0,200,100)*0.01f);
