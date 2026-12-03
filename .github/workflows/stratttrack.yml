@@ -35,6 +35,10 @@ jobs:
           python-version: "3.11"
       - name: Verify core build and deployment path safety
         run: python tools/test_core_path_safety.py
+      - name: Verify shared oscillator table and frequency bounds
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -Iframework tools/test_framework_oscillators.cpp -o /tmp/test_framework_oscillators
+          /tmp/test_framework_oscillators
       - name: Static parameter and DSP contract
         run: python tools/test_stratttrack_contract.py
       - name: Run key DSP regressions with AddressSanitizer and UBSan
