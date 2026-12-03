@@ -61,7 +61,9 @@ inline float monoSafeWidthGain(float requestedWidth, float powerL, float powerR,
         return 1.0f;
     if (midPower <= static_cast<double>(minimumPower))
         return 1.0f;
-    if (sidePower <= static_cast<double>(minimumPower))
+    // Only exact zero Side is immune to expansion. A merely sub-floor Side
+    // component can still exceed Mid after a 200% gain and reverse covariance.
+    if (sidePower == 0.0)
         return requestedWidth;
 
     // E[L'R'] = Pmid - gain^2 * Pside. The ceiling keeps this non-negative
