@@ -36,6 +36,11 @@ def version_text(version):
 
 
 def main(project):
+    if (elf_glibc_max(b"GLIBC_2.17 GLIBC_2.32") != (2, 32, 0) or
+            elf_glibc_max(b"GLIBC_2.39.1") != (2, 39, 1) or
+            elf_glibc_max(b"no version tags") is not None):
+        fail("GLIBC version parser regression")
+
     manifest_path = os.path.join(project, "plugin.json")
     with open(manifest_path, "r", encoding="utf-8") as handle:
         manifest = json.load(handle)
