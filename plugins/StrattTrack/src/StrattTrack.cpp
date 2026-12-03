@@ -980,7 +980,7 @@ public:
             // All three bands share the same covariance ceiling. Compute its
             // square root once, then clamp each requested width independently.
             // This preserves the per-sample safety response while removing two
-            // redundant double-precision square roots from the audio hot path.
+            // redundant double-precision square roots per stereo frame.
             const float safeBandMaximum=(widthPowerL_<=1.0e-9f||widthPowerR_<=1.0e-9f)
                 ?1.0f:stratt::dsp::monoSafeWidthGain(2.0f,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f);
             const float safeLowWidth=std::fmin(lowWidth,safeBandMaximum);
