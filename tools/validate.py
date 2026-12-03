@@ -344,17 +344,21 @@ def check_plugin_json(rep, folder):
 
 def resolve_binary(rep, folder, pj, key):
     rel = pj.get(key)
-    if not isinstance(rel, str) or not rel:
+    if not isinstance(rel, str) or not rel or "\\x00" in rel:
         return None
     if os.path.isabs(rel) or rel.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", rel):
         rep.error('plugin.json "%s" must be a path relative to the plugin folder, got %s' % (key, rel))
         return None
-    if ".." in rel.replace("\\", "/").split("/"):
+    if ".." in rel.replace("\\\\", "/").split("/"):
         rep.error('plugin.json "%s" must not contain "..": %s' % (key, rel))
         return None
-    full = os.path.normpath(os.path.join(folder, rel.replace("\\", "/")))
-    root = os.path.normpath(folder)
-    if os.path.commonpath([root, full]) != root:
+    root = os.path.realpath(folder)
+    full = os.path.realpath(os.path.join(root, rel.replace("\\\\", "/")))
+    try:
+        inside = os.path.commonpath([root, full]) == root
+    except ValueError:
+        inside = False
+    if not inside:
         rep.error('plugin.json "%s" points outside the plugin folder: %s' % (key, rel))
         return None
     if not os.path.isfile(full):
