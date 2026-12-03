@@ -609,6 +609,8 @@ public:
         for(auto &c:ch_) c.reset();
         stereoDoubler_.reset();
         monoDoublerMix_.snap(0.0f);
+        imagerBandSafety_.snap(1.0f);
+        imagerMidPower_=imagerNeutralSidePower_=imagerProcessedSidePower_=0.0f;
         detector_=gateDetector_=0.0f; gateGain_=compGain_=1.0f; gateOpen_=true; gateHoldRemaining_=0;
         compGainOut_.store(1.0f,std::memory_order_relaxed);
         // Host state can be restored before prepare/reset. Never seed a smoother
@@ -714,6 +716,7 @@ public:
         // Width protection measures the same full-band signal that Width will
         // expand. The separate HP correlation detector above remains frequency-aware.
         const float widthCovarianceAlpha=1.0f-std::exp(-1.0f/(0.050f*sr_));
+        const float imagerSafetyPowerAlpha=widthCovarianceAlpha;
         const float monoCorrelationAlpha=1.0f-std::exp(-1.0f/(0.020f*sr_));
         // Smooth the Side-gain target so the soft knee cannot flutter with programme correlation.
         const float correlationEngage=1.0f-std::exp(-1.0f/(0.008f*sr_));
@@ -872,6 +875,11 @@ public:
             }
             if(csHpOrderChanged) csHpOrderFade_.snap(0.0f);
             if(csLpOrderChanged) csLpOrderFade_.snap(0.0f);
+            // The previous 64-frame window sets a bounded target for the
+            // combined three-band Side signal. The sample loop updates the
+            // power estimates from the actual recombined signal.
+            const float imagerBandSafetyTarget=stratt::dsp::imagerBandSafetyGain(
+                imagerMidPower_,imagerNeutralSidePower_,imagerProcessedSidePower_,1.0e-9f);
             const bool csHpEnabledTarget=getBool(kCsHpEnable);
             const bool csLpEnabledTarget=getBool(kCsLpEnable);
             const int blockEnd=blockStart+blockFrames;
@@ -973,7 +981,17 @@ public:
             const float safeMidWidth=(midWidth<=1.0f||widthPowerL_<=1.0e-9f||widthPowerR_<=1.0e-9f)?std::fmin(midWidth,1.0f):stratt::dsp::monoSafeWidthGain(midWidth,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f);
             const float safeHighWidth=(highWidth<=1.0f||widthPowerL_<=1.0e-9f||widthPowerR_<=1.0e-9f)?std::fmin(highWidth,1.0f):stratt::dsp::monoSafeWidthGain(highWidth,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f);
             const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;
-            stratt::dsp::decodeMidSide(imageMid*centerGain,bandShapedSide,xL,xR);
+            const float safetyMid=imageMid*centerGain;
+            const float neutralSide=shapedSide*depthGain;
+            const float midPowerSample=safetyMid*safetyMid;
+            const float neutralSidePowerSample=neutralSide*neutralSide;
+            const float processedSidePowerSample=bandShapedSide*bandShapedSide;
+            imagerMidPower_+=imagerSafetyPowerAlpha*(finiteClamp(midPowerSample,0.0f,1.0e12f,0.0f)-imagerMidPower_);
+            imagerNeutralSidePower_+=imagerSafetyPowerAlpha*(finiteClamp(neutralSidePowerSample,0.0f,1.0e12f,0.0f)-imagerNeutralSidePower_);
+            imagerProcessedSidePower_+=imagerSafetyPowerAlpha*(finiteClamp(processedSidePowerSample,0.0f,1.0e12f,0.0f)-imagerProcessedSidePower_);
+            const float safetyCoefficient=imagerBandSafetyTarget<imagerBandSafety_.v?monoSafetyEngage:monoSafetyRelease;
+            const float bandSafety=imagerBandSafety_.next(imagerBandSafetyTarget,safetyCoefficient);
+            stratt::dsp::decodeMidSide(safetyMid,bandShapedSide*bandSafety,xL,xR);
             float *samples[2]={&xL,&xR};
             // Clean filtering and EQ precede the linked dynamics detector.
             for(int ch=0;ch<2;++ch) {
@@ -1200,6 +1218,8 @@ private:
     Smooth monoCompatibility_,monoThreshold_,monoSafety_,correlationSafety_;
     Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_;
     Smooth imagerRotation_,imagerCenter_,imagerDepth_,imagerLowWidth_,imagerMidWidth_,imagerHighWidth_,monoDoublerMix_;
+    Smooth imagerBandSafety_;
+    float imagerMidPower_=0.0f,imagerNeutralSidePower_=0.0f,imagerProcessedSidePower_=0.0f;
     stratt::dsp::StereoDoubler stereoDoubler_;
     Biquad sideLowpass_,sideMidpass_;
     stratt::dsp::ClarityDynamics clarityDynamics_;
