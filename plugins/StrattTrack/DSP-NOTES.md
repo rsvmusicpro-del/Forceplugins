@@ -1,3 +1,7 @@
+## StrattTrack 1.9.39 - sample-rate-aware graphic EQ
+
+The shared Biquad bell design used by EQ2 now installs exact unity coefficients when its requested centre frequency is at or above 0.49 × Fs. This prevents 8 kHz sessions from folding 8-20 kHz bands into the audible 3.9 kHz region. Below the digital design margin, the original RBJ bell coefficients, Q, gain and Jury stability validation remain unchanged. The unity transition also clears old recursive memories, so a later sample-rate increase cannot leak stale state. The regression checks exact bypass at 16 kHz / 8 kHz Fs, +6 dB at 20 kHz / 44.1 kHz Fs and state-clean re-entry.
+
 ## StrattTrack 1.9.38 - sample-rate-aware EQ and colour voicing
 
 The Pultec resonant HF boost, Pultec HF attenuation pole, Warmth high shelf, fixed Valve shade and Velvet shade no longer fold an unavailable high-frequency corner down to 0.45-0.49 Fs. If a selected or nominal corner is at/above 0.49 Fs, the corresponding branch becomes unity/bypass. Below that margin, the original filter transfer is retained. The one-pole alpha helper returns 1.0 for unavailable top-shading corners; with the existing high-shelf equation this is exact unity. Biquad high shelves and resonant boosts install exact unity coefficients. This prevents 8 kHz and other low-rate sessions from moving 10-20 kHz voicing into the audible 3-4 kHz band. No parameter IDs, automation ranges, preset values, signal order, latency or host mappings change. A compiled regression verifies bypass, active 16 kHz boost at 44.1 kHz and clean state re-entry.
