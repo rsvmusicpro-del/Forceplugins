@@ -44,7 +44,7 @@ enum P {
     kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,
     kMonoCompatibility, kMonoThreshold,
     kGraphicEq01, kGraphicEq02, kGraphicEq03, kGraphicEq04, kGraphicEq05, kGraphicEq06, kGraphicEq07, kGraphicEq08,
-    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kCount
+    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kCount
 };
 static const float kGraphicEqFrequencies[16] = {250.0f,315.0f,400.0f,500.0f,630.0f,800.0f,1000.0f,1250.0f,1600.0f,2000.0f,2500.0f,3150.0f,4000.0f,5000.0f,6300.0f,8000.0f};
 // Preserve the existing per-band fractional-octave width profile; centre changes do not retune Q.
@@ -546,6 +546,13 @@ public:
         addParam(mpc::floatParam("velvet_color","Velvet",0,100,0,"%",2));
         // Appended vintage-sampler texture control; default zero preserves legacy audio.
         addParam(mpc::floatParam("sampler_taste","Sampler Taste",0,100,0,"%",2));
+        // Imager controls are appended to preserve every existing host parameter index.
+        addParam(mpc::floatParam("imager_rotation","Rotation",-180,180,0,"deg",1));
+        addParam(mpc::floatParam("imager_center","Center",-12,12,0,"dB",1));
+        addParam(mpc::floatParam("imager_depth","Depth",0,100,0,"%",1));
+        addParam(mpc::floatParam("imager_low_width","Low Width",0,200,100,"%",1));
+        addParam(mpc::floatParam("imager_mid_width","Mid Width",0,200,100,"%",1));
+        addParam(mpc::floatParam("imager_high_width","High Width",0,200,100,"%",1));
         addProgram("Clean", {0, 0, 0, 0, 0, -100, 100, 20, 22000, 100, 0, 400, 0, 1, 2500, 0, 1, 12000, 0, -80, 60, 1, 120, 0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100, 0});
         addProgram("Vocal", {0, 0, 0, 0, 0, -100, 100, 80, 18000, 120, 1, 350, -2, 1.2f, 3200, 2, 1.1f, 12000, 1, -45, 35, 1, 100, -18, 3, 8, 90, 2, 12, 25, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100, 0, 0});
     }
@@ -618,6 +625,14 @@ public:
         toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f);
         velvetColor_.snap(finiteClamp(get(kVelvetColor),0,100,0)*0.01f);
         samplerTaste_.snap(finiteClamp(get(kSamplerTaste),0,100,0)*0.01f);
+        imagerRotation_.snap(finiteClamp(get(kImagerRotation),-180,180,0));
+        imagerCenter_.snap(finiteClamp(get(kImagerCenter),-12,12,0));
+        imagerDepth_.snap(finiteClamp(get(kImagerDepth),0,100,0)*0.01f);
+        imagerLowWidth_.snap(finiteClamp(get(kImagerLowWidth),0,200,100)*0.01f);
+        imagerMidWidth_.snap(finiteClamp(get(kImagerMidWidth),0,200,100)*0.01f);
+        imagerHighWidth_.snap(finiteClamp(get(kImagerHighWidth),0,200,100)*0.01f);
+        sideLowpass_.reset(); sideMidpass_.reset();
+        sideLowpass_.pass(sr_,250.0f,false); sideMidpass_.pass(sr_,2500.0f,false);
         toneCoefficientsValid_=false;
         clarityDynamics_.prepare(sr_);
         monoSafety_.snap(1.0f);
@@ -745,6 +760,13 @@ public:
             const float invertLR=invertLR_.next(getBool(kInvertLR)?1.0f:0.0f,filterSmooth);
             const float swapSideGain=std::cos(invertLR*kPi);
             const float width=width_.next(finiteClamp(get(kWidth),0,200,100)*0.01f,filterSmooth);
+            const float rotation=imagerRotation_.next(finiteClamp(get(kImagerRotation),-180,180,0),filterSmooth)*(kPi/180.0f);
+            const float rotationCos=std::cos(rotation), rotationSin=std::sin(rotation);
+            const float centerGain=db(imagerCenter_.next(finiteClamp(get(kImagerCenter),-12,12,0),filterSmooth));
+            const float depthGain=db(imagerDepth_.next(finiteClamp(get(kImagerDepth),0,100,0)*0.06f,filterSmooth));
+            const float lowWidth=imagerLowWidth_.next(finiteClamp(get(kImagerLowWidth),0,200,100)*0.01f,filterSmooth);
+            const float midWidth=imagerMidWidth_.next(finiteClamp(get(kImagerMidWidth),0,200,100)*0.01f,filterSmooth);
+            const float highWidth=imagerHighWidth_.next(finiteClamp(get(kImagerHighWidth),0,200,100)*0.01f,filterSmooth);
             // Calculate the covariance ceiling once per 64-frame chunk; the
             // correlation detector itself continues to update sample-by-sample.
             // A cold/quiet detector cannot authorize expansion. Narrowing remains
@@ -852,6 +874,12 @@ public:
             const float consoleR=ch_[1].console.process(invertR,consoleFader);
             float xL=stratt::dsp::sumProducts(consoleL,ilL,consoleR,irL);
             float xR=stratt::dsp::sumProducts(consoleL,ilR,consoleR,irR);
+            // Stereo rotation is an orthogonal L/R matrix; zero degrees is bit-transparent.
+            if(rotation!=0.0f) {
+                const float rotatedL=rotationCos*xL-rotationSin*xR;
+                const float rotatedR=rotationSin*xL+rotationCos*xR;
+                xL=rotatedL; xR=rotatedR;
+            }
             // Bass Mono is the first stereo-image operation: retain Mid and high-pass
             // only Side, then decode before measuring the resulting correlation.
             const float bassMid=0.5f*(xL+xR);
@@ -899,8 +927,15 @@ public:
             // Off remains untouched; the general Correlation control stays separate.
             const float monoStageGain=stratt::dsp::monoCompatibilityStageGain(
                 monoMode,monoSafety);
-            const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;
-            stratt::dsp::decodeMidSide(imageMid,shapedSide,xL,xR);
+            const float lowSide=sideLowpass_.run(imageSide);
+            const float residualSide=imageSide-lowSide;
+            const float midSide=sideMidpass_.run(residualSide);
+            const float highSide=residualSide-midSide;
+            const float safeLowWidth=(lowWidth<=1.0f||widthPowerL_<=1.0e-9f||widthPowerR_<=1.0e-9f)?std::fmin(lowWidth,1.0f):stratt::dsp::monoSafeWidthGain(lowWidth,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f);
+            const float safeMidWidth=(midWidth<=1.0f||widthPowerL_<=1.0e-9f||widthPowerR_<=1.0e-9f)?std::fmin(midWidth,1.0f):stratt::dsp::monoSafeWidthGain(midWidth,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f);
+            const float safeHighWidth=(highWidth<=1.0f||widthPowerL_<=1.0e-9f||widthPowerR_<=1.0e-9f)?std::fmin(highWidth,1.0f):stratt::dsp::monoSafeWidthGain(highWidth,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f);
+            const float shapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*correlationSafety*monoStageGain*safeWidth*depthGain;
+            stratt::dsp::decodeMidSide(imageMid*centerGain,shapedSide,xL,xR);
             float *samples[2]={&xL,&xR};
             // Clean filtering and EQ precede the linked dynamics detector.
             for(int ch=0;ch<2;++ch) {
@@ -1105,6 +1140,8 @@ private:
     Smooth invertLR_,width_,correlation_,bassMonoFreq_;
     Smooth monoCompatibility_,monoThreshold_,monoSafety_,correlationSafety_;
     Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_;
+    Smooth imagerRotation_,imagerCenter_,imagerDepth_,imagerLowWidth_,imagerMidWidth_,imagerHighWidth_;
+    Biquad sideLowpass_,sideMidpass_;
     stratt::dsp::ClarityDynamics clarityDynamics_;
     float toneWarmthCached_=0.0f,toneClarityCached_=0.0f;
     bool toneCoefficientsValid_=false;
