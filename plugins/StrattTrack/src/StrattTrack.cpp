@@ -538,7 +538,10 @@ public:
         addParam(mpc::floatParam("tone_clarity","Clarity",0,100,0,"%",2));
         // Appended controls preserve every historical parameter index and host mapping.
         addParam(mpc::floatParam("gate_hold","Gate Hold",0,250,40,"ms",2));
-        addParam(mpc::floatParam("comp_mix","Comp Mix",0,100,100,"%",2));
+        // Legacy serialized slot retained for old sessions; compression is now always serial.
+        mpc::Param legacyCompMix = mpc::floatParam("comp_mix","Legacy Comp Mix",0,100,100,"%",2);
+        legacyCompMix.automatable = false;
+        addParam(legacyCompMix);
         // Appended Airwindows-inspired subtle warm/shaded colour; zero is a true bypass.
         addParam(mpc::floatParam("velvet_color","Velvet",0,100,0,"%",2));
         // Appended vintage-sampler texture control; default zero preserves legacy audio.
@@ -587,7 +590,6 @@ public:
         compThreshDb_.snap(finiteClamp(get(kCompThresh),-40,0,0));
         compRatio_.snap(finiteClamp(get(kCompRatio),1,20,2));
         compMakeupDb_.snap(finiteClamp(get(kCompMakeup),0,24,0));
-        compMix_.snap(finiteClamp(get(kCompMix),0,100,100)*0.01f);
         drive_.snap(finiteClamp(get(kDrive),0,100,0)*0.01f);
         panL_.snap(finiteClamp(get(kPanL),-100,100,-100)*0.01f);
         panR_.snap(finiteClamp(get(kPanR),-100,100,100)*0.01f);
@@ -699,7 +701,6 @@ public:
             const float compThreshold=db(compThreshDb_.next(finiteClamp(get(kCompThresh),-40,0,0),filterSmooth));
             const float ratio=compRatio_.next(finiteClamp(get(kCompRatio),1,20,2),filterSmooth);
             const float makeup=db(compMakeupDb_.next(finiteClamp(get(kCompMakeup),0,24,0),filterSmooth));
-            const float compMix=compMix_.next(finiteClamp(get(kCompMix),0,100,100)*0.01f,filterSmooth);
             const float drive=drive_.next(finiteClamp(get(kDrive)*0.01f,0,1,0),filterSmooth);
             constexpr float kCompCurveMinOver=0.5f;
             constexpr float kCompCurveMaxOver=8388608.0f;
@@ -959,8 +960,8 @@ public:
             for(int ch=0;ch<2;++ch) {
                 const float gated=*samples[ch]*gateGain_;
                 const float compressed=gated*compGain_*makeup;
-                // Parallel/New-York blend affects compression only; gate remains active on both paths.
-                *samples[ch]=stratt::dsp::linearBlend(gated,compressed,compMix);
+                // Serial channel-strip compression: no dry/parallel blend.
+                *samples[ch]=compressed;
                 const float clean=*samples[ch];
                 // Drive -> Warmth -> Clarity -> Circuit Mix. Keep parallel dry and
                 // driven tone paths so Circuit Mix=0 preserves independent tone
@@ -1095,7 +1096,7 @@ private:
     std::thread meterThread_;
     Smooth output_,preamp_,circuitMix_,consoleFader_;
     Smooth csHpEnable_,csHpFreq_,csLpEnable_,csLpFreq_,csHpOrderFade_,csLpOrderFade_;
-    Smooth gateThreshDb_,gateRangeDb_,compThreshDb_,compRatio_,compMakeupDb_,compMix_,drive_;
+    Smooth gateThreshDb_,gateRangeDb_,compThreshDb_,compRatio_,compMakeupDb_,drive_;
     Smooth panL_,panR_,outPan_;
     float phaseGain_[2]={1.0f,1.0f}, phaseTarget_[2]={1.0f,1.0f}, phasePrevious_[2]={0.0f,0.0f};
     bool phaseHasPrevious_[2]={false,false};
