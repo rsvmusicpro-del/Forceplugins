@@ -604,7 +604,7 @@ public:
     void reset() override {
         for(auto &c:ch_) c.reset();
         detector_=gateDetector_=0.0f; gateGain_=compGain_=1.0f; gateOpen_=true; gateHoldRemaining_=0;
-        compGrOut_.store(0.0f,std::memory_order_relaxed);
+        compGainOut_.store(1.0f,std::memory_order_relaxed);
         // Host state can be restored before prepare/reset. Never seed a smoother
         // with NaN/Inf: one invalid initial value would otherwise poison it forever.
         output_.snap(db(finiteClamp(get(kOutput),-24,24,0)));
@@ -1068,10 +1068,9 @@ public:
             }
             // Publish once per 64-frame UI refresh, never inside the per-sample loop.
             // This is compressor-only reduction; gate attenuation and makeup are excluded.
-            const float compReductionDb = -20.0f*std::log10(finiteClamp(compGain_,1.0e-7f,1.0f,1.0f));
-            // The audio thread publishes only an atomic snapshot. Host callbacks
-            // and parameter/UI notifications are handled by the 30 Hz worker.
-            compGrOut_.store(compReductionDb,std::memory_order_relaxed);
+            // Publish linear compressor gain only; all logarithms and host/UI
+            // notifications run on the 30 Hz worker, never on the audio thread.
+            compGainOut_.store(compGain_,std::memory_order_relaxed);
         }
     }
 private:
@@ -1105,7 +1104,8 @@ private:
                 return stopMeter_.load(std::memory_order_acquire);
             });
             if(stopMeter_.load(std::memory_order_acquire)) break;
-            const float reading=finiteClamp(compGrOut_.load(std::memory_order_relaxed),0.0f,kCompGainDbMax,0.0f);
+            const float gain=finiteClamp(compGainOut_.load(std::memory_order_relaxed),1.0e-7f,1.0f,1.0f);
+            const float reading=finiteClamp(-20.0f*std::log10(gain),0.0f,kCompGainDbMax,0.0f);
             const int tenths=mpc::clamp(static_cast<int>(std::lround(reading*10.0f)),0,1320);
             if(tenths==lastTenths) continue;
             lastTenths=tenths;
@@ -1154,7 +1154,7 @@ private:
         return x*phaseGain_[channel];
     }
     Channel ch_[2]; float sr_=44100;
-    std::atomic<float> compGrOut_{0.0f};
+    std::atomic<float> compGainOut_{1.0f};
     std::atomic<bool> stopMeter_{false};
     std::mutex meterMutex_;
     std::condition_variable meterWake_;
