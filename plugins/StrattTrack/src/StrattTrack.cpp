@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Signal flow: preamp -> L/R polarity -> M/S invert -> dual input pan -> Console7 fader ->
 // Bass Mono -> Correlation -> Mono Compatibility -> Stereo Doubler -> Width -> HP/LP -> Cleansweep -> Pultec -> graphic EQ ->
-// gate -> compressor -> Drive -> Warmth -> Clarity -> Circuit Mix -> Sampler Taste -> Valve -> Velvet -> Out Pan -> Output.
+// gate -> compressor -> Drive -> Warmth -> Clarity -> Circuit Mix -> Sampler Taste -> Tape -> Valve -> Velvet -> Out Pan -> Output.
 //
 // All clean stages use linear gain and stable cookbook biquads. The Drive/Circuit
 // control affects only its parallel colour path; the fixed Valve remains
@@ -1166,7 +1166,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1950;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1951;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
