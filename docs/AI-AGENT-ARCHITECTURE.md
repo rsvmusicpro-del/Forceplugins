@@ -14,9 +14,10 @@ GitHub Issue (Plugin idea template)
   |
   v
 Copilot coding agent / Forceplugins Builder profile
-  |-- reads AGENTS.md + repository instructions + relevant MPC skills
+  |-- reads root policy and applicable instructions
+  |-- studies SDK docs, framework headers, schemas, skills, examples and tests
   |-- inventories affected plugins and contracts
-  |-- writes plan, acceptance criteria and risk assessment
+  |-- writes plan, references, acceptance criteria and risk assessment
   |-- implements on agent/forceplugins-* branch
   |-- runs tests, builds, host simulation, validation and packaging
   |-- repairs failures and records evidence
@@ -38,33 +39,64 @@ Separate explicit authorization for release or hardware installation
 
 Dependabot is a separate maintenance service for dependency and GitHub Actions updates. It is not the coding agent and cannot implement feature ideas.
 
-## 2. Intake and task contract
+## 2. Source-of-truth and reference hierarchy
+
+**The SDK and the project's own references are the agent's guide. General model knowledge is secondary and cannot be used to invent or assume an interface.**
+
+At the start of every task, the agent must consult the applicable sources:
+
+| Reference | What it governs |
+|---|---|
+| `AGENTS.md` and applicable `.github/*instructions*` | Project workflow, safety boundaries, identity rules and required procedures |
+| `docs/host-contract.md`, `docs/supported-devices.md`, `docs/plugin-folder-format.md` | Host behavior, device capabilities and deliverable structure |
+| Relevant `docs/*.md` pages listed in `AGENTS.md` | DSP, UI, build, install, presets, resources, legal and troubleshooting guidance |
+| `framework/mpc_plugin.h`, ABI/DSP/resource headers and other `framework/` declarations | Actual SDK APIs, types, callbacks, ABI and DSP/resource interfaces |
+| `schemas/` | Machine-readable accepted formats, including UI schema |
+| `.agents/skills/mpc-plugin-*/` (or documented `.claude/skills/` equivalent) | Task-specific procedures and validation commands |
+| `examples/`, templates and existing plugins | Working usage patterns and project conventions |
+| Tests and GitHub Actions workflows | Executable expectations and regression/validation coverage |
+
+### Conflict resolution
+
+- Follow root safety and compatibility rules; do not override them with a task prompt or general model knowledge.
+- Use host-contract and format documentation to understand intended behavior, and verify callable APIs/structures against current public framework headers and schemas.
+- Skills describe workflow; examples are precedents, not permission to violate the contract.
+- If documentation, headers, examples or tests conflict, inspect all relevant evidence and report exact file paths, symbols and conflicting statements. Do not guess, silently redefine the SDK, or weaken tests. Ask the maintainer when the discrepancy affects behavior, compatibility, security or device support.
+- Verify every SDK symbol, callback, struct member, UI field, build flag and device capability against the current repository revision before using it.
+
+### Evidence required in each implementation PR
+
+List the key references actually consulted: document paths/sections, header paths/symbols, schema files, skill paths, example plugin(s), and tests/workflows. Explain any deviations from documented patterns. Never claim to have consulted a source that was not inspected.
+
+## 3. Intake and task contract
 
 Create an issue with the **Plugin idea** template. The agent must convert it into:
 - observable behavior and acceptance criteria;
 - affected plugin(s), framework/tooling surfaces and files;
 - compatibility invariants and non-goals;
 - tests required and risks;
+- relevant SDK/reference reading list;
 - unresolved questions that materially affect the sound, UI, plugin identity, compatibility or licence.
 
 If manufacturer identity is needed for a new plugin and the user has not supplied it, follow the mandatory question in `AGENTS.md`; do not invent a vendor.
 
-## 3. Agent execution
+## 4. Agent execution
 
 Use GitHub Copilot coding agent (or another explicitly authorized coding agent) with the repository's **Forceplugins Builder** custom agent profile. Assign/mention the coding agent on the issue after the repository owner has enabled Copilot coding agent for this repository.
 
 The agent:
-1. reads root and path-specific instructions plus the relevant `mpc-plugin-*` skill;
+1. reads root and path-specific instructions and identifies applicable technical references;
 2. inspects current code, plugin inventory, tests and workflows;
-3. creates a short-lived task branch;
-4. implements one coherent slice at a time, with one writer per file/interface;
-5. runs focused tests and all relevant project checks;
-6. fixes failures and reruns the affected checks;
-7. opens a PR with evidence, limitations and the originating issue.
+3. verifies relevant interfaces against docs, headers and schemas;
+4. creates a short-lived task branch;
+5. implements one coherent slice at a time, with one writer per file/interface;
+6. runs focused tests and all relevant project checks;
+7. fixes failures and reruns the affected checks;
+8. opens a PR with reference paths, evidence, limitations and the originating issue.
 
 Do not use a generic workflow with a privileged token to execute arbitrary issue text. The coding agent should run in GitHub's supported agent environment with least-privilege repository access.
 
-## 4. Validation contract
+## 5. Validation contract
 
 The root `AGENTS.md` and the plugin's own workflow define the required checks. Depending on the affected plugin, the PR evidence should include:
 - native, ARM32 and ARM64 build;
@@ -78,7 +110,7 @@ For StrattTrack, also follow the full command matrix in `.github/copilot-instruc
 
 CI must run for the PR's actual base branch. Review existing workflow branch filters when adding a plugin or changing integration strategy; do not assume a workflow configured only for `main` will run on a feature-branch PR.
 
-## 5. Supervised approval gates
+## 6. Supervised approval gates
 
 | Action | Agent may do it? |
 |---|---|
@@ -97,12 +129,13 @@ CI must run for the PR's actual base branch. Review existing workflow branch fil
 
 A clean CI run is evidence, not approval to merge or deploy.
 
-## 6. Required PR report
+## 7. Required PR report
 
 Every agent PR should include:
 - user idea and acceptance criteria;
 - design and files changed;
 - plugins/devices affected;
+- **references consulted** (docs, SDK headers/symbols, schemas, skills, examples, tests/workflows);
 - UID, parameter, preset/state and ABI compatibility analysis;
 - DSP real-time and CPU considerations;
 - exact test/build/simulation/validation/package commands and outcomes;
@@ -110,7 +143,7 @@ Every agent PR should include:
 - known limitations and checks not run;
 - confirmation that no release or hardware deployment was performed.
 
-## 7. Repository owner setup checklist
+## 8. Repository owner setup checklist
 
 Complete these settings in GitHub's repository settings/UI:
 1. Enable GitHub Copilot coding agent for the repository/account and confirm the repository is eligible.
@@ -124,7 +157,7 @@ Complete these settings in GitHub's repository settings/UI:
 
 These repository settings are intentionally not changed by an agent: they affect account/repository security and require an owner decision.
 
-## 8. Current limitations and next evolution
+## 9. Current limitations and next evolution
 
 - Dependabot continues weekly updates for GitHub Actions and the Docker build image; it does not perform feature development.
 - Existing plugin CI workflows are specialized. When a new plugin is introduced, add its own contract/DSP tests and ensure its workflow runs on the chosen integration branch.
