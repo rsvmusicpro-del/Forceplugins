@@ -16,6 +16,7 @@
 #include "velvet_colour.h"
 #include "tube_colour.h"
 #include "mono_compatibility.h"
+#include "input_conditioning.h"
 #include "dsp/airwindows_console7.h"
 #include "dsp_numerics.h"
 #include "dsp_summing.h"
@@ -331,6 +332,7 @@ struct Channel {
     Biquad graphic[16],ptHighBoost,ptLfInteraction;
     Biquad toneWarmthLow,toneWarmthHigh,toneClarityLow,toneClarityPresence;
     Biquad driveToneWarmthLow,driveToneWarmthHigh,driveToneClarityLow,driveToneClarityPresence;
+    stratt::dsp::InputDcBlocker inputDc;
     stratt::dsp::Console7Channel console;
     stratt::dsp::CircuitAdaa circuit;
     stratt::dsp::VelvetColour velvet;
@@ -342,7 +344,7 @@ struct Channel {
     float previousTubeInput=0.0f;
     bool hasPreviousTubeInput=false;
     stratt::dsp::TubeColour tubeColour;
-    void reset(){console.reset();circuit.reset();velvet.reset();hp.reset();lp.reset();csHp.reset();csHpOld.reset();csLp.reset();csLpOld.reset();for(int i=0;i<16;++i) graphic[i].reset();
+    void reset(){inputDc.reset();console.reset();circuit.reset();velvet.reset();hp.reset();lp.reset();csHp.reset();csHpOld.reset();csLp.reset();csLpOld.reset();for(int i=0;i<16;++i) graphic[i].reset();
         ptHighBoost.reset();ptLfInteraction.reset();
         toneWarmthLow.reset();toneWarmthHigh.reset();toneClarityLow.reset();toneClarityPresence.reset();
         driveToneWarmthLow.reset();driveToneWarmthHigh.reset();driveToneClarityLow.reset();driveToneClarityPresence.reset();
@@ -521,7 +523,7 @@ public:
         velvetHfAlpha_=onePoleLowpassAlpha(sr_,13500.0f);
         phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));
         phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);
-        for(auto &c:ch_) c.console.prepare(sr_);
+        for(auto &c:ch_) { c.inputDc.prepare(sr_,2.0); c.console.prepare(sr_); }
         reset();
         // Host/effect pointers are assigned by createEffect() before prepare().
         // Start the meter worker here, never from the real-time process callback.
@@ -784,8 +786,10 @@ public:
             const float consoleFader=consoleFader_.next(consoleTarget,consoleSmoothing);
             const float l=(ctx.inputs&&ctx.numInputs>0&&ctx.inputs[0])?ctx.inputs[0][i]:0.0f;
             const float r=(ctx.inputs&&ctx.numInputs>1&&ctx.inputs[1])?ctx.inputs[1][i]:0.0f;
-            const float phaseL=applyPolarity(finiteClamp(l,-16,16,0)*pg,0,phaseTargetL);
-            const float phaseR=applyPolarity(finiteClamp(r,-16,16,0)*pg,1,phaseTargetR);
+            const float conditionedL=ch_[0].inputDc.process(finiteClamp(l,-16,16,0));
+            const float conditionedR=ch_[1].inputDc.process(finiteClamp(r,-16,16,0));
+            const float phaseL=applyPolarity(conditionedL*pg,0,phaseTargetL);
+            const float phaseR=applyPolarity(conditionedR*pg,1,phaseTargetR);
             // Invert L-R in M/S before the Console Fader and input pan. Mid is
             // invariant and the Side sign transition remains smoothly click-safe.
             const float swapMid=0.5f*(phaseL+phaseR);
@@ -991,7 +995,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1935;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1936;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
