@@ -3,12 +3,6 @@
 #include <limits>
 #include "sampler_taste.h"
 
-static double rms(const double* x,int n) {
-    double sum=0.0;
-    for(int i=0;i<n;++i) sum+=x[i]*x[i];
-    return std::sqrt(sum/static_cast<double>(n));
-}
-
 int main() {
     const double pi=3.14159265358979323846;
     const int count=96000;
