@@ -170,9 +170,9 @@ for page in ui["pages"]:
             assert occupied==expected, (page["name"],row,occupied)
 eq_page=next(page for page in ui["pages"] if page["name"]=="EQ2")
 assert all(control!="empty" for control in eq_page["controls"])
-assert ui["kit"]=="mpc-red"
-assert ui["style"]["background"]=="ff1e1d1e" and ui["style"]["accent"]=="ff123b70"
-assert ui["style"]["text"]=="ffffffff" and ui["style"]["muted"]=="ff85878a"
+assert ui["kit"]=={"theme":"mpc-red","accent":"ff20a8ff"}
+assert ui["style"]["background"]=="ff1e1d1e" and ui["style"]["accent"]=="ff20a8ff"
+assert ui["style"]["text"]=="ffffffff" and ui["style"]["muted"]=="ffe6e8eb"
 assert all(page.get("background")=="Fond.png" for page in ui["pages"])
 background_png=(root/"assets"/"Fond.png").read_bytes()
 assert background_png[:8]==bytes((137,80,78,71,13,10,26,10))
