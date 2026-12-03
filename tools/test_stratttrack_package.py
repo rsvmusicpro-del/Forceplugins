@@ -3,7 +3,7 @@
 
 This is an SDK-package integrity gate, not the Open-MPC catalog validator.
 It checks archive safety, checksums, manifest paths, required UI/install files,
-and the ARM ELF class/machine of both shipped device binaries.
+and the ARM ELF class/machine plus GLIBC symbol-version ceilings of both device binaries.
 """
 import hashlib
 import json
@@ -42,6 +42,7 @@ def elf_glibc_max(data):
     except (ElfError, struct.error) as error:
         fail("cannot parse ELF symbol-version requirements: %s" % error)
     return max_glibc_version(names)
+
 
 def version_text(version):
     return "GLIBC_%d.%d.%d" % version
