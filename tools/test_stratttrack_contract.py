@@ -562,6 +562,7 @@ precision_ids = [
 for param_id in precision_ids:
     pattern = r'addParam\(mpc::floatParam\("' + re.escape(param_id) + r'"[^\n]*,2\)\);'
     assert re.search(pattern, src), f"{param_id} must retain continuous float mapping with two-decimal display precision"
+assert 'mpc::floatParam("comp_mix","Legacy Comp Mix",0,100,100,"%",2)' in src, "legacy comp_mix slot must preserve its serialized numeric mapping"
 # Stereo-image controls expose three-decimal readouts without quantizing host values.
 stereo_precision_ids = ["pan_l", "pan_r", "out_pan", "width", "correlation", "mono_threshold"]
 for param_id in stereo_precision_ids:
