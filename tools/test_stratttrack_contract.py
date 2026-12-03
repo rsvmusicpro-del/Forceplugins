@@ -370,7 +370,7 @@ assert "gateHoldRemaining_=gateHoldSamples;" in src
 assert "if(gateHoldRemaining_>0) --gateHoldRemaining_;" in src
 assert "*samples[ch]=compressed;" in src
 assert "linearBlend(gated,compressed" not in src
-assert "const float gateDetectAtk=coeff(1.0f,sr_), gateDetectRel=coeff(10.0f,sr_);" in src
+assert "const float gateDetectAtk=coeff(2.0f,sr_), gateDetectRel=coeff(35.0f,sr_);" in src
 
 # Independent 6 dB soft-knee reference and monotonicity checks.
 def soft_knee_gain(over, ratio, knee_db=6.0):
@@ -390,7 +390,7 @@ for ratio in (1.0,2.0,4.0,10.0,20.0):
     assert abs(soft_knee_gain(100.0,1.0)-1.0)<1.0e-12
     gains=[soft_knee_gain(0.5*2**(i/100),ratio) for i in range(2001)]
     assert all(x>=y for x,y in zip(gains,gains[1:]))
-assert "gateClose=gateThreshold*db(-3.0f)" in src  # hysteresis
+assert "gateClosePower=gateThresholdPower*db(-6.0f)" in src  # hysteresis
 assert "*samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix)" in src  # Circuit Mix follows both tone paths
 assert "const float hpTarget=finiteClamp(get(kHpFreq),20,1000,20);" in src
 assert "const float lpTarget=finiteClamp(get(kLpFreq),1000,22000,22000);" in src
@@ -446,8 +446,11 @@ assert "gateThreshDb_.snap(finiteClamp(get(kGateThresh)" in src
 assert "compRatio_.snap(finiteClamp(get(kCompRatio)" in src
 assert "const float filterSmooth=1.0f-std::exp(-static_cast<float>(blockFrames)/(0.010f*" in src
 assert "float detector_=0.0f, gateDetector_=0.0f, gateGain_=1.0f, compGain_=1.0f;" in src  # independent linked envelopes
-assert "const float gateDetectCoef=peak>gateDetector_?gateDetectAtk:gateDetectRel;" in src
-assert "gateDetector_=gateDetectCoef*gateDetector_+(1.0f-gateDetectCoef)*peak;" in src
+assert "const float gateDetectCoef=gateInstantPower>gateDetector_?gateDetectAtk:gateDetectRel;" in src
+assert "gateDetector_=flushDenormal(gateDetectCoef*gateDetector_+" in src
+assert "const float gateInstantPower=std::fmax(gateL*gateL,gateR*gateR);" in src
+assert "const float gateThresholdPower=gateThreshold*gateThreshold;" in src
+assert "const float gateClosePower=gateThresholdPower*db(-6.0f);" in src
 assert "compGain_=targetComp;" in src and "const float cc=targetComp<compGain_?compAtk:compRel;" not in src
 assert "gateGain_=gateGainStep(gateGain_,gateTarget,gateAtk,gateRel);" in src
 assert "kPtLowFreq, kPtLowBoost, kPtLowAtten, kPtHighFreq" in src
@@ -1193,7 +1196,7 @@ assert src.index("correlationSafety*monoStageGain*safeWidth") < mono_lock
 post_eq=src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x);")
 peak=src.index("const float peak=std::fmax(std::fabs(*samples[0]),std::fabs(*samples[1]));")
 comp_env=src.index("detector_=envCoef*detector_+(1.0f-envCoef)*peak;")
-gate_env=src.index("gateDetector_=gateDetectCoef*gateDetector_+(1.0f-gateDetectCoef)*peak;")
+gate_env=src.index("gateDetector_=flushDenormal(gateDetectCoef*gateDetector_+")
 assert post_eq < peak < comp_env < gate_env
 assert "const float peak=std::fmax(std::fabs(xL),std::fabs(xR));" not in src
 # A downstream detector must see level changes introduced by the EQ: a -12 dB
