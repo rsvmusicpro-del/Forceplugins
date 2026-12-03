@@ -98,6 +98,33 @@ T_{close}^2=T_{open}^2 10^{-6/10}.
 
 Keep detector attack/release independent from the audible gate envelope. Bound inputs before squaring and use identical linked gain on both channels to avoid image movement.
 
+## Stereo-linked compressor Peak / RMS detection
+
+StrattTrack exposes a Peak/RMS detector selector. Peak is the default and preserves the previous compressor response. Both detectors are maintained in parallel so mode automation does not reset envelope memory.
+
+For each stereo frame, sanitize and bound the channel magnitudes before power calculation:
+
+\[
+p_{max}[n]=\max(|L[n]|^2,|R[n]|^2).
+\]
+
+The peak envelope remains amplitude-domain:
+
+\[
+e_P[n]=a[n]e_P[n-1]+(1-a[n])\max(|L[n]|,|R[n]|).
+\]
+
+The RMS envelope is power-domain:
+
+\[
+e_{RMS}[n]=a[n]e_{RMS}[n-1]+(1-a[n])p_{max}[n],\qquad
+d_{RMS}[n]=\sqrt{\max(e_{RMS}[n],0)}.
+\]
+
+The attack/release coefficient is \(a=e^{-1/(\tau F_s)}\), selecting attack when instantaneous level/power exceeds its current envelope and release otherwise. The selected detector level is divided by the existing linear threshold before entering the unchanged soft-knee ratio computer. Using maximum-channel power (rather than averaging L/R) keeps the threshold calibration stable for hard-panned sources. RMS mode is a true RMS threshold: a sine's steady RMS is 3.0103 dB below its peak, so switching modes intentionally changes compression amount; users can compensate with the existing threshold control.
+
+The selector is appended after all existing parameter IDs. Existing sessions and built-in Clean preset retain Peak mode by default, and the MPC Sample 3+3 Q-Link assignment is unchanged.
+
 ## Realtime and numerical invariants
 
 - No heap allocation, mutex/condition-variable wait, file/network I/O, logging, or unbounded loops in the audio callback.
