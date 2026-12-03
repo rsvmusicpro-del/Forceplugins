@@ -25,7 +25,6 @@ assert "stratt::dsp::sumProducts(invertL,ilL,invertR,irL)" in src
 assert "stratt::dsp::sumProducts(invertL,ilR,invertR,irR)" in src
 assert "*samples[ch]=compressed;" in src
 assert "stratt::dsp::linearBlend(gated,compressed" not in src
-assert 'legacyCompMix.automatable = false;' in src
 assert "stratt::dsp::linearBlend(cleanTone,driveTone,mix)" in src
 assert "const bool toneCoefficientsChanged=!toneCoefficientsValid_ ||" in src
 assert "warmth!=toneWarmthCached_ || clarity!=toneClarityCached_;" in src
@@ -237,37 +236,92 @@ output_page=next(p for p in ui["pages"] if p["name"]=="Output")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
 assert all(sum(1 for page in ui["pages"] for control in page["controls"] if isinstance(control,dict) and control.get("param")==name)==1 for name in ("Output","Out Pan","Comp GR","Gate Hold"))
 assert not any(isinstance(control,dict) and control.get("param")=="Fader" for page in ui["pages"] for control in page["controls"])
-assert len(re.findall(r"addParam\(",src))==82
+assert len(re.findall(r"addParam\(",src))==70
 parameter_ids=[]
 for line in src.splitlines():
-    if "addParam(legacyInput)" in line:
-        parameter_ids.append("input")
-    elif "addParam(compGr)" in line:
+    if "addParam(compGr)" in line:
         parameter_ids.append("comp_gr")
-    elif "addParam(legacyCompMix)" in line:
-        parameter_ids.append("comp_mix")
     else:
-        match=re.search(r'addParam\(mpc::(?:float|log|bool|choice)Param\("([^"]+)"',line)
+        match=re.search(r'addParam\\(mpc::(?:float|log|bool|choice)Param\\("([^"]+)"',line)
         if match:
             parameter_ids.append(match.group(1))
 assert parameter_ids==[
-    "output","input","preamp","phase_l","phase_r","pan_l","pan_r","hp_freq","lp_freq",
-    "lf_freq","lf_gain","lm_freq","lm_gain","lm_q","hm_freq","hm_gain","hm_q","hf_freq",
-    "hf_gain","gate_thresh","gate_range","gate_attack","gate_release","comp_thresh",
-    "comp_ratio","comp_attack","comp_release","comp_makeup","drive","circuit_mix","out_pan",
-    "pt_lf_freq","pt_lf_boost","pt_lf_atten","pt_hf_freq","pt_hf_boost","pt_bandwidth",
-    "pt_hf_atten_freq","pt_hf_atten","console_fader","invert_lr","width","correlation",
-    "bass_mono","cs_hp_on","cs_hp_freq","cs_hp_order","cs_lp_on","cs_lp_freq","cs_lp_order",
-    "mono_compatibility","mono_threshold",
-    "eq_20","eq_31_5","eq_50","eq_80","eq_125","eq_200","eq_315","eq_500",
-    "eq_800","eq_1250","eq_2000","eq_3150","eq_5000","eq_8000","eq_12500","eq_20000","comp_gr","tone_warmth","tone_clarity","gate_hold","comp_mix","velvet_color","sampler_taste","imager_rotation","imager_center","imager_depth","imager_low_width","imager_mid_width","imager_high_width","stereo_doubler"
+    "output",
+    "preamp",
+    "phase_l",
+    "phase_r",
+    "pan_l",
+    "pan_r",
+    "hp_freq",
+    "lp_freq",
+    "gate_thresh",
+    "gate_range",
+    "gate_attack",
+    "gate_release",
+    "comp_thresh",
+    "comp_ratio",
+    "comp_attack",
+    "comp_release",
+    "comp_makeup",
+    "drive",
+    "circuit_mix",
+    "out_pan",
+    "pt_lf_freq",
+    "pt_lf_boost",
+    "pt_lf_atten",
+    "pt_hf_freq",
+    "pt_hf_boost",
+    "pt_bandwidth",
+    "pt_hf_atten_freq",
+    "pt_hf_atten",
+    "console_fader",
+    "invert_lr",
+    "width",
+    "correlation",
+    "bass_mono",
+    "cs_hp_on",
+    "cs_hp_freq",
+    "cs_hp_order",
+    "cs_lp_on",
+    "cs_lp_freq",
+    "cs_lp_order",
+    "mono_compatibility",
+    "mono_threshold",
+    "eq_20",
+    "eq_31_5",
+    "eq_50",
+    "eq_80",
+    "eq_125",
+    "eq_200",
+    "eq_315",
+    "eq_500",
+    "eq_800",
+    "eq_1250",
+    "eq_2000",
+    "eq_3150",
+    "eq_5000",
+    "eq_8000",
+    "eq_12500",
+    "eq_20000",
+    "comp_gr",
+    "tone_warmth",
+    "tone_clarity",
+    "gate_hold",
+    "velvet_color",
+    "sampler_taste",
+    "imager_rotation",
+    "imager_center",
+    "imager_depth",
+    "imager_low_width",
+    "imager_mid_width",
+    "imager_high_width",
+    "stereo_doubler"
 ], "Parameter IDs/order are a serialized host-state contract"
 programs=re.findall(r'addProgram\("([^"]+)",\s*\{([^}]*)\}\)',src)
 assert programs and all(len(values.split(","))==len(parameter_ids) for _,values in programs), "Preset values must match the parameter count"
 assert [name for name,_ in programs] == ["Clean"], "Only the requested neutral Clean built-in program may ship"
-assert [(x["parameter"],x["label"]) for x in manifest["knobs"]]==[(0,"Output"),(7,"HP Freq"),(8,"LP Freq")]
-assert src.index("addParam(legacyInput)") < src.index('addParam(mpc::floatParam("preamp"')
-assert [(x["parameter"],x["label"]) for x in manifest["shiftKnobs"]]==[(2,"Preamp"),(28,"Drive"),(29,"Circuit")]
+assert [(x["parameter"],x["label"]) for x in manifest["knobs"]]==[(0,"Output"),(6,"HP Freq"),(7,"LP Freq")]
+assert [(x["parameter"],x["label"]) for x in manifest["shiftKnobs"]]==[(1,"Preamp"),(17,"Drive"),(18,"Circuit")]
 
 assert "console.process(" in src and "kConsoleFader" in src
 assert "kDenormalFloor = 1.0e-30" in (root.parents[1]/"framework"/"dsp"/"airwindows_console7.h").read_text()
@@ -286,10 +340,6 @@ assert "conditionedL=ch_[0].inputDc.process(finiteClamp(l,-16,16,0))" in src
 assert "conditionedR=ch_[1].inputDc.process(finiteClamp(r,-16,16,0))" in src
 assert src.index("conditionedL=ch_[0].inputDc.process") < src.index("applyPolarity(conditionedL*pg,0,phaseTargetL)") < src.index("decodeMidSide(swapMid,swapSide,invertL,invertR)") < src.index("sumProducts(invertL,ilL,invertR,irL)") < src.index("console.process(pannedL,consoleFader)")
 assert 'floatParam("input_' not in src and "inGain" not in src and "kInput" not in src
-assert "kOutput=0, kLegacyInputSlot, kPreamp" in src
-assert 'mpc::floatParam("input","Unused",0.0f,0.0f,0.0f,"",0)' in src
-assert "legacyInput.automatable=false" in src and "addParam(legacyInput)" in src
-assert "get(kLegacyInputSlot)" not in src
 for stage in ["hp.process","lp.process","graphic[band].run","gateGain_","compGain_","circuit.process(","MPC_PLUGIN_ENTRY"]:
     assert stage in src, stage
 assert src.index("x=s.hp.process") < src.index("s.csHp.process") < src.index("s.csLp.process") < src.index("s.ptLowBoostState+=") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("float driven=clean;")
@@ -309,7 +359,6 @@ assert "gateHoldRemaining_=gateHoldSamples;" in src
 assert "if(gateHoldRemaining_>0) --gateHoldRemaining_;" in src
 assert "*samples[ch]=compressed;" in src
 assert "linearBlend(gated,compressed" not in src
-assert 'legacyCompMix.automatable = false;' in src
 assert "const float gateDetectAtk=coeff(1.0f,sr_), gateDetectRel=coeff(10.0f,sr_);" in src
 
 # Independent 6 dB soft-knee reference and monotonicity checks.
@@ -569,9 +618,9 @@ console_fader=next(x for x in ui["pages"][0]["controls"] if isinstance(x,dict) a
 assert console_fader["widget"]=="fader" and console_fader["polarity"]=="unipolar" and console_fader["overlay"]=="knob"
 assert 'mpc::floatParam("console_fader","Console Fader",0,1,0.772f,"",4)' in src
 # General continuous controls retain two-decimal value text.
-# The legacy comp_mix slot is intentionally non-automatable and parsed separately.
+# Continuous user-facing controls retain two-decimal value text.
 precision_ids = [
-    "output", "preamp", "lf_gain", "lm_gain", "hm_gain", "hf_gain",
+    "output", "preamp",
     "gate_thresh", "gate_range", "gate_attack", "gate_release", "comp_thresh", "comp_ratio",
     "comp_attack", "comp_release", "comp_makeup", "drive", "circuit_mix",
     "pt_lf_boost", "pt_lf_atten", "pt_hf_boost", "pt_bandwidth", "pt_hf_atten",
@@ -580,7 +629,6 @@ precision_ids = [
 for param_id in precision_ids:
     pattern = r'addParam\(mpc::floatParam\("' + re.escape(param_id) + r'"[^\n]*,2\)\);'
     assert re.search(pattern, src), f"{param_id} must retain continuous float mapping with two-decimal display precision"
-assert 'mpc::floatParam("comp_mix","Legacy Comp Mix",0,100,100,"%",2)' in src, "legacy comp_mix slot must preserve its serialized numeric mapping"
 # Stereo-image controls expose three-decimal readouts without quantizing host values.
 stereo_precision_ids = ["pan_l", "pan_r", "out_pan", "width", "correlation", "mono_threshold"]
 for param_id in stereo_precision_ids:
@@ -697,7 +745,7 @@ input_page=next(p for p in ui["pages"] if p["name"]=="Input")
 assert ui["qlinkGroups"]=="rows"
 assert [x["param"] for x in input_page["controls"] if isinstance(x,dict)]==["Preamp","Phase L","Phase R","Invert L-R","Pan L","Pan R","Console Fader"]
 assert not any(isinstance(x,dict) and x.get("param")=="Input" for x in input_page["controls"])
-assert "kInvertLR, kWidth, kCorrelation, kBassMono," in src and "kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,\n    kMonoCompatibility, kMonoThreshold," in src and "kGraphicEq01" in src and "kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kCount" in src
+assert "kInvertLR, kWidth, kCorrelation, kBassMono," in src and "kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,\n    kMonoCompatibility, kMonoThreshold," in src and "kGraphicEq01" in src and "kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold,  kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kCount" in src
 assert 'addParam(mpc::boolParam("invert_lr","Invert L-R",false))' in src
 assert 'addParam(mpc::floatParam("width","Width",0,200,100,"%",3))' in src
 assert 'addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",3))' in src
