@@ -401,6 +401,10 @@
           "param": "Sampler Taste",
           "widget": "knob"
         },
+        {
+          "param": "Tape",
+          "widget": "knob"
+        },
         "empty",
         "empty",
         "empty",
