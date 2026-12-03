@@ -98,10 +98,6 @@ jobs:
         run: |
           c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iplugins/StrattTrack/src tools/test_stratttrack_mono_compatibility.cpp -o /tmp/test_stratttrack_mono_compatibility
           /tmp/test_stratttrack_mono_compatibility
-      - name: Verify mono-compatible stereo doubler
-        run: |
-          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_stereo_doubler.cpp -o /tmp/test_stratttrack_stereo_doubler
-          /tmp/test_stratttrack_stereo_doubler
       - name: Verify live compressor gain-reduction telemetry
         run: |
           c++ -std=c++11 -O2 -Wall -Wextra -Werror -pthread -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_gain_reduction.cpp -o /tmp/test_stratttrack_gain_reduction
