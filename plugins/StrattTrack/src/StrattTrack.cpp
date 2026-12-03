@@ -44,7 +44,7 @@ enum P {
     kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,
     kMonoCompatibility, kMonoThreshold,
     kGraphicEq01, kGraphicEq02, kGraphicEq03, kGraphicEq04, kGraphicEq05, kGraphicEq06, kGraphicEq07, kGraphicEq08,
-    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCount
+    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kCount
 };
 static const float kGraphicEqFrequencies[16] = {250.0f,315.0f,400.0f,500.0f,630.0f,800.0f,1000.0f,1250.0f,1600.0f,2000.0f,2500.0f,3150.0f,4000.0f,5000.0f,6300.0f,8000.0f};
 // Preserve the existing per-band fractional-octave width profile; centre changes do not retune Q.
@@ -564,13 +564,15 @@ public:
         addParam(mpc::choiceParam("drive_model","Drive Model",{"Console","Tube","Klon","Mid OD","RAT","Fuzz"},0));
         addParam(mpc::floatParam("drive_bass_protect","Drive Bass",0,100,0,"%",2));
         addParam(mpc::choiceParam("sampler_model","Sampler Model",{"Classic","MPC60","SP1200","S950"},0));
+        // Peak remains the compatibility default; RMS is a selectable power-domain detector.
+        addParam(mpc::choiceParam("comp_detector","Comp Detector",{"Peak","RMS"},0));
         addProgram("Clean", {
             0, 0, 0, 0, -100, 100, 20, 22000, -80, 60, 1, 120,
             0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2,
             0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0,
             0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0,
-            0, 100, 0, 0, 0, 0, 100, 100, 100, 0, 0, 0, 0, 0
+            0, 100, 0, 0, 0, 0, 100, 100, 100, 0, 0, 0, 0, 0, 0
         });
         // Lookup data is immutable and built before the host can start process().
         buildCompressorTables();
@@ -609,7 +611,7 @@ public:
         monoDoublerMix_.snap(0.0f);
         imagerBandSafety_.snap(1.0f);
         imagerMidPower_=imagerNeutralSidePower_=imagerProcessedSidePower_=0.0f;
-        detector_=gateDetector_=0.0f; gateGain_=compGain_=1.0f; gateOpen_=true; gateHoldRemaining_=0;
+        detector_=compRmsDetector_=gateDetector_=0.0f; gateGain_=compGain_=1.0f; gateOpen_=true; gateHoldRemaining_=0;
         compGainOut_.store(1.0f,std::memory_order_relaxed);
         // Host state can be restored before prepare/reset. Never seed a smoother
         // with NaN/Inf: one invalid initial value would otherwise poison it forever.
@@ -621,6 +623,7 @@ public:
         gateRangeDb_.snap(finiteClamp(get(kGateRange),0,80,60));
         compThreshDb_.snap(finiteClamp(get(kCompThresh),-40,0,0));
         compRatio_.snap(finiteClamp(get(kCompRatio),1,20,2));
+        compDetectorMode_.snap(finiteClamp(static_cast<float>(getInt(kCompDetector)),0,1,0));
         compMakeupDb_.snap(finiteClamp(get(kCompMakeup),0,24,0));
         drive_.snap(finiteClamp(get(kDrive),0,100,0)*0.01f);
         driveModel_.snap(finiteClamp(static_cast<float>(getInt(kDriveModel)),0,5,0));
@@ -760,6 +763,7 @@ public:
             const float gateFloor=db(-gateRangeDb_.next(finiteClamp(get(kGateRange),0,80,60),filterSmooth));
             const float compThreshold=db(compThreshDb_.next(finiteClamp(get(kCompThresh),-40,0,0),filterSmooth));
             const float ratio=compRatio_.next(finiteClamp(get(kCompRatio),1,20,2),filterSmooth);
+            const float compDetectorMode=compDetectorMode_.next(finiteClamp(static_cast<float>(getInt(kCompDetector)),0,1,0),filterSmooth);
             const float makeup=db(compMakeupDb_.next(finiteClamp(get(kCompMakeup),0,24,0),filterSmooth));
             const float drive=drive_.next(finiteClamp(get(kDrive)*0.01f,0,1,0),filterSmooth);
             const float driveModel=driveModel_.next(finiteClamp(static_cast<float>(getInt(kDriveModel)),0,5,0),filterSmooth);
@@ -1035,10 +1039,21 @@ public:
             // One linked-stereo dynamics detector/gain computer: both channels
             // receive exactly the same gain reduction and gate envelope.
             // Gate and compressor detectors follow the actual post-filter / post-EQ programme signal.
-            const float peak=std::fmax(std::fabs(*samples[0]),std::fabs(*samples[1]));
-            const float envCoef=peak>detector_?compAtk:compRel;
-            detector_=envCoef*detector_+(1.0f-envCoef)*peak;
-            const float over=detector_/std::fmax(compThreshold,1.0e-9f);
+            const float compL=finiteClamp(std::fabs(*samples[0]),0.0f,16.0f,0.0f);
+            const float compR=finiteClamp(std::fabs(*samples[1]),0.0f,16.0f,0.0f);
+            const float peak=std::fmax(compL,compR);
+            const float peakCoef=peak>detector_?compAtk:compRel;
+            detector_=peakCoef*detector_+(1.0f-peakCoef)*peak;
+            // Keep a parallel stereo-linked power envelope available so Peak/RMS
+            // mode automation never has to reset or abruptly re-prime detector state.
+            // Max-channel power preserves threshold calibration for hard-panned sources.
+            const float instantPower=std::fmax(compL*compL,compR*compR);
+            const float rmsCoef=instantPower>compRmsDetector_?compAtk:compRel;
+            compRmsDetector_=stratt::dsp::flushDenormal(
+                rmsCoef*compRmsDetector_+(1.0f-rmsCoef)*instantPower);
+            const float detectorLevel=compDetectorMode>=0.5f
+                ?std::sqrt(std::fmax(compRmsDetector_,0.0f)):detector_;
+            const float over=detectorLevel/std::fmax(compThreshold,1.0e-9f);
             // Soft-knee compressor law from the precomputed amplitude-domain transfer table.
             // The fourth-power grid resolves the knee accurately and keeps the
             // ratio law valid up to 8,388,608x threshold (about +138.5 dB).
@@ -1245,7 +1260,7 @@ private:
     std::thread meterThread_;
     Smooth output_,preamp_,circuitMix_,consoleFader_;
     Smooth csHpEnable_,csHpFreq_,csLpEnable_,csLpFreq_,csHpOrderFade_,csLpOrderFade_;
-    Smooth gateThreshDb_,gateRangeDb_,compThreshDb_,compRatio_,compMakeupDb_,drive_,driveModel_,driveBassProtect_,samplerModel_;
+    Smooth gateThreshDb_,gateRangeDb_,compThreshDb_,compRatio_,compDetectorMode_,compMakeupDb_,drive_,driveModel_,driveBassProtect_,samplerModel_;
     Smooth panL_,panR_,outPan_;
     float phaseGain_[2]={1.0f,1.0f}, phaseTarget_[2]={1.0f,1.0f}, phasePrevious_[2]={0.0f,0.0f};
     bool phaseHasPrevious_[2]={false,false};
@@ -1271,7 +1286,7 @@ private:
     Smooth graphicEqGain_[16];
     Smooth ptLowFreq_,ptLowBoost_,ptLowAtten_,ptHighFreq_,ptHighBoost_,ptBandwidth_,ptHighAttenFreq_,ptHighAtten_;
     // Linked dynamics state is separate from per-channel filter/colour state.
-    float detector_=0.0f, gateDetector_=0.0f, gateGain_=1.0f, compGain_=1.0f;
+    float detector_=0.0f, compRmsDetector_=0.0f, gateDetector_=0.0f, gateGain_=1.0f, compGain_=1.0f;
     int gateHoldRemaining_=0;
     bool gateOpen_=true;
     float compReductionCurveDb_[kCompCurveIntervals+1]{};
