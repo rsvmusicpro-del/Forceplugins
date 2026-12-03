@@ -1,3 +1,10 @@
+## StrattTrack 1.9.36 — Input DC conditioning
+
+- Added independent 2 Hz DC blockers before Preamp on both input channels.
+- Prevents converter/input DC offset from being amplified into the Console7 nonlinear input stage.
+- Preserves 20 Hz bass response within 0.1 dB; no added latency, controls, preset changes or parameter remapping.
+- Added sample-rate, DC rejection, passband, invalid-sample and reset regression coverage.
+
 ## StrattTrack 1.9.32 — block-rate Cleansweep parameter snapshots
 
 - Read the HP and LP enable parameters once per 64-frame control chunk instead of performing two atomic reads for every audio sample.
