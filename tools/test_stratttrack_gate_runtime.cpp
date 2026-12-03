@@ -138,7 +138,7 @@ void checkRmsThresholdCalibration()
     double phase = 0.0;
     // Peak crosses -24 dBFS, but RMS remains below its close threshold: an RMS gate must stay closed.
     const RmsPair measured =
-        renderSegment(reference, gated, 48000, 0.05f, phase, 24000, 48000);
+        renderSegment(reference, gated, 96000, 0.05f, phase, 72000, 96000);
     const double measuredGain = gainRatio(measured);
     if (!std::isfinite(measuredGain) || measuredGain > 0.03) {
         std::fprintf(stderr, "gate RMS threshold calibration mismatch: gain %.4f\n", measuredGain);
