@@ -59,7 +59,8 @@ assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWid
 assert "const float lowSide=sideLowpass_.run(shapedSide);" in src
 assert "const float midSide=sideMidpass_.run(residualSide);" in src
 assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;" in src
-assert "stratt::dsp::decodeMidSide(imageMid*centerGain,bandShapedSide,xL,xR);" in src
+assert "stratt::dsp::imagerBandSafetyGain(" in src and "imagerProcessedSidePower_" in src
+assert "stratt::dsp::decodeMidSide(safetyMid,bandShapedSide*bandSafety,xL,xR);" in src
 assert "const float safeWidth=width<=1.0f?width:" in src
 assert "width,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f" in src
 assert "widthPowerL_+=widthCovarianceAlpha*(xL*xL-widthPowerL_)" in src
@@ -700,9 +701,9 @@ assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWid
 assert "const float lowSide=sideLowpass_.run(shapedSide);" in src
 assert "const float midSide=sideMidpass_.run(residualSide);" in src
 assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;" in src
-assert "stratt::dsp::decodeMidSide(imageMid*centerGain,bandShapedSide,xL,xR);" in src
+assert "stratt::dsp::decodeMidSide(safetyMid,bandShapedSide*bandSafety,xL,xR);" in src
 assert "bassMonoSideHp_.pass(sr_,bassFreq,true);" in src
-assert "stratt::dsp::decodeMidSide(imageMid*centerGain,bandShapedSide,xL,xR);" in src
+assert "stratt::dsp::decodeMidSide(safetyMid,bandShapedSide*bandSafety,xL,xR);" in src
 assert [x["param"] for x in next(p for p in ui["pages"] if p["name"]=="Output")["controls"] if isinstance(x,dict)]==["Output","Out Pan"]
 
 # Independent mid/side invariants: decode round-trip and mono fold-down.
@@ -722,7 +723,7 @@ assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWid
 assert "const float lowSide=sideLowpass_.run(shapedSide);" in src
 assert "const float midSide=sideMidpass_.run(residualSide);" in src
 assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;" in src
-assert "stratt::dsp::decodeMidSide(imageMid*centerGain,bandShapedSide,xL,xR);" in src
+assert "stratt::dsp::decodeMidSide(safetyMid,bandShapedSide*bandSafety,xL,xR);" in src
 
 # Invert L-R is an M/S Side sign transition: Mid remains exactly invariant.
 assert "const float swapMid=0.5f*(phaseL+phaseR);" in src
@@ -904,7 +905,7 @@ assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWid
 assert "const float lowSide=sideLowpass_.run(shapedSide);" in src
 assert "const float midSide=sideMidpass_.run(residualSide);" in src
 assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;" in src
-assert "stratt::dsp::decodeMidSide(imageMid*centerGain,bandShapedSide,xL,xR);" in src
+assert "stratt::dsp::decodeMidSide(safetyMid,bandShapedSide*bandSafety,xL,xR);" in src
 mono_helper=(root/"src"/"mono_compatibility.h").read_text()
 assert "if (mode >= 1.5f) return 0.0f;" in mono_helper
 assert "correlation <= -threshold" in mono_helper
