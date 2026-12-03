@@ -131,7 +131,10 @@ assert 'addParam(mpc::choiceParam("comp_detector","Comp Detector",{"Peak","RMS"}
 assert "compDetectorMode_.snap(finiteClamp(static_cast<float>(getInt(kCompDetector)),0,1,0));" in src
 assert "const float instantPower=std::fmax(compL*compL,compR*compR);" in src
 assert "std::sqrt(std::fmax(compRmsDetector_,0.0f))" in src
-assert "detector_=compRmsDetector_=gateDetector_=0.0f;" in src
+assert "detector_=compRmsDetector_=compRmsEnvelope_=gateDetector_=0.0f;" in src
+assert "const float compRmsPowerCoef=coeff(10.0f,sr_);" in src
+assert "compRmsDetector_+compRmsPowerCoef*(instantPower-compRmsDetector_)" in src
+assert "compRmsEnvelope_=stratt::dsp::flushDenormal(" in src
 
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
@@ -456,7 +459,7 @@ assert "drive_.next(finiteClamp(get(kDrive)" in src
 assert "gateThreshDb_.snap(finiteClamp(get(kGateThresh)" in src
 assert "compRatio_.snap(finiteClamp(get(kCompRatio)" in src
 assert "const float filterSmooth=1.0f-std::exp(-static_cast<float>(blockFrames)/(0.010f*" in src
-assert "float detector_=0.0f, compRmsDetector_=0.0f, gateDetector_=0.0f, gateGain_=1.0f, compGain_=1.0f;" in src  # independent linked envelopes
+assert "float detector_=0.0f, compRmsDetector_=0.0f, compRmsEnvelope_=0.0f, gateDetector_=0.0f, gateGain_=1.0f, compGain_=1.0f;" in src  # independent linked envelopes
 assert "const float gateDetectCoef=gateInstantPower>gateDetector_?gateDetectAtk:gateDetectRel;" in src
 assert "gateDetector_=stratt::dsp::flushDenormal(gateDetectCoef*gateDetector_+" in src
 assert "const float gateInstantPower=std::fmax(gateL*gateL,gateR*gateR);" in src
