@@ -117,8 +117,8 @@ assert "0.055*d*base*base" in circuit
 assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.44"
-assert "x.version=1944;" in src, "Host PluginInfo version must match manifest 1.9.44"
+assert manifest["version"]=="1.9.45"
+assert "x.version=1945;" in src, "Host PluginInfo version must match manifest 1.9.44"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -223,7 +223,7 @@ assert "z1=z2=0.0f;" in src and "active=false;" in src and "active=true;" in src
 assert "if(!active) return std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1944;" in src
+assert "x.version=1945;" in src
 assert len(ui["pages"])==8  # eight functional pages requested
 output_page=next(p for p in ui["pages"] if p["name"]=="Output")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Output","Out Pan"]
@@ -467,7 +467,7 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192200.0):
         assert 0.0 < alpha < 1.0
         assert cutoff < 0.5 * sample_rate
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
-assert "x.version=1944;" in src
+assert "x.version=1945;" in src
 assert "stratt::dsp::TubeColour tubeColour;" in src and "tubeColour.reset();" in src
 assert "const float linearReference=hasPreviousTubeInput?0.5f*(x+previous/tubeDrive):x;" in src
 assert "Circuit Mix -> fixed ADAA valve stage -> output balance" not in src
@@ -765,7 +765,7 @@ for sr in (44100,48000,96000):
     for _ in range(round(0.001*sr)):
         gain += alpha*(-1.0-gain)
     assert abs(gain-(-1.0+2.0*math.exp(-1.0)))<0.002
-assert "x.version=1944;" in src
+assert "x.version=1945;" in src
 assert "phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));" in src
 assert "phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);" in src
 assert "phaseWait_[channel]>=phaseWaitLimit_" in src
@@ -1001,7 +1001,7 @@ assert "Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_;" in src
 assert src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert src.index("ch_[c].toneWarmthLow.shelf") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)")
 assert all(len(values.split(","))==81 for _,values in programs)
-assert "x.version=1944;" in src
+assert "x.version=1945;" in src
 assert "At 0% both paths are exactly neutral" in readme
 # Independent centre-gain targets for the RBJ peaking sections.
 for amount in (0.0,0.25,0.5,1.0):
@@ -1193,7 +1193,8 @@ signal_stages = [
     "const float bassMid=0.5f*(xL+xR);",
     "const float rho=stratt::dsp::normalizedCorrelation(",
     "stratt::dsp::monoCompatibilityTarget(",
-    "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;",
+    "const float generatedDoublerSide=stereoDoubler_.process(imageMid)*doublerMix;",
+    "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide;",
     "x=s.hp.process(x); x=s.lp.process(x);",
     "float csHpWet=s.csHp.process(x);",
     "s.ptLowBoostState+=ptLowBoostAlpha",
@@ -1217,10 +1218,29 @@ signal_stage_positions = [src.index(stage) for stage in signal_stages]
 assert signal_stage_positions == sorted(signal_stage_positions), (
     "StrattTrack DSP signal order changed: Preamp -> Phase -> Invert L-R -> "
     "Console Fader -> Pan -> Bass Mono -> Correlation -> Mono Compatibility -> "
-    "Width -> HP/LP -> Cleansweep -> Pultec -> Graphic EQ -> Gate -> Comp -> "
+    "Stereo Doubler -> Width -> HP/LP -> Cleansweep -> Pultec -> Graphic EQ -> Gate -> Comp -> "
     "Drive -> Warmth -> Clarity -> Circuit Mix -> Out Pan -> Output"
 )
 print("StrattTrack requested end-to-end DSP signal order checks OK")
+
+# The mono doubler is a final appended parameter and its UI switch leads the Imager page.
+assert "kImagerHighWidth, kStereoDoubler, kCount" in src
+assert 'addParam(mpc::boolParam("stereo_doubler","Stereo Doubler",false));' in src
+assert ui["pages"][1]["name"]=="Imager"
+assert ui["pages"][1]["controls"][0]=={"param":"Stereo Doubler","widget":"switch"}
+assert 'const bool monoInputBus=ctx.numInputs<2 || ctx.inputs==nullptr || ctx.inputs[1]==nullptr;' in src
+assert 'const float r=monoInputBus?l:' in src
+assert 'channelBalance>0.98f && fullBandRho>0.999f' in src
+assert 'monoDoublerMix_.next(doublerTarget,doublerCoefficient)' in src
+assert 'const float generatedDoublerSide=stereoDoubler_.process(imageMid)*doublerMix;' in src
+assert 'imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide' in src
+assert 'stereoDoubler_.prepare(sr_);' in src and 'stereoDoubler_.reset();' in src
+doubler_header=(root/"src"/"stereo_doubler.h").read_text()
+assert 'BiquadCoeffs::allpass(sr, 240.0f' in doubler_header
+assert 'BiquadCoeffs::allpass(sr, 1100.0f' in doubler_header
+assert 'BiquadCoeffs::allpass(sr, 4300.0f' in doubler_header
+assert 'BiquadCoeffs::highpass(sr, 140.0f' in doubler_header
+assert 'return std::isfinite(side) ? side : 0.0f;' in doubler_header
 
 # Velvet: colour only the nonlinear residual, not the clean programme path.
 velvet_header=(root/"src"/"velvet_colour.h").read_text()
@@ -1233,8 +1253,8 @@ assert "residualLowpass_+lowpassAlpha*(dc-residualLowpass_)" in velvet_header
 assert "return std::isfinite(output)?output:input;" in velvet_header
 assert "return x+(velvetLowpass-x)*(0.48f*amount);" not in src
 assert "velvetCircuit.process(x,0.28f*amount)" not in src
-assert manifest["version"]=="1.9.44"
-assert "x.version=1944;" in src
+assert manifest["version"]=="1.9.45"
+assert "x.version=1945;" in src
 for sample_rate in (44100.0,48000.0,96000.0,192000.0):
     cutoff=min(13500.0,0.45*sample_rate)
     d=1.0-math.cos(2.0*math.pi*cutoff/sample_rate)
