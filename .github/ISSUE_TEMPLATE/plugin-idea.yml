@@ -1,0 +1,44 @@
+name: Plugin idea
+description: Describe a new feature, plugin, sound engine, effect, UI change or improvement for Forceplugins.
+title: "[IDEA] "
+labels: ["idea", "agent-ready"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Submit an idea in plain language. The Forceplugins Builder agent can analyze it, propose a plan, implement it on a branch, run tests and open a pull request. It cannot merge or install anything on hardware.
+  - type: input
+    id: plugin
+    attributes:
+      label: Plugin(s)
+      description: Name the plugin, or write "new plugin" / "all plugins".
+      placeholder: StrattTrack, StrattPultek, new plugin, all plugins
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What do you want?
+      description: Explain the idea in your own words. Include sound, controls or workflow examples if useful.
+      placeholder: I want the plugin to...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      description: What should the user hear, see or be able to do when it is finished?
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints and references
+      description: Optional references, preferred behavior, performance limits, compatibility concerns or things that must not change.
+  - type: checkboxes
+    id: authorization
+    attributes:
+      label: Authorization
+      options:
+        - label: I authorize the agent to analyze, implement, test, commit on a task branch and open a pull request. I understand that merging, releasing and hardware installation still require my approval.
+          required: true
