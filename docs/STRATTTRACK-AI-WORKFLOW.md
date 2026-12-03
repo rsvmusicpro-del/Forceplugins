@@ -36,3 +36,8 @@ ChatGPT/coordinator owns scope, task decomposition, integration and final verifi
 - Branch rules, required status checks, Actions policy, Copilot access, Agentic Workflow engine credentials and secret/environment configuration are repository/account settings. They cannot be established by adding files alone and must be checked in GitHub settings.
 - The current CI workflow builds and packages artifacts but does not deploy them to hardware.
 - Agentic workflows are non-deterministic. Treat their output as untrusted code; CI and human review remain mandatory.
+
+
+## Validation baseline and hardware gate
+
+The reproducible CI/DSP snapshot for StrattTrack 1.9.42, including the successful workflow run, stereo reference metrics, independently inspected package checksum/ELF architecture and the outstanding physical-device CPU benchmark, is recorded in [STRATTTRACK-VALIDATION-BASELINE-1.9.42.md](STRATTTRACK-VALIDATION-BASELINE-1.9.42.md). Preserve it as the pre-change comparison point; do not treat host simulation as an AKAI Force CPU or compatibility certification.
