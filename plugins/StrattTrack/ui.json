@@ -374,7 +374,10 @@
           "param": "Velvet",
           "widget": "knob"
         },
-        "empty",
+        {
+          "param": "Sampler Taste",
+          "widget": "knob"
+        },
         "empty",
         "empty",
         "empty",

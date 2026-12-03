@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: MIT
 // Signal flow: preamp -> L/R polarity -> M/S invert -> Console7 fader -> dual input pan ->
 // Bass Mono -> Correlation -> Mono Compatibility -> Width -> HP/LP -> Cleansweep -> Pultec -> graphic EQ ->
-// gate -> compressor -> Drive -> Warmth -> Clarity -> Circuit Mix (including its legacy valve voicing) -> Velvet -> Out Pan -> Output.
+// gate -> compressor -> Drive -> Warmth -> Clarity -> Circuit Mix -> Sampler Taste -> Valve -> Velvet -> Out Pan -> Output.
 //
 // All clean stages use linear gain and stable cookbook biquads. The Drive/Circuit
-// control affects only its parallel colour path; the fixed valve voicing
-// remains parameter-free and is implemented internally by Circuit Mix.
+// control affects only its parallel colour path; the fixed Valve remains
+// parameter-free and follows the optional Sampler Taste stage.
 // No allocation, locks, I/O or per-sample transcendental functions occur in process().
 
 #include "mpc_plugin.h"
@@ -14,6 +14,7 @@
 #include "cleansweep_cascade.h"
 #include "circuit_adaa.h"
 #include "velvet_colour.h"
+#include "sampler_taste.h"
 #include "tube_colour.h"
 #include "mono_compatibility.h"
 #include "input_conditioning.h"
@@ -43,7 +44,7 @@ enum P {
     kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,
     kMonoCompatibility, kMonoThreshold,
     kGraphicEq01, kGraphicEq02, kGraphicEq03, kGraphicEq04, kGraphicEq05, kGraphicEq06, kGraphicEq07, kGraphicEq08,
-    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kCount
+    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kCount
 };
 static const float kGraphicEqFrequencies[16] = {20.0f,31.5f,50.0f,80.0f,125.0f,200.0f,315.0f,500.0f,800.0f,1250.0f,2000.0f,3150.0f,5000.0f,8000.0f,12500.0f,20000.0f};
 // Local fractional-octave widths derived from geometric midpoints between adjacent centres.
@@ -365,6 +366,7 @@ struct Channel {
     stratt::dsp::Console7Channel console;
     stratt::dsp::CircuitAdaa circuit;
     stratt::dsp::VelvetColour velvet;
+    stratt::dsp::SamplerTaste samplerTaste;
     stratt::dsp::CleansweepButterworth csHp{stratt::dsp::CleansweepButterworth::Mode::Highpass};
     stratt::dsp::CleansweepButterworth csHpOld{stratt::dsp::CleansweepButterworth::Mode::Highpass};
     stratt::dsp::CleansweepButterworth csLp{stratt::dsp::CleansweepButterworth::Mode::Lowpass};
@@ -373,7 +375,7 @@ struct Channel {
     float previousTubeInput=0.0f;
     bool hasPreviousTubeInput=false;
     stratt::dsp::TubeColour tubeColour;
-    void reset(){inputDc.reset();console.reset();circuit.reset();velvet.reset();hp.reset();lp.reset();csHp.reset();csHpOld.reset();csLp.reset();csLpOld.reset();for(int i=0;i<16;++i) graphic[i].reset();
+    void reset(){inputDc.reset();console.reset();circuit.reset();velvet.reset();samplerTaste.reset();hp.reset();lp.reset();csHp.reset();csHpOld.reset();csLp.reset();csLpOld.reset();for(int i=0;i<16;++i) graphic[i].reset();
         ptHighBoost.reset();ptLfInteraction.reset();
         toneWarmthLow.reset();toneWarmthHigh.reset();toneClarityLow.reset();toneClarityPresence.reset();
         driveToneWarmthLow.reset();driveToneWarmthHigh.reset();driveToneClarityLow.reset();driveToneClarityPresence.reset();
@@ -533,8 +535,10 @@ public:
         addParam(mpc::floatParam("comp_mix","Comp Mix",0,100,100,"%",2));
         // Appended Airwindows-inspired subtle warm/shaded colour; zero is a true bypass.
         addParam(mpc::floatParam("velvet_color","Velvet",0,100,0,"%",2));
-        addProgram("Clean", {0, 0, 0, 0, 0, -100, 100, 20, 22000, 100, 0, 400, 0, 1, 2500, 0, 1, 12000, 0, -80, 60, 1, 120, 0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100, 0});
-        addProgram("Vocal", {0, 0, 0, 0, 0, -100, 100, 80, 18000, 120, 1, 350, -2, 1.2f, 3200, 2, 1.1f, 12000, 1, -45, 35, 1, 100, -18, 3, 8, 90, 2, 12, 25, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100, 0});
+        // Appended vintage-sampler texture control; default zero preserves legacy audio.
+        addParam(mpc::floatParam("sampler_taste","Sampler Taste",0,100,0,"%",2));
+        addProgram("Clean", {0, 0, 0, 0, 0, -100, 100, 20, 22000, 100, 0, 400, 0, 1, 2500, 0, 1, 12000, 0, -80, 60, 1, 120, 0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100, 0});
+        addProgram("Vocal", {0, 0, 0, 0, 0, -100, 100, 80, 18000, 120, 1, 350, -2, 1.2f, 3200, 2, 1.1f, 12000, 1, -45, 35, 1, 100, -18, 3, 8, 90, 2, 12, 25, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100, 0, 0});
     }
     // Host-facing text formatter; called by the UI, not the real-time audio callback.
     bool formatValue(int index,float plainValue,std::string& out) override {
@@ -551,7 +555,7 @@ public:
         velvetHfAlpha_=nyquistSafeLowpassAlpha(sr_,13500.0f);
         phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));
         phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);
-        for(auto &c:ch_) { c.inputDc.prepare(sr_,2.0); c.console.prepare(sr_); }
+        for(auto &c:ch_) { c.inputDc.prepare(sr_,2.0); c.console.prepare(sr_); c.samplerTaste.prepare(sr_); }
         reset();
         // Host/effect pointers are assigned by createEffect() before prepare().
         // Start the meter worker here, never from the real-time process callback.
@@ -605,6 +609,7 @@ public:
         toneWarmth_.snap(finiteClamp(get(kToneWarmth),0,100,0)*0.01f);
         toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f);
         velvetColor_.snap(finiteClamp(get(kVelvetColor),0,100,0)*0.01f);
+        samplerTaste_.snap(finiteClamp(get(kSamplerTaste),0,100,0)*0.01f);
         toneCoefficientsValid_=false;
         clarityDynamics_.prepare(sr_);
         monoSafety_.snap(1.0f);
@@ -645,6 +650,7 @@ public:
         // controls shape the audible gain envelope independently.
         const float gateDetectAtk=coeff(1.0f,sr_), gateDetectRel=coeff(10.0f,sr_);
         const float cmix=finiteClamp(get(kCircuitMix)*0.01f,0,1,0);
+        const float samplerTasteTarget=finiteClamp(get(kSamplerTaste),0,100,0)*0.01f;
 
         const bool phaseTargetL=getBool(kPhaseL), phaseTargetR=getBool(kPhaseR);
         const float hpTarget=finiteClamp(get(kHpFreq),20,1000,20);
@@ -972,11 +978,12 @@ public:
             // Adaptive Clarity is stereo-linked: the louder 3.2 kHz band controls
             // equal attenuation in both channels, preventing image movement.
             clarityDynamics_.process(*samples[0],*samples[1],clarity);
+            const float samplerTaste=samplerTaste_.next(samplerTasteTarget,sampleSmooth);
             for(int ch=0;ch<2;++ch) {
-                // Circuit Mix includes the legacy fixed, low-level ADAA valve
-                // voicing as its final internal substage. This preserves the
-                // established transfer without adding a separate processor
-                // after the requested Circuit Mix -> Out Pan -> Output chain.
+                *samples[ch]=ch_[ch].samplerTaste.process(*samples[ch],samplerTaste);
+                // The permanent low-level ADAA Valve follows Sampler Taste. Its transfer
+                // remains unchanged; this insertion only adds the optional
+                // converter-style colour immediately ahead of that stage.
                 *samples[ch]=ch_[ch].tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_);
                 *samples[ch]=ch_[ch].velvetStage(*samples[ch],velvetColor,velvetHfAlpha_,valveDcCoef_);
             }
@@ -1090,7 +1097,7 @@ private:
     bool phaseFallback_[2]={false,false};
     Smooth invertLR_,width_,correlation_,bassMonoFreq_;
     Smooth monoCompatibility_,monoThreshold_,monoSafety_,correlationSafety_;
-    Smooth toneWarmth_,toneClarity_,velvetColor_;
+    Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_;
     stratt::dsp::ClarityDynamics clarityDynamics_;
     float toneWarmthCached_=0.0f,toneClarityCached_=0.0f;
     bool toneCoefficientsValid_=false;

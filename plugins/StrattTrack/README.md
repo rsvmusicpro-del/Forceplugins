@@ -366,3 +366,8 @@ Full Mono Compatibility attenuates the Side component at the Imager stage and ag
 The Drive/Circuit ADAA retains the same rational transfer, input/Drive trajectory, adaptive five-point Gauss–Legendre integrator and maximum recursion depth. Its relative refinement threshold is relaxed from 1e-9 to 1e-7 after independent full-range Simpson comparisons showed the tested automation ramps remain within 2e-6 absolute error (worst observed error below 3e-7). This avoids unnecessary recursive subdivisions on already-converged intervals, reducing quadrature work on the deterministic full-range automation sweep without changing the steady-Drive analytic ADAA, control smoothing, parameters, presets, latency or signal flow. The hard worst-case evaluation budget remains 310 transfer evaluations per channel for a zero-crossing interval.
 
 Validation target: StrattTrack 1.9.22.
+
+
+## Sampler Taste
+
+The optional Sampler Taste control adds a restrained vintage sampler-converter character before the permanent Valve stage: progressively coarser 16-to-12-bit quantization, gentle 14.5 kHz reconstruction shading and low-order asymmetric warmth. It is fully off by default; 0% is a transparent bypass. The control is deliberately subtle at low settings and can be pushed for more obvious 1990s-style grain. This is an original digital colour model, not an exact emulation of a named sampler.
