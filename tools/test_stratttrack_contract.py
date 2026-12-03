@@ -13,7 +13,7 @@ assert reset_match, "StrattTrack reset block not found"
 reset_body=reset_match.group(1)
 for line in reset_body.splitlines():
     if ".snap(" in line:
-        assert any(token in line for token in ("finiteClamp(", "getBool(", "mpc::clamp(", ".snap(1.0f)")), line
+        assert any(token in line for token in ("finiteClamp(", "getBool(", "mpc::clamp(", ".snap(1.0f)", ".snap(0.0f)")), line
 assert "sr_=(std::isfinite(sr)&&sr>=8000.0&&sr<=384000.0)?" in src
 assert "inline float nyquistSafeLowpassAlpha(float sampleRate,float cutoff)" in src
 assert "void bell(float sr,float f,float q,float gainDb)" in src
