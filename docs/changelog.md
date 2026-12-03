@@ -1,3 +1,10 @@
+## StrattTrack 1.9.51 — magnetic Tape coloration
+
+- Add a zero-default, smoothed Tape control immediately after Sampler Taste and before Valve.
+- Implement original low-CPU rational soft saturation, bounded magnetic-memory feedback, playback-head high-frequency shading and a restrained low-frequency head bump.
+- Append the parameter to preserve all prior IDs and indices; expose it on the Colour page.
+- Document tape-machine references, magnetic recording principles, equations, licence boundaries and the future DSP roadmap in `docs/stratttrack-tape-dsp.md`.
+
 ## StrattTrack 1.9.50 — obsolete EQ and parameter cleanup
 
 - Remove the obsolete four-band EQ parameter definitions and all unused parameter slots (`input`, the ten EQ parameters and `comp_mix`).
