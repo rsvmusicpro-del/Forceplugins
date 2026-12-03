@@ -96,7 +96,26 @@ The agent:
 
 Do not use a generic workflow with a privileged token to execute arbitrary issue text. The coding agent should run in GitHub's supported agent environment with least-privilege repository access.
 
-## 5. Proactive bug detection
+## 5. Automatic GitHub Actions workflow conflict repair
+
+Agents are authorized to resolve workflow-source conflicts and repair clear CI workflow defects automatically on their own task branches. This includes YAML syntax/schema/expression errors, branch and path filters, job dependencies, matrices, setup steps, working directories, action wiring, artifact paths and incorrect trigger conditions.
+
+### Required repair procedure
+
+1. Inspect both sides of any workflow merge conflict, the base branch, related workflows, the affected PR and the actual Actions logs/check annotations.
+2. Identify whether the failure is a workflow-definition problem or a genuine plugin build/test/runtime failure. Do not disguise code failures as workflow failures.
+3. Reconcile both sides' intended behavior. Preserve all relevant build, DSP, contract, simulator, validation, packaging and artifact checks; do not simply choose ours/theirs or remove a job.
+4. Make the smallest safe repair on the agent task branch.
+5. Validate YAML and Actions structure using tools available in the repository/environment (for example actionlint or an equivalent validator when installed); run relevant local checks and inspect the diff.
+6. Confirm the repair with a fresh GitHub Actions run. If that is not available, mark it as prepared but unverified and explain why.
+
+### Security and approval boundary
+
+Agents must preserve least-privilege workflow permissions and existing security gates. They must not make checks pass by disabling tests, weakening assertions, removing required checks, suppressing errors, exposing secrets, or granting broad write permissions. Changes involving secrets, repository settings, branch protection, environment approvals, security permissions, or release/deployment policy require explicit owner approval and are not autonomous. Resolving a workflow-file conflict does not authorize merging the PR.
+
+Every PR that changes workflows must include a **Workflow repair** section: original conflict/failure, root cause, resolution, checks/security gates preserved, validation performed and remaining uncertainty.
+
+## 6. Proactive bug detection
 
 Bug detection is part of every autonomous task, not a separate optional feature. The agent should review the affected code before editing and inspect changed paths again before opening the PR. A dedicated audit request triggers a systematic review of the requested scope.
 
@@ -123,7 +142,7 @@ Do not label style preferences, speculative concerns or missing tests as confirm
 
 Every PR must include a **Bug review** section stating what was inspected, findings or no findings within scope, severity/confidence, tests/reproduction evidence, fixes and remaining risks. "No bugs found" only applies to the inspected scope; never claim the whole repository is bug-free.
 
-## 6. Validation contract
+## 7. Validation contract
 
 The root `AGENTS.md` and the plugin's own workflow define the required checks. Depending on the affected plugin, the PR evidence should include:
 - native, ARM32 and ARM64 build;
@@ -137,7 +156,7 @@ For StrattTrack, also follow the full command matrix in `.github/copilot-instruc
 
 CI must run for the PR's actual base branch. Review existing workflow branch filters when adding a plugin or changing integration strategy; do not assume a workflow configured only for `main` will run on a feature-branch PR.
 
-## 7. Supervised approval gates
+## 8. Supervised approval gates
 
 | Action | Agent may do it? |
 |---|---|
@@ -156,11 +175,12 @@ CI must run for the PR's actual base branch. Review existing workflow branch fil
 
 A clean CI run is evidence, not approval to merge or deploy.
 
-## 8. Required PR report
+## 9. Required PR report
 
 Every agent PR should include:
 - user idea and acceptance criteria;
 - **Bug review**: inspected scope, confirmed/suspected findings, severity/confidence, reproduction evidence, regression tests and unresolved risks;
+- **Workflow repair** (when workflow files change): original failure/conflict, root cause, resolution, preserved checks/security controls and validation evidence;
 - design and files changed;
 - plugins/devices affected;
 - **references consulted** (docs, SDK headers/symbols, schemas, skills, examples, tests/workflows);
@@ -171,7 +191,7 @@ Every agent PR should include:
 - known limitations and checks not run;
 - confirmation that no release or hardware deployment was performed.
 
-## 9. Repository owner setup checklist
+## 10. Repository owner setup checklist
 
 Complete these settings in GitHub's repository settings/UI:
 1. Enable GitHub Copilot coding agent for the repository/account and confirm the repository is eligible.
@@ -185,7 +205,7 @@ Complete these settings in GitHub's repository settings/UI:
 
 These repository settings are intentionally not changed by an agent: they affect account/repository security and require an owner decision.
 
-## 10. Current limitations and next evolution
+## 11. Current limitations and next evolution
 
 - Dependabot continues weekly updates for GitHub Actions and the Docker build image; it does not perform feature development.
 - Existing plugin CI workflows are specialized. When a new plugin is introduced, add its own contract/DSP tests and ensure its workflow runs on the chosen integration branch.
