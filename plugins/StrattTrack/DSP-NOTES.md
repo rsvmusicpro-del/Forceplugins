@@ -1,3 +1,43 @@
+## CPU optimization — exact neutral filter bypass
+
+Biquad bell, shelf and resonant-boost design now short-circuits exact zero-dB requests to the existing identity-section path. Graphic-EQ Q calculation is skipped for exact neutral bands. The identity setter clears recurrence state exactly as the previous coefficient path did. No approximation, transfer-function change, parameter/state mapping change, or sample-loop change is introduced.
+
+## ADAA spectral validation — physical-frequency sweep
+
+The offline ADAA comparison now supplements its normalized-frequency matrix with a coherent physical-frequency sweep: two-tone intermodulation near 7.6/10.7 kHz is checked at 44.1, 48, 88.2, 96 and 192 kHz against the 8x band-limited reference. The test selects FFT bins per rate, preserving coherent analysis while checking sample-rate scaling. This is a validation-only change: it does not alter the production transfer, plugin parameters, latency or CPU cost.
+
+## StrattTrack 1.9.42 — zero-cost adaptive Clarity bypass
+
+When Clarity is at its exact neutral setting, the adaptive 3.2 kHz detector and its two band-pass filters now stop processing and clear their recursive/envelope state. This removes needless per-sample detector work while the feature is bypassed and ensures re-engagement begins without stale gain reduction. The audio samples remain exactly unchanged at 0% Clarity. No parameter IDs/order, presets, Q-Link mappings, latency or active-stage transfer change. A compiled regression checks exact bypass, detector reset and clean re-engagement.
+
+## StrattTrack 1.9.39 - sample-rate-aware graphic EQ
+
+The shared Biquad bell design used by EQ2 now installs exact unity coefficients when its requested centre frequency is at or above 0.49 × Fs. This prevents 8 kHz sessions from folding 8-20 kHz bands into the audible 3.9 kHz region. Below the digital design margin, the original RBJ bell coefficients, Q, gain and Jury stability validation remain unchanged. The unity transition also clears old recursive memories, so a later sample-rate increase cannot leak stale state. The regression checks exact bypass at 16 kHz / 8 kHz Fs, +6 dB at 20 kHz / 44.1 kHz Fs and state-clean re-entry.
+
+## StrattTrack 1.9.38 - sample-rate-aware EQ and colour voicing
+
+The Pultec resonant HF boost, Pultec HF attenuation pole, Warmth high shelf, fixed Valve shade and Velvet shade no longer fold an unavailable high-frequency corner down to 0.45-0.49 Fs. If a selected or nominal corner is at/above 0.49 Fs, the corresponding branch becomes unity/bypass. Below that margin, the original filter transfer is retained. The one-pole alpha helper returns 1.0 for unavailable top-shading corners; with the existing high-shelf equation this is exact unity. Biquad high shelves and resonant boosts install exact unity coefficients. This prevents 8 kHz and other low-rate sessions from moving 10-20 kHz voicing into the audible 3-4 kHz band. No parameter IDs, automation ranges, preset values, signal order, latency or host mappings change. A compiled regression verifies bypass, active 16 kHz boost at 44.1 kHz and clean state re-entry.
+
+## StrattTrack 1.9.37 - near-Nyquist low-pass transparency
+
+The standard second-order Butterworth LP and the optional 1st-6th-order Cleansweep LP now bypass when the requested corner is at or above 0.49 times Fs. The previous 0.45 times Fs clamp silently moved the default 22 kHz LP to 19.845 kHz at 44.1 kHz and 21.6 kHz at 48 kHz, creating unintended top-end attenuation. Requests below 0.49 times Fs retain the original bilinear-transform Butterworth design; HP cutoff handling is unchanged. Entering or leaving bypass clears recursive memories, so stale filter state cannot create a transient when automation crosses the limit. The bypass path is zero-latency, allocation-free and transparent for finite samples. Regression coverage verifies exact bypass at 44.1 kHz and the -3 dB response at a representable 22 kHz / 48 kHz corner, for Cleansweep orders 1-6.
+
+## StrattTrack 1.9.36 — Input DC conditioning
+
+The Input page's raw stereo inputs now pass through independent 2 Hz first-order DC blockers before Preamp, Phase L/R and Console7. The coefficient is prepared outside the audio callback, state uses double precision, invalid samples reset only the affected channel's blocker, and recursive memories flush below 1e-30. At 20 Hz the magnitude loss remains below 0.1 dB; steady DC offset decays to numerical silence. This removes converter/interface DC before the +18 dB Preamp and Console7's nonlinear gain-cubed drive. No control, parameter ID, preset, latency or Console7 transfer change is introduced.
+
+## StrattTrack 1.9.35 — near-mono covariance-safe Width expansion
+
+The previous `sidePower <= minimumPower` early return was too broad: a nonzero Side component below the activity floor could still be multiplied by the requested Width and exceed Mid power, making a positive L/R covariance negative. The guard now bypasses the covariance ceiling only for mathematically exact zero Side power. Any nonzero Side power proceeds through the double-precision ceiling, while the existing two-channel quiet-window bypass remains unchanged. This preserves exact mono transparency and prevents covariance reversal for near-mono low-level material.
+
+## StrattTrack 1.9.34 — one-sided covariance-safe Width expansion
+
+The Width covariance guard no longer treats a single near-silent channel as a globally quiet detector window. With one active channel, the M/S expansion can generate an anti-correlated pair even when input covariance is zero; the previous early return could permit this at 200% Width. The guard now retains the neutral bypass only when both channel powers are below the activity floor and otherwise computes the ceiling from broadband Mid/Side powers in double precision. A regression covers exact and near-silent left channels against an active right channel. Genuine stereo silence, narrowing, 100% Width, parameter identities, presets and latency are unchanged.
+
+## StrattTrack 1.9.33 — full-band covariance guard for Width
+
+The Width ceiling now uses a dedicated 50 ms covariance estimator on the complete post-Bass-Mono L/R signal, matching the spectrum to which the Width control is applied. The separate high-passed correlation detector remains unchanged and continues to ignore low-frequency anti-phase content when making the musical Correlation/Auto decisions. This closes a cross-band gap: a high-passed estimate could see correlated upper content while residual low-frequency Side still made the complete signal anti-correlated. Expansion is held at unity until valid broadband detector energy is available; narrowing and 100% Width remain immediate. The detector adds three scalar states and one bounded EMA update per sample, no new parameters, no allocation, no per-sample transcendental calls, no latency, and no change to presets, saved-state IDs or Q-Link mappings. A deterministic 48 kHz regression combines 80 Hz anti-phase Side with 1 kHz in-phase Mid and proves that the old high-band-only ceiling would allow expansion that worsens an already negative full-band covariance, while the new ceiling caps expansion at unity.
+
 ## StrattTrack 1.9.29 — Velvet coloration stage
 
 For amount `a` in [0, 1], Velvet uses the existing independently tested `CircuitAdaa` rational transfer with a deliberately low drive ceiling `d = 0.28a`: `k = 0.22d(1 + 5d)`, `base = x / (1 + k|x|)`, `F(x,d) = base + 0.055d·base²`. Its analytic antiderivative integrates both the odd saturation branch and the even-harmonic term, avoiding the foldback of a memoryless waveshaper. A 3 Hz DC servo removes the asymmetry's offset; a one-pole 13.5 kHz low-pass rounds the top, and a 48% × amount parallel blend keeps the effect deliberately restrained. The control is smoothed at the existing 64-frame cadence, its ADAA/filter/DC histories are independent from Drive and reset safely, and amount 0 returns the original sample exactly. No oversampling, allocation, locks, I/O, or per-sample transcendental calls are added. This is an original Airwindows-inspired colour treatment, not a port or bit-exact emulation.
@@ -517,3 +557,8 @@ No parameter identity/order, range, display precision, automation mapping, facto
 ## StrattTrack 1.9.31 — Valve residual-only voicing
 
 The hybrid ECC83/6SN7 ADAA output is compared with the identity-path interval average, not the instantaneous sample: for current input x[n] and previous input x[n−1], the linear reference is (x[n]+x[n−1])/2. The nonlinear residual is r[n]=ADAA_Tube(x[n],x[n−1])−(x[n]+x[n−1])/2. The existing 3 Hz DC servo and 18 kHz HF shade operate only on r[n], and the original dry path is summed unchanged with the established 72% shaded / 28% direct harmonic residual. This prevents the DC servo from imposing low-frequency phase shift or attenuation on the complete programme and prevents first-order ADAA's half-sample linear response from contaminating the harmonic branch. The transfer curve, drive factor, hybrid blend, asymmetry, knees, parameter IDs, presets, Q-Link mappings, latency and stage position remain unchanged. The compiled regression verifies dry-path transparency, residual DC rejection, headroom, finite recovery and independent L/R state.
+
+
+## Sampler Taste — vintage sampler texture
+
+Sampler Taste is an optional channel-local colour stage placed immediately before the permanent Valve stage. At 0% it returns the input sample unchanged and clears its own memory. Increasing the control progressively moves the converter model from 16-bit toward 12-bit quantization, applies a 14.5 kHz one-pole reconstruction shade, and adds a restrained asymmetric low-order transfer for body. A 4 Hz DC servo removes the offset from the even-harmonic component. The clean signal is blended with this model by the same smoothed amount, so the control is click-safe and its default is transparent. The intentional quantization texture is part of the effect; this stage is not claimed to recreate a specific AKAI model or to be bit-identical to period hardware. The filter coefficient is calculated in prepare(), with no allocation or per-sample transcendental calls. Stereo state is independent.

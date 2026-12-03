@@ -15,9 +15,17 @@ public:
   if(!std::isfinite(sampleRate)||sampleRate<8000.0||sampleRate>384000.0)sampleRate=44100.0;
   const double sr=sampleRate; double fc=std::isfinite(cutoffHz)?cutoffHz:20.0;
   if(fc<1.0) fc=1.0;
-  if(fc>0.45*sr) fc=0.45*sr;
   if(order<1) order=1;
   if(order>6) order=6;
+  // Do not clamp an unrepresentable near-Nyquist LP to a lower audible corner.
+  if(mode_==Mode::Lowpass && fc>=0.49*sr){
+   if(!bypass_) reset();
+   bypass_=true; order_=order; firstOrder_=false; sectionCount_=0;
+   return;
+  }
+  if(bypass_){reset();bypass_=false;}
+  const double maximum=mode_==Mode::Lowpass?0.49*sr:0.45*sr;
+  if(fc>maximum)fc=maximum;
   if(order_!=order){
    if(order>order_){
     const int oldSections=order_/2,newSections=order/2;
@@ -39,6 +47,7 @@ public:
  void reset(){firstX1_=firstY1_=0.0f;for(int i=0;i<3;++i)sections_[i].reset();}
  float process(float x){
   if(!std::isfinite(x)){reset();return 0.0f;}
+  if(bypass_)return stratt::dsp::flushDenormal(x);
   if(firstOrder_){const float y=firstB0_*x+firstB1_*firstX1_-firstA1_*firstY1_;
    if(!std::isfinite(y)){reset();return 0.0f;}
    firstX1_=stratt::dsp::flushDenormal(x);
@@ -63,7 +72,7 @@ private:
    return stratt::dsp::flushDenormal(y);}
   void reset(){z1=z2=0.0f;}
  };
- Mode mode_;bool firstOrder_=false;int sectionCount_=0,order_=0;
+ Mode mode_;bool firstOrder_=false,bypass_=false;int sectionCount_=0,order_=0;
  float firstB0_=1,firstB1_=0,firstA1_=0,firstX1_=0,firstY1_=0;Section sections_[3];
 };
 }} // namespace stratt::dsp

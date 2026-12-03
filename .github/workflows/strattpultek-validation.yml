@@ -16,8 +16,8 @@ jobs:
   build-test-package:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
       - name: Build native, ARM32 and ARM64; generate UI and validate
@@ -53,7 +53,7 @@ jobs:
         run: .sdk-tools/host_sim plugins/StrattPultek/build/native/strattpultek.so test --seconds 5 --sr 44100 --block 128 --wav plugins/StrattPultek/build/test.wav
       - name: Package installable ZIP
         run: python tools/package.py plugins/StrattPultek
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: StrattPultek-MPC
           path: |

@@ -11,14 +11,16 @@
     {
       "name": "Input",
       "controls": [
-        "empty",
         {
           "param": "Preamp",
           "widget": "knob"
         },
-        "empty",
-        "empty",
-        "empty",
+        {
+          "param": "Console Fader",
+          "widget": "fader",
+          "polarity": "unipolar",
+          "overlay": "knob"
+        },
         {
           "param": "Phase L",
           "widget": "switch"
@@ -28,7 +30,6 @@
           "widget": "switch"
         },
         "empty",
-        "empty",
         {
           "param": "Invert L-R",
           "widget": "switch"
@@ -36,12 +37,11 @@
         "empty",
         "empty",
         "empty",
-        {
-          "param": "Console Fader",
-          "widget": "fader",
-          "polarity": "unipolar",
-          "overlay": "knob"
-        },
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
         "empty",
         "empty"
       ],
@@ -50,7 +50,6 @@
     {
       "name": "Imager",
       "controls": [
-        "empty",
         {
           "param": "Pan L",
           "widget": "knob",
@@ -61,8 +60,6 @@
           "widget": "knob",
           "polarity": "bipolar"
         },
-        "empty",
-        "empty",
         {
           "param": "Bass Mono",
           "widget": "knob"
@@ -71,8 +68,6 @@
           "param": "Correlation",
           "widget": "knob"
         },
-        "empty",
-        "empty",
         {
           "param": "Mono Compatibility",
           "widget": "knob",
@@ -82,12 +77,17 @@
           "param": "Mono Threshold",
           "widget": "knob"
         },
-        "empty",
-        "empty",
         {
           "param": "Width",
           "widget": "knob"
         },
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
         "empty",
         "empty"
       ],
@@ -96,7 +96,6 @@
     {
       "name": "Filters",
       "controls": [
-        "empty",
         {
           "param": "HP Freq",
           "widget": "knob"
@@ -105,7 +104,6 @@
           "param": "LP Freq",
           "widget": "knob"
         },
-        "empty",
         {
           "param": "CS HP On",
           "widget": "switch"
@@ -119,7 +117,6 @@
           "widget": "knob",
           "overlay": "menu"
         },
-        "empty",
         {
           "param": "CS LP On",
           "widget": "switch"
@@ -137,6 +134,9 @@
         "empty",
         "empty",
         "empty",
+        "empty",
+        "empty",
+        "empty",
         "empty"
       ],
       "background": "Fond.png"
@@ -144,7 +144,6 @@
     {
       "name": "EQ1",
       "controls": [
-        "empty",
         {
           "param": "Low Frequency",
           "widget": "knob",
@@ -154,8 +153,6 @@
           "param": "LF Boost",
           "widget": "knob"
         },
-        "empty",
-        "empty",
         {
           "param": "LF Attenuation",
           "widget": "knob"
@@ -165,8 +162,6 @@
           "widget": "knob",
           "overlay": "menu"
         },
-        "empty",
-        "empty",
         {
           "param": "HF Boost",
           "widget": "knob"
@@ -175,8 +170,6 @@
           "param": "HF Bandwidth (Q)",
           "widget": "knob"
         },
-        "empty",
-        "empty",
         {
           "param": "HF Attenuation Frequency",
           "widget": "knob",
@@ -186,6 +179,13 @@
           "param": "HF Attenuation",
           "widget": "knob"
         },
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
         "empty"
       ],
       "background": "Fond.png"
@@ -351,7 +351,7 @@
       "background": "Fond.png"
     },
     {
-      "name": "Coloration",
+      "name": "Colour",
       "controls": [
         {
           "param": "Drive",
@@ -374,7 +374,10 @@
           "param": "Velvet",
           "widget": "knob"
         },
-        "empty",
+        {
+          "param": "Sampler Taste",
+          "widget": "knob"
+        },
         "empty",
         "empty",
         "empty",
@@ -391,19 +394,19 @@
       "name": "Output",
       "controls": [
         "empty",
-        "empty",
-        "empty",
-        "empty",
-        "empty",
+        {
+          "param": "Output",
+          "widget": "knob"
+        },
         {
           "param": "Out Pan",
           "widget": "knob",
           "polarity": "bipolar"
         },
-        {
-          "param": "Output",
-          "widget": "knob"
-        },
+        "empty",
+        "empty",
+        "empty",
+        "empty",
         "empty",
         "empty",
         "empty",

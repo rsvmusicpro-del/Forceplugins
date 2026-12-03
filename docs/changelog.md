@@ -1,3 +1,41 @@
+## StrattTrack 1.9.40 - Cleansweep transition automation continuity
+
+- Retune the outgoing HP/LP cascade at each bounded control update while its order crossfade is active.
+- Preserve recursive filter state while changing coefficients; keep the initial unconfigured path neutral.
+- Add compiled regressions for HP and LP cutoff automation during outgoing-path transitions, plus static integration checks.
+- Preserve parameter identity, presets, Q-Link mapping, latency and steady-state transfer.
+- Bump plugin and host-reported version to 1.9.40.
+
+## StrattTrack 1.9.39 - sample-rate-aware graphic EQ
+
+- Bypass EQ2 graphic-EQ bell bands at/above 0.49 × Fs instead of folding unavailable 8-20 kHz bands into the audible upper midrange.
+- Preserve active 20 kHz response at 44.1 kHz and clear recursive state on bypass transitions.
+- Add regressions for exact bypass at 8 kHz, active +6 dB at 20 kHz / 44.1 kHz and clean state re-entry.
+- Bump plugin and host-reported version to 1.9.39.
+
+## StrattTrack 1.9.38 - sample-rate-aware EQ and colour voicing
+
+- Bypass Pultec HF boost/attenuation, Warmth high shelf, Valve shading and Velvet shading when their selected/nominal corner is above 0.49 × Fs instead of folding it into the audible band.
+- Preserve the original response for representable frequencies and use exact unity for unavailable branches.
+- Add compiled tests for high-frequency bypass, 16 kHz Pultec boost at 44.1 kHz and state recovery.
+- Bump plugin and host-reported version to 1.9.38.
+
+## StrattTrack 1.9.37 - near-Nyquist low-pass transparency
+
+- Prevented the standard LP and Cleansweep LP from silently clamping above-limit corners down to 0.45 times Fs, which darkened the default 22 kHz setting at 44.1/48 kHz.
+- Added transparent bypass at/above 0.49 times Fs while preserving active Butterworth corners below that limit and leaving HP behavior unchanged.
+- Clear recursive state on bypass transitions to prevent stale filter memory from leaking back into the signal.
+- Added exact-bypass and representable 22 kHz corner regressions for the standard LP and Cleansweep orders 1-6.
+- Corrected the Imager audio-simulation model to match the production covariance ceiling for nonzero sub-floor Side energy.
+- Bump plugin and host-reported version to 1.9.37.
+
+## StrattTrack 1.9.36 — Input DC conditioning
+
+- Added independent 2 Hz DC blockers before Preamp on both input channels.
+- Prevents converter/input DC offset from being amplified into the Console7 nonlinear input stage.
+- Preserves 20 Hz bass response within 0.1 dB; no added latency, controls, preset changes or parameter remapping.
+- Added sample-rate, DC rejection, passband, invalid-sample and reset regression coverage.
+
 ## StrattTrack 1.9.32 — block-rate Cleansweep parameter snapshots
 
 - Read the HP and LP enable parameters once per 64-frame control chunk instead of performing two atomic reads for every audio sample.

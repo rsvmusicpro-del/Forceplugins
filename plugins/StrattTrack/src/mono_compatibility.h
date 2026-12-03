@@ -29,10 +29,10 @@ inline float normalizedCorrelation(float cross, float powerL, float powerR,
 // Mild phase differences are left alone; stronger anti-correlation progressively
 // narrows Side, reaching full requested depth only at severe negative rho.
 
- // Covariance-bounded Width expansion. The Mid/Side matrix preserves the mono
- // fold-down, while this ceiling prevents widening from creating a new negative
- // L/R cross-covariance. Narrowing and neutral width remain exactly unchanged.
- // Mean-square powers are smoothed detector values; called once per DSP chunk.
+ // Covariance-bounded Width expansion. Feed this helper the covariance of the
+ // complete post-Bass-Mono signal because Width expands the complete Side band.
+ // Narrowing and neutral width remain exactly unchanged. Mean-square powers are
+ // smoothed detector values; call once per DSP chunk.
 inline float monoSafeWidthGain(float requestedWidth, float powerL, float powerR,
                                float cross, float minimumPower)
 {
@@ -40,10 +40,17 @@ inline float monoSafeWidthGain(float requestedWidth, float powerL, float powerR,
     if (requestedWidth < 0.0f) requestedWidth = 0.0f;
     if (requestedWidth > 2.0f) requestedWidth = 2.0f;
     if (requestedWidth <= 1.0f) return requestedWidth;
+    // Corrupted detector state must fail closed: do not let NaN/Inf or
+    // impossible negative powers authorize stereo expansion. A genuinely
+    // quiet but otherwise valid window remains neutral and may retain the
+    // user's requested width.
     if (!std::isfinite(powerL) || !std::isfinite(powerR) ||
         !std::isfinite(cross) || !std::isfinite(minimumPower) ||
-        minimumPower < 0.0f || !(powerL > minimumPower) ||
-        !(powerR > minimumPower))
+        minimumPower < 0.0f || powerL < 0.0f || powerR < 0.0f)
+        return 1.0f;
+    // Only a genuinely quiet stereo window is neutral. One quiet channel is
+    // not: its covariance can still be driven negative by M/S expansion.
+    if (powerL <= minimumPower && powerR <= minimumPower)
         return requestedWidth;
 
     const double sum = static_cast<double>(powerL) + powerR;
@@ -54,7 +61,9 @@ inline float monoSafeWidthGain(float requestedWidth, float powerL, float powerR,
         return 1.0f;
     if (midPower <= static_cast<double>(minimumPower))
         return 1.0f;
-    if (sidePower <= static_cast<double>(minimumPower))
+    // Only exact zero Side is immune to expansion. A merely sub-floor Side
+    // component can still exceed Mid after a 200% gain and reverse covariance.
+    if (sidePower == 0.0)
         return requestedWidth;
 
     // E[L'R'] = Pmid - gain^2 * Pside. The ceiling keeps this non-negative

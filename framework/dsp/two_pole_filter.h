@@ -26,7 +26,17 @@ public:
         const double sr = sampleRate;
         double fc = std::isfinite(cutoffHz) ? static_cast<double>(cutoffHz) : 20.0;
         if (fc < 1.0) fc = 1.0;
-        const double maximum = 0.45 * sr;
+        // Bypass a low-pass request beyond the useful digital passband instead
+        // of silently lowering its corner and darkening the default top octave.
+        if (mode_ == Mode::Lowpass && fc >= 0.49 * sr)
+        {
+            if (!bypass_) reset();
+            bypass_ = true;
+            b0_ = 1.0f; b1_ = b2_ = a1_ = a2_ = 0.0f;
+            return;
+        }
+        if (bypass_) { reset(); bypass_ = false; }
+        const double maximum = (mode_ == Mode::Lowpass ? 0.49 : 0.45) * sr;
         if (fc > maximum) fc = maximum;
 
         const double omega = 6.283185307179586476925286766559 * fc / sr;
@@ -75,6 +85,8 @@ public:
             return 0.0f;
         }
 
+        if (bypass_) return flushDenormal(x);
+
         const float y = b0_ * x + z1_;
         const float z1 = b1_ * x - a1_ * y + z2_;
         const float z2 = b2_ * x - a2_ * y;
@@ -90,6 +102,7 @@ public:
 
 private:
     Mode mode_;
+    bool bypass_ = false;
     float b0_ = 1.0f, b1_ = 0.0f, b2_ = 0.0f;
     float a1_ = 0.0f, a2_ = 0.0f;
     float z1_ = 0.0f, z2_ = 0.0f;
