@@ -120,7 +120,7 @@ assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
 assert manifest["version"]=="1.9.47"
-assert "x.version=1947;" in src, "Host PluginInfo version must match manifest 1.9.46"
+assert "x.version=1947;" in src, "Host PluginInfo version must match manifest 1.9.47"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 assert "Preamp → Phase L/R → Invert L-R → Pan L/R → Console7 (Console Fader) → Bass Mono" in readme
 assert "dual input Pan L/R matrix; Console7 (Console Fader); Bass Mono;" in notes
@@ -1188,7 +1188,6 @@ signal_stages = [
     "stratt::dsp::sumProducts(invertL,ilL,invertR,irL)",
     "stratt::dsp::sumProducts(invertL,ilR,invertR,irR)",
     "ch_[0].console.process(pannedL,consoleFader);",
-    "float xL=consoleL;",
     "float xL=consoleL;",
     "const float bassMid=0.5f*(xL+xR);",
     "const float rho=stratt::dsp::normalizedCorrelation(",
