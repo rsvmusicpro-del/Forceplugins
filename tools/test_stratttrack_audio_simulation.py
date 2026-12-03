@@ -57,7 +57,9 @@ def covariance_width_gain(requested: float, power_l: float, power_r: float,
     side_power = 0.25 * (power_l + power_r - 2.0 * cross)
     if mid_power < 0.0 or side_power < 0.0 or mid_power <= floor:
         return 1.0
-    if side_power <= floor:
+    # Match the production C++ guard: only exactly zero Side bypasses the
+    # covariance ceiling; nonzero sub-floor Side can still reverse covariance.
+    if side_power == 0.0:
         return requested
     maximum = math.sqrt(mid_power / side_power)
     return min(requested, max(1.0, min(2.0, maximum)))
@@ -283,6 +285,15 @@ def main() -> None:
     assert one_sided_gain == 1.0
     one_sided_output_covariance = 0.25 - one_sided_gain ** 2 * 0.25
     assert one_sided_output_covariance >= 0.0
+
+    # Near-mono but not exactly mono: sub-floor Side must obey the exact ceiling.
+    mid_power, side_power = 1.1e-9, 0.9e-9
+    total_power, cross = mid_power + side_power, mid_power - side_power
+    subfloor_gain = covariance_width_gain(2.0, total_power, total_power, cross)
+    expected_ceiling = math.sqrt(mid_power / side_power)
+    assert 1.0 < subfloor_gain < 2.0
+    assert abs(subfloor_gain - expected_ceiling) < 1.0e-12
+    assert mid_power - subfloor_gain ** 2 * side_power >= -1.0e-20
 
     # Algebraic contract: the two square-root stages equal the requested gain.
     for target in (0.0, 0.01, 0.1, 0.25, 0.5, 0.9, 1.0):
