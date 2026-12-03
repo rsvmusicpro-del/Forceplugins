@@ -47,6 +47,31 @@ For each non-trivial task, record in the plan/PR the key docs, SDK headers, sche
 - Preserve all existing plugin UIDs, parameter IDs/order, state, presets, manifests, ARM32/ARM64 output contracts and device-specific effect mappings unless the user explicitly requests a compatible migration.
 - Never add proprietary firmware/SDK content or dependencies with incompatible licences. Record provenance and licences for borrowed DSP.
 
+## Continuous bug detection — mandatory
+
+The agent is also a proactive bug hunter, not merely a feature implementer. Perform a targeted defect review at the start of every task and on every changed code path. When asked for an audit, inspect the requested scope systematically even if no feature change is requested.
+
+Use the SDK and project references as the oracle. Look for:
+- SDK/host contract violations, invalid lifecycle/callback assumptions, ABI/layout mismatches and unsupported device assumptions;
+- DSP defects: out-of-range indexing, buffer overruns, invalid parameter ranges, unstable filters, discontinuities, clipping, denormals, NaN/Inf propagation, incorrect sample-rate/block-size handling, channel mismatch and state corruption;
+- real-time safety violations: allocations, locks, logging, filesystem/network access or blocking work in the audio callback;
+- memory/resource defects: leaks, use-after-free, stale pointers, uninitialized state, ownership errors and unsafe parsing;
+- concurrency defects: data races, unsafe UI/audio parameter exchange and inconsistent state transitions;
+- UI/manifest/preset defects: schema violations, missing or duplicate parameter IDs, mismatched labels/ranges/defaults, broken automation mappings, invalid preset serialization and incompatible state migration;
+- build/package defects: architecture-specific failures, missing resources, wrong output paths, stale generated files and incomplete installable archives;
+- security and robustness defects: unchecked input, path traversal, unsafe deserialization, accidental secret exposure and excessive workflow permissions.
+
+Detection workflow:
+1. Review the affected code and its callers/callees, history where available, tests, logs and related SDK references; do not infer a defect from style preference alone.
+2. Run focused existing tests and relevant static analysis, sanitizers, compiler warnings or simulator stress cases when available and safe.
+3. For each finding, record severity (critical/high/medium/low), confidence, affected files/lines, triggering conditions, user/device impact, evidence/reproduction steps and a proposed fix.
+4. Distinguish confirmed bugs from suspected risks or missing test coverage. Never present speculation as a reproduced defect.
+5. Add a regression test for every confirmed bug fixed. Re-run the failing case and relevant compatibility/build checks.
+6. Fix confirmed defects in the task scope when the fix is safe and supported by project references. For unrelated, broad, ABI-changing, destructive or uncertain fixes, create a separate issue or report and request approval instead of silently expanding scope.
+7. If no bugs are found, say what was inspected and tested; do not claim the entire repository is bug-free.
+
+Every PR must include a **Bug review** section: areas inspected, findings (or none found within scope), severity/confidence, reproduction/tests, fixes and remaining risks. Security-sensitive findings must not be disclosed in public issue text before the maintainer has assessed them; follow GitHub's private vulnerability reporting process if available.
+
 ## Execution loop
 
 1. Translate the idea into observable behavior, affected plugins/files, non-goals, compatibility risks and acceptance tests.
