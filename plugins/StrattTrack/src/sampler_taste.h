@@ -83,11 +83,14 @@ public:
     }
 
     void reset() {
-        std::memset(dryHistory_,0,sizeof(dryHistory_));
-        dryWrite_=0;
         resetDsp();
     }
     void resetDsp() {
+        // Clear the latency-aligned dry path together with the wet resampler.
+        // Otherwise a rapid bypass/re-enable can replay samples from the previous
+        // active period while the freshly reset wet path is still silent.
+        std::memset(dryHistory_,0,sizeof(dryHistory_));
+        dryWrite_=0;
         std::memset(inputHistory_,0,sizeof(inputHistory_));
         std::memset(lowHistory_,0,sizeof(lowHistory_));
         inputWrite_=lowWrite_=phase_=0;
