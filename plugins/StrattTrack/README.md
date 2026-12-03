@@ -1,3 +1,7 @@
+## StrattTrack 1.9.44 — Sampler Taste bypass-state cleanup
+
+Sampler Taste now clears its latency-aligned dry history whenever the wet resampler state resets. A rapid bypass/re-enable can no longer replay samples left over from the previous active period while the wet path is restarting. A compiled regression covers the transition with silence after prior programme audio. Parameter IDs/order, presets, Q-Link mappings and active processing remain unchanged.
+
 ## StrattTrack 1.9.43 — finite-safe precision summing
 
 The shared summing primitives now contain malformed automation and arithmetic at the float audio-bus boundary. Crossfades clamp invalid/out-of-range mix values to a safe normalized endpoint, preserve exact dry/wet endpoints, and sanitize non-finite inputs. Matrix products, Mid/Side decoding and mono fold-down retain double-precision accumulation and saturate only at the representable float limit, preventing an intermediate overflow from turning an otherwise recoverable audio path into infinity. Normal finite in-range processing is unchanged. Regression coverage includes cancellation, endpoint transparency, malformed mix values, NaN/Inf input and float-range overflow.
