@@ -17,8 +17,11 @@ public:
         static const int bitReduction[4]={4,2,4,3};
         for (int model=0;model<4;++model) for (int i=0;i<=100;++i) {
             const double a=static_cast<double>(i)/100.0;
-            const double bits=12.0-static_cast<double>(bitReduction[model])*a;
-            quantizerScale_[model][i]=static_cast<float>(std::pow(2.0,bits-1.0));
+            const int legacyBits=12-(4*i)/100;
+            const double bits=model==0?static_cast<double>(legacyBits):
+                12.0-static_cast<double>(bitReduction[model])*a;
+            quantizerScale_[model][i]=model==0?static_cast<float>(1u<<(legacyBits-1)):
+                static_cast<float>(std::pow(2.0,bits-1.0));
             const double base=model==0?std::fmin(18000.0,sr*0.42):
                 (model==1?std::fmin(16000.0,sr*0.42):(model==2?std::fmin(12000.0,sr*0.38):std::fmin(15000.0,sr*0.40)));
             const double depth=model==0?0.78:(model==1?0.48:(model==2?0.72:0.62));
