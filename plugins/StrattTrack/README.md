@@ -1,6 +1,6 @@
 ## StrattTrack 1.9.48 — shared multiband width ceiling
 
-The Low, Mid and High Imager bands use the same full-band covariance ceiling. Calculate the ceiling once per sample and reuse it for all three requested band widths, instead of evaluating the same double-precision square root three times. This removes two square roots per audio frame (four per stereo frame) from the Imager hot path while preserving the original sample-by-sample detector response, each band's independent width setting, and the exact covariance bound. No controls, parameter IDs/order, presets, Q-Link mappings, latency or filter responses change.
+The Low, Mid and High Imager bands use the same full-band covariance ceiling. Calculate the ceiling once per sample and reuse it for all three requested band widths, instead of evaluating the same double-precision square root three times. This removes two square roots per stereo frame from the Imager hot path while preserving the original sample-by-sample detector response, each band's independent width setting, and the exact covariance bound. No controls, parameter IDs/order, presets, Q-Link mappings, latency or filter responses change.
 
 ## StrattTrack 1.9.46 — joint multiband Imager safety
 
