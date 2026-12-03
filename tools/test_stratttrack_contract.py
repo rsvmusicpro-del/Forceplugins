@@ -21,8 +21,8 @@ assert "An unavailable graphic-EQ band must be neutral" in src
 
 # Double-precision accumulation at stereo matrix and parallel dry/wet summing points.
 assert '#include "dsp_summing.h"' in src
-assert "stratt::dsp::sumProducts(consoleL,ilL,consoleR,irL)" in src
-assert "stratt::dsp::sumProducts(consoleL,ilR,consoleR,irR)" in src
+assert "stratt::dsp::sumProducts(invertL,ilL,invertR,irL)" in src
+assert "stratt::dsp::sumProducts(invertL,ilR,invertR,irR)" in src
 assert "*samples[ch]=compressed;" in src
 assert "stratt::dsp::linearBlend(gated,compressed" not in src
 assert 'legacyCompMix.automatable = false;' in src
@@ -119,11 +119,16 @@ assert "0.055*d*base*base" in circuit
 assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.46"
-assert "x.version=1946;" in src, "Host PluginInfo version must match manifest 1.9.46"
+assert manifest["version"]=="1.9.47"
+assert "x.version=1947;" in src, "Host PluginInfo version must match manifest 1.9.47"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
+assert "Preamp → Phase L/R → Invert L-R → Pan L/R → Console7 (Console Fader) → Bass Mono" in readme
+assert "dual input Pan L/R matrix; Console7 (Console Fader); Bass Mono;" in notes
+assert "Preamp is the only active user input-gain stage before Console7." in notes
+assert "Preamp is the only active user input-gain stage after Console7." not in notes
+assert "Input (Preamp, Phase L/R, Invert L-R, Pan L/R, Console Fader)" in readme
 assert "\\n" not in readme, "README contains literal escaped newlines instead of Markdown line breaks"
 assert "\\n" not in notes, "DSP notes contain literal escaped newlines instead of Markdown line breaks"
 assert "\\n" not in (root.parents[1]/"docs"/"changelog.md").read_text(), "changelog contains literal escaped newlines"
@@ -138,8 +143,8 @@ assert all(0<=x["parameter"]<41 for x in manifest["knobs"]+manifest["shiftKnobs"
 assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","EQ1","EQ2","Dynamics","Colour","Output"]
 # Keep every requested page's visible parameter order aligned with the signal-flow design.
 expected_page_controls = {
-    "Input": ["Preamp", "Console Fader", "Phase L", "Phase R", "Invert L-R"],
-    "Imager": ["Pan L", "Pan R", "Rotation", "Width", "Low Width", "Mid Width", "High Width", "Center", "Depth", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold"],
+    "Input": ["Preamp", "Phase L", "Phase R", "Invert L-R", "Pan L", "Pan R", "Console Fader"],
+    "Imager": ["Rotation", "Width", "Low Width", "Mid Width", "High Width", "Center", "Depth", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold"],
     "Filters": ["HP Freq", "LP Freq", "CS HP On", "CS HP Freq", "CS HP Ord", "CS LP On", "CS LP Freq", "CS LP Ord"],
     "EQ1": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
     "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp GR", "Comp Makeup"],
@@ -152,7 +157,7 @@ for page in ui["pages"]:
         assert visible == expected_page_controls[page["name"]], (page["name"], visible)
 assert ui["qlinkGroups"] == "rows"
 # Sparse pages are deliberately distributed over the full four-row surface; active controls are centered within each Q-Link row group.
-expected_rows={"Input":[4,1,0,0],"Imager":[4,4,4,1],"Filters":[4,4,0,0],"EQ1":[4,4,0,0],"EQ2":[4,4,4,4],"Dynamics":[4,1,4,2],"Colour":[4,2,0,0],"Output":[2,0,0,0]}
+expected_rows={"Input":[4,3,0,0],"Imager":[4,4,3,0],"Filters":[4,4,0,0],"EQ1":[4,4,0,0],"EQ2":[4,4,4,4],"Dynamics":[4,1,4,2],"Colour":[4,2,0,0],"Output":[2,0,0,0]}
 for page in ui["pages"]:
     assert len(page["controls"])==16, (page["name"],len(page["controls"]))
     if page["name"] in expected_rows:
@@ -225,7 +230,7 @@ assert "z1=z2=0.0f;" in src and "active=false;" in src and "active=true;" in src
 assert "if(!active) return std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1946;" in src
+assert "x.version=1947;" in src
 assert len(ui["pages"])==8  # eight functional pages requested
 output_page=next(p for p in ui["pages"] if p["name"]=="Output")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Output","Out Pan"]
@@ -277,7 +282,7 @@ assert "c.inputDc.prepare(sr_,2.0)" in src
 assert "inputDc.reset()" in src
 assert "conditionedL=ch_[0].inputDc.process(finiteClamp(l,-16,16,0))" in src
 assert "conditionedR=ch_[1].inputDc.process(finiteClamp(r,-16,16,0))" in src
-assert src.index("conditionedL=ch_[0].inputDc.process") < src.index("applyPolarity(conditionedL*pg,0,phaseTargetL)") < src.index("decodeMidSide(swapMid,swapSide,invertL,invertR)") < src.index("console.process(invertL,consoleFader)") < src.index("sumProducts(consoleL,ilL,consoleR,irL)")
+assert src.index("conditionedL=ch_[0].inputDc.process") < src.index("applyPolarity(conditionedL*pg,0,phaseTargetL)") < src.index("decodeMidSide(swapMid,swapSide,invertL,invertR)") < src.index("sumProducts(invertL,ilL,invertR,irL)") < src.index("console.process(pannedL,consoleFader)") < src.index("float xL=consoleL;")
 assert 'floatParam("input_' not in src and "inGain" not in src and "kInput" not in src
 assert "kOutput=0, kLegacyInputSlot, kPreamp" in src
 assert 'mpc::floatParam("input","Unused",0.0f,0.0f,0.0f,"",0)' in src
@@ -465,7 +470,7 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192200.0):
         assert 0.0 < alpha < 1.0
         assert cutoff < 0.5 * sample_rate
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
-assert "x.version=1946;" in src
+assert "x.version=1947;" in src
 assert "stratt::dsp::TubeColour tubeColour;" in src and "tubeColour.reset();" in src
 assert "const float linearReference=hasPreviousTubeInput?0.5f*(x+previous/tubeDrive):x;" in src
 assert "Circuit Mix -> fixed ADAA valve stage -> output balance" not in src
@@ -684,7 +689,8 @@ assert not any(token in src for token in ("s.lf.run","s.lm.run","s.hm.run","s.hf
 # Input page Q-Link contract and appended, project-safe stereo controls.
 input_page=next(p for p in ui["pages"] if p["name"]=="Input")
 assert ui["qlinkGroups"]=="rows"
-assert [x["param"] for x in input_page["controls"] if isinstance(x,dict)]==["Preamp","Console Fader","Phase L","Phase R","Invert L-R"]
+assert [x["param"] for x in input_page["controls"] if isinstance(x,dict)]==["Preamp","Phase L","Phase R","Invert L-R","Pan L","Pan R","Console Fader"]
+assert next(x["param"] for x in reversed(input_page["controls"]) if isinstance(x,dict))=="Console Fader"
 assert not any(isinstance(x,dict) and x.get("param")=="Input" for x in input_page["controls"])
 assert "kInvertLR, kWidth, kCorrelation, kBassMono," in src and "kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,\n    kMonoCompatibility, kMonoThreshold," in src and "kGraphicEq01" in src and "kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kCount" in src
 assert 'addParam(mpc::boolParam("invert_lr","Invert L-R",false))' in src
@@ -763,7 +769,7 @@ for sr in (44100,48000,96000):
     for _ in range(round(0.001*sr)):
         gain += alpha*(-1.0-gain)
     assert abs(gain-(-1.0+2.0*math.exp(-1.0)))<0.002
-assert "x.version=1946;" in src
+assert "x.version=1947;" in src
 assert "phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));" in src
 assert "phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);" in src
 assert "phaseWait_[channel]>=phaseWaitLimit_" in src
@@ -994,7 +1000,7 @@ assert "Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_;" in src
 assert src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert src.index("ch_[c].toneWarmthLow.shelf") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)")
 assert all(len(values.split(","))==81 for _,values in programs)
-assert "x.version=1946;" in src
+assert "x.version=1947;" in src
 assert "At 0% both paths are exactly neutral" in readme
 # Independent centre-gain targets for the RBJ peaking sections.
 for amount in (0.0,0.25,0.5,1.0):
@@ -1181,8 +1187,10 @@ signal_stages = [
     "const float phaseL=applyPolarity(",
     "const float swapMid=0.5f*(phaseL+phaseR);",
     "stratt::dsp::decodeMidSide(swapMid,swapSide,invertL,invertR);",
-    "ch_[0].console.process(invertL,consoleFader);",
-    "float xL=stratt::dsp::sumProducts(consoleL,ilL,consoleR,irL);",
+    "stratt::dsp::sumProducts(invertL,ilL,invertR,irL)",
+    "stratt::dsp::sumProducts(invertL,ilR,invertR,irR)",
+    "ch_[0].console.process(pannedL,consoleFader);",
+    "float xL=consoleL;",
     "const float bassMid=0.5f*(xL+xR);",
     "const float rho=stratt::dsp::normalizedCorrelation(",
     "stratt::dsp::monoCompatibilityTarget(",
@@ -1209,7 +1217,7 @@ signal_stages = [
 signal_stage_positions = [src.index(stage) for stage in signal_stages]
 assert signal_stage_positions == sorted(signal_stage_positions), (
     "StrattTrack DSP signal order changed: Preamp -> Phase -> Invert L-R -> "
-    "Console Fader -> Pan -> Bass Mono -> Correlation -> Mono Compatibility -> "
+    "Pan L/R -> Console Fader -> Bass Mono -> Correlation -> Mono Compatibility -> "
     "Width -> HP/LP -> Cleansweep -> Pultec -> Graphic EQ -> Gate -> Comp -> "
     "Drive -> Warmth -> Clarity -> Circuit Mix -> Out Pan -> Output"
 )
@@ -1226,8 +1234,8 @@ assert "residualLowpass_+lowpassAlpha*(dc-residualLowpass_)" in velvet_header
 assert "return std::isfinite(output)?output:input;" in velvet_header
 assert "return x+(velvetLowpass-x)*(0.48f*amount);" not in src
 assert "velvetCircuit.process(x,0.28f*amount)" not in src
-assert manifest["version"]=="1.9.46"
-assert "x.version=1946;" in src
+assert manifest["version"]=="1.9.47"
+assert "x.version=1947;" in src
 for sample_rate in (44100.0,48000.0,96000.0,192000.0):
     cutoff=min(13500.0,0.45*sample_rate)
     d=1.0-math.cos(2.0*math.pi*cutoff/sample_rate)
