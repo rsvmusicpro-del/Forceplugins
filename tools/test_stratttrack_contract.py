@@ -111,8 +111,8 @@ assert "0.055*d*base*base" in circuit
 assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.39"
-assert "x.version=1939;" in src, "Host PluginInfo version must match manifest 1.9.39"
+assert manifest["version"]=="1.9.40"
+assert "x.version=1940;" in src, "Host PluginInfo version must match manifest 1.9.39"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -185,6 +185,8 @@ assert len(filter_page["controls"])==16 and len(pultec_page["controls"])==16
 assert "CleansweepButterworth" in src and "csHp.set(sr_,csHp,csHpAppliedOrder)" in src and "csLp.set(sr_,csLp,csLpAppliedOrder)" in src
 assert "csHpOrderFade_.v>=0.9999f && ch_[0].csHp.order()!=csHpOrder" in src
 assert "csLpOrderFade_.v>=0.9999f && ch_[0].csLp.order()!=csLpOrder" in src
+assert "ch_[c].csHpOld.set(sr_,csHp,ch_[c].csHpOld.order());" in src
+assert "ch_[c].csLpOld.set(sr_,csLp,ch_[c].csLpOld.order());" in src
 assert '#include "dsp/two_pole_filter.h"' in src
 assert "TwoPoleButterworth hp" in src and "TwoPoleButterworth lp" in src
 assert "for(int blockStart=0;blockStart<n;blockStart+=64)" in src

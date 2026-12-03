@@ -1,3 +1,7 @@
+## StrattTrack 1.9.40 - live cutoff automation during Cleansweep order transitions
+
+The outgoing HP/LP filter now follows cutoff automation throughout the 10 ms order crossfade. Coefficients are refreshed at the existing 64-frame control cadence while preserving the outgoing filter's recursive history, preventing the old branch from temporarily retaining a stale cutoff during simultaneous frequency/order automation. Initial unconfigured filters remain a neutral bypass. No parameter IDs, ranges, presets, Q-Link mappings, latency or steady-state filter responses change.
+
 ## StrattTrack 1.9.39 - sample-rate-aware graphic EQ
 
 The 16-band graphic EQ now bypasses a band when its centre frequency is at or above 0.49 × Fs. Previously an unavailable high band was clamped down to the last representable frequency, potentially stacking several upper bands around 3.9 kHz in an 8 kHz session. Representable bands retain their original bell response. Bypass transitions clear the recursive state. No parameter IDs, band frequencies, presets, Q-Link mappings or latency change.

@@ -789,6 +789,12 @@ public:
                 if(csHpOrderChanged) ch_[c].csHpOld=ch_[c].csHp;
                 if(csLpOrderChanged) ch_[c].csLpOld=ch_[c].csLp;
                 ch_[c].csHp.set(sr_,csHp,csHpAppliedOrder); ch_[c].csLp.set(sr_,csLp,csLpAppliedOrder);
+                // Keep the outgoing filter's cutoff live during the order crossfade.
+                // set() redesigns coefficients without clearing its recursive history.
+                if((csHpOrderChanged || csHpOrderFade_.v<0.9999f) && ch_[c].csHpOld.order()>=1)
+                    ch_[c].csHpOld.set(sr_,csHp,ch_[c].csHpOld.order());
+                if((csLpOrderChanged || csLpOrderFade_.v<0.9999f) && ch_[c].csLpOld.order()>=1)
+                    ch_[c].csLpOld.set(sr_,csLp,ch_[c].csLpOld.order());
             }
             if(csHpOrderChanged) csHpOrderFade_.snap(0.0f);
             if(csLpOrderChanged) csLpOrderFade_.snap(0.0f);

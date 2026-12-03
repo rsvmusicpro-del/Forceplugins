@@ -1,3 +1,11 @@
+## StrattTrack 1.9.40 - Cleansweep transition automation continuity
+
+- Retune the outgoing HP/LP cascade at each bounded control update while its order crossfade is active.
+- Preserve recursive filter state while changing coefficients; keep the initial unconfigured path neutral.
+- Add compiled regressions for HP and LP cutoff automation during outgoing-path transitions, plus static integration checks.
+- Preserve parameter identity, presets, Q-Link mapping, latency and steady-state transfer.
+- Bump plugin and host-reported version to 1.9.40.
+
 ## StrattTrack 1.9.39 - sample-rate-aware graphic EQ
 
 - Bypass EQ2 graphic-EQ bell bands at/above 0.49 × Fs instead of folding unavailable 8-20 kHz bands into the audible upper midrange.

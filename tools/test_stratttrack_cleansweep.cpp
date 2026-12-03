@@ -43,5 +43,29 @@ int main(){const double rates[]={8000,44100,48000,96000};
   fresh.set(44100.0,1000.0f,order);
   for(int i=0;i<2048;++i){const float x=0.4f*static_cast<float>(std::sin(0.13*i));if(top.process(x)!=fresh.process(x))return 9;}
  }
+ // During an order crossfade, the outgoing filter must follow cutoff automation
+ // while retaining its recursive history. Compare it with an independently retuned copy.
+ for(int mode=0;mode<2;++mode){
+  const auto filterMode=mode==0?stratt::dsp::CleansweepButterworth::Mode::Highpass:stratt::dsp::CleansweepButterworth::Mode::Lowpass;
+  stratt::dsp::CleansweepButterworth outgoing(filterMode);
+  outgoing.set(48000.0,120.0f,2);
+  for(int i=0;i<4096;++i) outgoing.process(0.2f*static_cast<float>(std::sin(0.017*i)));
+  stratt::dsp::CleansweepButterworth tracked=outgoing, reference=outgoing, frozen=outgoing;
+  stratt::dsp::CleansweepButterworth incoming(filterMode); incoming.set(48000.0,700.0f,6);
+  double automationDifference=0.0;
+  for(int chunk=0;chunk<8;++chunk){
+   const float cutoff=chunk%2?1800.0f:700.0f;
+   tracked.set(48000.0,cutoff,tracked.order());
+   reference.set(48000.0,cutoff,reference.order());
+   for(int i=0;i<64;++i){
+    const float x=0.2f*static_cast<float>(std::sin(0.031*(chunk*64+i)));
+    const float actual=tracked.process(x),expected=reference.process(x),stale=frozen.process(x);
+    if(!std::isfinite(actual)||std::fabs(actual-expected)>1.0e-7f)return 10;
+    automationDifference+=std::fabs(static_cast<double>(actual-stale));
+    (void)incoming.process(x);
+   }
+  }
+  if(automationDifference<0.01)return 11;
+ }
  std::puts("StrattTrack Cleansweep Butterworth orders 1-6 and order switching OK");return 0;
 }
