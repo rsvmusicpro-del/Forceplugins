@@ -4,6 +4,7 @@
 - Model tape-style soft-knee compression/saturation with a unity-slope rational transfer, bounded magnetic-memory feedback, high-frequency head-loss shading and a restrained low-frequency head bump.
 - Keep the new parameter appended after all existing parameters so prior automation, saved projects and parameter indices remain stable. The Tape stage is zero-default and state-reset safe.
 - DSP is original MIT-licensed code; it does not copy proprietary UAD or Airwindows implementations.
+- The dedicated Tape regression covers transparent bypass, level-dependent compression, magnetic-memory reset, malformed input and supported sample rates.
 
 ## StrattTrack 1.9.50 — EQ cleanup and host automation
 
