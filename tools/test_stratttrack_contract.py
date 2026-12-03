@@ -968,7 +968,7 @@ assert 'std::snprintf(buffer,sizeof(buffer),"%.1f dB",finiteClamp(plainValue,0.0
 
 assert "bool  transient = false;" in framework
 assert "const float savedPlain = pr.transient ? pr.def : get(i);" in framework
-assert "if (pr.transient)\n                    set(i, pr.def);" in framework
+assert re.search(r"if\s*\(pr\.transient\)\s*set\(i,\s*pr\.def\);", framework)
 assert "compGr.transient = true;" in src
 
 assert "if (!p.automatable[(size_t)i]) { ++skipped; continue; }" in host_sim

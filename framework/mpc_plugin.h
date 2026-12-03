@@ -31,6 +31,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
+#include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -180,7 +183,7 @@ struct Param
     enum class Kind { Float, Int, Bool, Choice };
 
     Kind kind = Kind::Float;
-    std::string id;          // stable machine name, used in saved state. Never rename.
+    std::string id;          // unique, non-empty, <=255-byte stable machine name used in saved state. Never rename.
     std::string name;        // shown on the MPC screen (keep it short, ~12 chars)
     std::string unit;        // "Hz", "dB", "%", "ms" ...
     float min = 0.0f;
@@ -196,6 +199,7 @@ struct Param
     // --- mapping between the 0..1 host range and real ("plain") values -------
     float toPlain(float norm) const
     {
+        if (!std::isfinite(norm)) norm = 0.0f;
         norm = clamp(norm, 0.0f, 1.0f);
         switch (kind)
         {
@@ -215,6 +219,7 @@ struct Param
 
     float toNormalised(float plain) const
     {
+        if (!std::isfinite(plain)) plain = std::isfinite(def) ? def : 0.0f;
         switch (kind)
         {
             case Kind::Bool:   return plain >= 0.5f ? 1.0f : 0.0f;
@@ -239,6 +244,7 @@ struct Param
     // Text shown on screen for a plain value (without the unit).
     std::string display(float plain) const
     {
+        if (!std::isfinite(plain)) plain = std::isfinite(def) ? def : 0.0f;
         char buf[64];
         switch (kind)
         {
@@ -361,13 +367,43 @@ public:
     // ----- parameter declaration (call from your constructor) --------------
     int addParam(const Param& p)
     {
+        if (p.id.empty()) throw std::invalid_argument("MPC parameter ID must not be empty");
+        if (!std::isfinite(p.min) || !std::isfinite(p.max) || !std::isfinite(p.def) || !std::isfinite(p.skew))
+            throw std::invalid_argument("MPC parameter range, default and skew must be finite");
+        if (p.min > p.max || p.def < p.min || p.def > p.max || p.skew <= 0.0f)
+            throw std::invalid_argument("MPC parameter range/default/skew is invalid");
+        if (p.logarithmic && (p.min <= 0.0f || p.max <= 0.0f))
+            throw std::invalid_argument("Logarithmic MPC parameter range must be positive");
+        if (p.kind == Param::Kind::Choice && p.choices.empty())
+            throw std::invalid_argument("MPC choice parameter must have at least one choice");
+        if (p.id.size() > 255) throw std::invalid_argument("MPC parameter ID exceeds the 255-byte state format limit");
+        if (params_.size() >= (size_t)std::numeric_limits<int>::max())
+            throw std::length_error("MPC plugin has too many parameters");
+        for (const Param& existing : params_)
+            if (existing.id == p.id) throw std::invalid_argument("Duplicate MPC parameter ID: " + p.id);
+
+        std::unique_ptr<std::atomic<float>> value(new std::atomic<float>(p.toNormalised(p.def)));
         params_.push_back(p);
-        values_.push_back(new std::atomic<float>(p.toNormalised(p.def)));
+        try {
+            values_.push_back(value.get());
+        } catch (...) {
+            params_.pop_back();
+            throw;
+        }
+        value.release();
         return (int)params_.size() - 1;
     }
     // Optional built-in presets. Values are plain values in parameter order.
     void addProgram(const char* name, std::vector<float> plainValues)
     {
+        if (name == nullptr || *name == '\0') throw std::invalid_argument("MPC program name must not be empty");
+        if (plainValues.size() != params_.size())
+            throw std::invalid_argument("MPC program must define exactly one value per parameter");
+        for (size_t i = 0; i < plainValues.size(); ++i)
+        {
+            if (!std::isfinite(plainValues[i]) || plainValues[i] < params_[i].min || plainValues[i] > params_[i].max)
+                throw std::invalid_argument("MPC program contains an invalid value for parameter: " + params_[i].id);
+        }
         Program pr; pr.name = name; pr.plainValues = std::move(plainValues); programs_.push_back(std::move(pr));
     }
 
@@ -380,12 +416,12 @@ public:
     int   getInt(int i) const { return (int)std::lround(get(i)); }
     void  setNormalised(int i, float norm)
     {
-        if (i < 0 || i >= numParams()) return;
+        if (i < 0 || i >= numParams() || !std::isfinite(norm)) return;
         norm = clamp(norm, 0.0f, 1.0f);
         values_[(size_t)i]->store(norm, std::memory_order_relaxed);
         parameterChanged(i, params_[(size_t)i].toPlain(norm));
     }
-    void  set(int i, float plain) { if (i >= 0 && i < numParams()) setNormalised(i, params_[(size_t)i].toNormalised(plain)); }
+    void  set(int i, float plain) { if (i >= 0 && i < numParams() && std::isfinite(plain)) setNormalised(i, params_[(size_t)i].toNormalised(plain)); }
 
     // Tell the host a parameter moved (e.g. from a MIDI CC). Not from the audio thread if avoidable.
     void notifyHostParameterChanged(int i)
@@ -411,8 +447,19 @@ public:
     AEffect* effect_ = nullptr;
     audioMasterCallback host_ = nullptr;
 
-    void internalSetSampleRate(double sr) { sampleRate_ = sr; prepared_ = false; }
-    void internalSetBlockSize(int bs) { blockSize_ = bs; prepared_ = false; }
+    void internalSetSampleRate(double sr)
+    {
+        const float srFloat = (float)sr;
+        if (!std::isfinite(sr) || sr <= 0.0 || !std::isfinite(srFloat) || srFloat <= 0.0f) return;
+        sampleRate_ = sr;
+        prepared_ = false;
+    }
+    void internalSetBlockSize(int bs)
+    {
+        if (bs <= 0) return;
+        blockSize_ = bs;
+        prepared_ = false;
+    }
     void internalResume()
     {
         if (!prepared_) { prepare(sampleRate_, blockSize_); prepared_ = true; }
@@ -427,7 +474,7 @@ public:
         for (int i = 0; i < events->numEvents; ++i)
         {
             const VstEvent* ev = events->events[i];
-            if (ev == nullptr || ev->type != kVstMidiType) continue;
+            if (ev == nullptr || ev->type != kVstMidiType || ev->byteSize < (VstInt32)sizeof(VstMidiEvent)) continue;
             const VstMidiEvent* me = reinterpret_cast<const VstMidiEvent*>(ev);
             if (numMidiIn_ >= kMaxMidiEvents) break;
             MidiEvent& e = midiIn_[numMidiIn_++];
@@ -444,11 +491,24 @@ public:
     void internalProcess(float** inputs, float** outputs, int numFrames)
     {
         ScopedDenormalsOff denormalsOff;
-        // Hosts normally prepare (sample rate, block size, resume) before processing, so this
-        // lazy prepare only runs if a host changes the sample rate without suspending first.
-        if (!prepared_) { prepare(sampleRate_, blockSize_ > 0 ? blockSize_ : numFrames); prepared_ = true; }
+        if (numFrames <= 0 || (info_.numInputs > 0 && inputs == nullptr) || (info_.numOutputs > 0 && outputs == nullptr))
+        {
+            numMidiIn_ = 0;
+            numMidiOut_ = 0;
+            return;
+        }
+        bool needsPrepare = !prepared_;
+        if (numFrames > blockSize_)
+        {
+            blockSize_ = numFrames;
+            needsPrepare = true;
+        }
+        if (needsPrepare)
+        {
+            prepare(sampleRate_, blockSize_ > 0 ? blockSize_ : numFrames);
+            prepared_ = true;
+        }
         if (stateLoadPending_.exchange(false, std::memory_order_acq_rel)) reset();
-        if (numFrames > blockSize_) blockSize_ = numFrames;
 
         ProcessContext ctx;
         ctx.inputs = inputs; ctx.outputs = outputs;
@@ -518,33 +578,63 @@ public:
     {
         if (data == nullptr || size < 12 || std::memcmp(data, "MPCP", 4) != 0) return false;
         size_t pos = 4;
-        auto getU32 = [&](uint32_t& v) { if (pos + 4 > size) return false; v = 0; for (int i = 0; i < 4; ++i) v |= (uint32_t)data[pos + (size_t)i] << (8 * i); pos += 4; return true; };
+        auto getU32 = [&](uint32_t& v) {
+            if (pos > size || size - pos < 4) return false;
+            v = 0;
+            for (int i = 0; i < 4; ++i) v |= (uint32_t)data[pos + (size_t)i] << (8 * i);
+            pos += 4;
+            return true;
+        };
         uint32_t version = 0, n = 0;
         if (!getU32(version) || !getU32(n)) return false;
-        for (uint32_t k = 0; k < n; ++k)
-        {
-            if (pos >= size) return false;
-            uint8_t idLen = data[pos++];
-            if (pos + idLen + 4 > size) return false;
-            std::string id(reinterpret_cast<const char*>(data + pos), idLen); pos += idLen;
-            uint32_t bits; getU32(bits); float plain; std::memcpy(&plain, &bits, 4);
-            float norm = -1.0f;
-            if (version >= 2) { if (pos + 4 > size) return false; getU32(bits); std::memcpy(&norm, &bits, 4); }
-            for (int i = 0; i < numParams(); ++i)
+        if (version != 1 && version != 2) return false;
+        const size_t recordsStart = pos;
+        auto readRecords = [&](bool apply) {
+            for (uint32_t k = 0; k < n; ++k)
             {
-                if (params_[(size_t)i].id != id) continue;
-                const Param& pr = params_[(size_t)i];
-                if (pr.transient)
-                    set(i, pr.def);
-                else if (norm >= 0.0f && norm <= 1.0f && std::fabs(pr.toPlain(norm) - plain) <= 1e-4f * (1.0f + std::fabs(plain)))
-                    setNormalised(i, norm);
-                else
-                    set(i, plain);
-                break;
+                if (pos >= size) return false;
+                uint8_t idLen = data[pos++];
+                if (pos > size || size - pos < (size_t)idLen + 4) return false;
+                const uint8_t* idData = data + pos;
+                pos += idLen;
+                uint32_t bits;
+                if (!getU32(bits)) return false;
+                float plain; std::memcpy(&plain, &bits, 4);
+                if (!std::isfinite(plain)) return false;
+                float norm = -1.0f;
+                if (version >= 2)
+                {
+                    if (!getU32(bits)) return false;
+                    std::memcpy(&norm, &bits, 4);
+                }
+                if (apply)
+                {
+                    for (int i = 0; i < numParams(); ++i)
+                    {
+                        const std::string& id = params_[(size_t)i].id;
+                        if (id.size() != idLen || std::memcmp(id.data(), idData, idLen) != 0) continue;
+                        const Param& pr = params_[(size_t)i];
+                        if (pr.transient)
+                            set(i, pr.def);
+                        else if (norm >= 0.0f && norm <= 1.0f && std::fabs(pr.toPlain(norm) - plain) <= 1e-4f * (1.0f + std::fabs(plain)))
+                            setNormalised(i, norm);
+                        else
+                            set(i, plain);
+                        break;
+                    }
+                }
             }
-        }
+            return true;
+        };
+        if (!readRecords(false)) return false;
         uint32_t extraLen = 0;
-        if (getU32(extraLen) && pos + extraLen <= size && extraLen > 0) loadExtraState(data + pos, extraLen);
+        const bool hasExtraLength = getU32(extraLen);
+        if (!hasExtraLength && version != 1) return false;
+        if (hasExtraLength && (size_t)extraLen > size - pos) return false;
+        const uint8_t* extraData = data + pos;
+        pos = recordsStart;
+        if (!readRecords(true)) return false;
+        if (extraLen > 0) loadExtraState(extraData, (size_t)extraLen);
         stateLoadPending_.store(true, std::memory_order_release);
         return true;
     }
@@ -710,8 +800,12 @@ inline VstIntPtr dispatcher(AEffect* e, VstInt32 opcode, VstInt32 index, VstIntP
             return 1;
         }
 
-        case effSetSampleRate: p->internalSetSampleRate((double)opt); return 0;
-        case effSetBlockSize: p->internalSetBlockSize((int)value); return 0;
+        case effSetSampleRate:
+            if (!std::isfinite(opt) || opt <= 0.0f) return 0;
+            p->internalSetSampleRate((double)opt); return 0;
+        case effSetBlockSize:
+            if (value <= 0 || value > (VstIntPtr)std::numeric_limits<int>::max()) return 0;
+            p->internalSetBlockSize((int)value); return 0;
         case effMainsChanged: if (value != 0) p->internalResume(); else p->internalSuspend(); return 0;
         case effStartProcess: case effStopProcess: return 0;
         case effSetProcessPrecision: return value == kVstProcessPrecision32 ? 1 : 0;
@@ -726,6 +820,7 @@ inline VstIntPtr dispatcher(AEffect* e, VstInt32 opcode, VstInt32 index, VstIntP
             return (VstIntPtr)s.size();
         }
         case effSetChunk:
+            if (ptr == nullptr || value < 0) return 0;
             return p->internalLoadState(static_cast<const uint8_t*>(ptr), (size_t)value) ? 1 : 0;
 
         case effProcessEvents: p->internalAddMidi(static_cast<const VstEvents*>(ptr)); return 1;
@@ -843,7 +938,8 @@ inline AEffect* createEffect(Plugin* plugin, audioMasterCallback host)
     {                                                                                        \
         if (host != nullptr && host(nullptr, audioMasterVersion, 0, 0, nullptr, 0.0f) == 0)  \
             return nullptr; /* host is VST1 only */                                          \
-        return mpc::detail::createEffect(new PluginClass(), host);                           \
+        try { return mpc::detail::createEffect(new PluginClass(), host); }                   \
+        catch (...) { return nullptr; }                                                      \
     }
 
 #if defined(__APPLE__)

@@ -49,6 +49,18 @@ jobs:
         run: |
           c++ -std=c++17 -O2 -Wall -Wextra -Werror -Iframework tools/test_framework_wav_parser.cpp -o /tmp/test_framework_wav_parser
           /tmp/test_framework_wav_parser
+      - name: Verify MPCP state chunk parser bounds and versions
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -Iframework tools/test_framework_state_chunk.cpp -o /tmp/test_framework_state_chunk
+          /tmp/test_framework_state_chunk
+      - name: Verify framework parameter and program declarations
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -Iframework tools/test_framework_declarations.cpp -o /tmp/test_framework_declarations
+          /tmp/test_framework_declarations
+      - name: Verify process callback block and buffer bounds
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -Iframework tools/test_framework_process_bounds.cpp -o /tmp/test_framework_process_bounds
+          /tmp/test_framework_process_bounds
       - name: Static parameter and DSP contract
         run: python tools/test_stratttrack_contract.py
       - name: Run key DSP regressions with AddressSanitizer and UBSan
