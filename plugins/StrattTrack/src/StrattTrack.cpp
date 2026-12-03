@@ -611,7 +611,7 @@ public:
         monoDoublerMix_.snap(0.0f);
         imagerBandSafety_.snap(1.0f);
         imagerMidPower_=imagerNeutralSidePower_=imagerProcessedSidePower_=0.0f;
-        detector_=compRmsDetector_=gateDetector_=0.0f; gateGain_=compGain_=1.0f; gateOpen_=true; gateHoldRemaining_=0;
+        detector_=compRmsDetector_=compRmsEnvelope_=gateDetector_=0.0f; gateGain_=compGain_=1.0f; gateOpen_=true; gateHoldRemaining_=0;
         compGainOut_.store(1.0f,std::memory_order_relaxed);
         // Host state can be restored before prepare/reset. Never seed a smoother
         // with NaN/Inf: one invalid initial value would otherwise poison it forever.
@@ -704,6 +704,8 @@ public:
         // A fast, fixed detector makes threshold decisions stable; user timing
         // controls shape the audible gain envelope independently.
         const float gateDetectAtk=coeff(1.0f,sr_), gateDetectRel=coeff(5.0f,sr_);
+        // Fixed RMS averaging suppresses waveform ripple before the user timing envelope.
+        const float compRmsPowerCoef=coeff(10.0f,sr_);
         const float cmix=finiteClamp(get(kCircuitMix)*0.01f,0,1,0);
         const float samplerTasteTarget=finiteClamp(get(kSamplerTaste),0,100,0)*0.01f;
         const float tapeTarget=finiteClamp(get(kTape),0,100,0)*0.01f;
@@ -1048,11 +1050,13 @@ public:
             // mode automation never has to reset or abruptly re-prime detector state.
             // Max-channel power preserves threshold calibration for hard-panned sources.
             const float instantPower=std::fmax(compL*compL,compR*compR);
-            const float rmsCoef=instantPower>compRmsDetector_?compAtk:compRel;
             compRmsDetector_=stratt::dsp::flushDenormal(
-                rmsCoef*compRmsDetector_+(1.0f-rmsCoef)*instantPower);
-            const float detectorLevel=compDetectorMode>=0.5f
-                ?std::sqrt(std::fmax(compRmsDetector_,0.0f)):detector_;
+                compRmsDetector_+compRmsPowerCoef*(instantPower-compRmsDetector_));
+            const float rmsLevel=std::sqrt(std::fmax(compRmsDetector_,0.0f));
+            const float rmsEnvelopeCoef=rmsLevel>compRmsEnvelope_?compAtk:compRel;
+            compRmsEnvelope_=stratt::dsp::flushDenormal(
+                rmsEnvelopeCoef*compRmsEnvelope_+(1.0f-rmsEnvelopeCoef)*rmsLevel);
+            const float detectorLevel=compDetectorMode>=0.5f?compRmsEnvelope_:detector_;
             const float over=detectorLevel/std::fmax(compThreshold,1.0e-9f);
             // Soft-knee compressor law from the precomputed amplitude-domain transfer table.
             // The fourth-power grid resolves the knee accurately and keeps the
@@ -1286,7 +1290,7 @@ private:
     Smooth graphicEqGain_[16];
     Smooth ptLowFreq_,ptLowBoost_,ptLowAtten_,ptHighFreq_,ptHighBoost_,ptBandwidth_,ptHighAttenFreq_,ptHighAtten_;
     // Linked dynamics state is separate from per-channel filter/colour state.
-    float detector_=0.0f, compRmsDetector_=0.0f, gateDetector_=0.0f, gateGain_=1.0f, compGain_=1.0f;
+    float detector_=0.0f, compRmsDetector_=0.0f, compRmsEnvelope_=0.0f, gateDetector_=0.0f, gateGain_=1.0f, compGain_=1.0f;
     int gateHoldRemaining_=0;
     bool gateOpen_=true;
     float compReductionCurveDb_[kCompCurveIntervals+1]{};
