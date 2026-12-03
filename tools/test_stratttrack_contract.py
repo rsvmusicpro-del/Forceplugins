@@ -264,6 +264,7 @@ assert parameter_ids==[
 ], "Parameter IDs/order are a serialized host-state contract"
 programs=re.findall(r'addProgram\("([^"]+)",\s*\{([^}]*)\}\)',src)
 assert programs and all(len(values.split(","))==len(parameter_ids) for _,values in programs), "Preset values must match the parameter count"
+assert [name for name,_ in programs] == ["Clean"], "Only the requested neutral Clean built-in program may ship"
 assert [(x["parameter"],x["label"]) for x in manifest["knobs"]]==[(0,"Output"),(7,"HP Freq"),(8,"LP Freq")]
 assert src.index("addParam(legacyInput)") < src.index('addParam(mpc::floatParam("preamp"')
 assert [(x["parameter"],x["label"]) for x in manifest["shiftKnobs"]]==[(2,"Preamp"),(28,"Drive"),(29,"Circuit")]
