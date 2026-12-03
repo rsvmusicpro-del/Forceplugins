@@ -73,14 +73,17 @@ public:
 private:
     static double clampDrive(double d){return std::isfinite(d)?std::max(0.0,std::min(1.0,d)):0.0;}
     static double driveSegment(double x0,double dx,double d0,double dd,double ta,double tb){
-        static const double nodes[5]={0.0,0.53846931010568309104,-0.53846931010568309104,
-                                      0.90617984593866399280,-0.90617984593866399280};
-        static const double weights[5]={0.56888888888888888889,0.47862867049936646804,
-                                        0.47862867049936646804,0.23692688505618908751,
-                                        0.23692688505618908751};
+        static const double nodes[8]={0.18343464249564980494,-0.18343464249564980494,
+                                      0.52553240991632898582,-0.52553240991632898582,
+                                      0.79666647741362673959,-0.79666647741362673959,
+                                      0.96028985649753623168,-0.96028985649753623168};
+        static const double weights[8]={0.36268378337836198297,0.36268378337836198297,
+                                        0.31370664587788728734,0.31370664587788728734,
+                                        0.22238103445337447054,0.22238103445337447054,
+                                        0.10122853629037625915,0.10122853629037625915};
         const double mid=0.5*(ta+tb), half=0.5*(tb-ta);
         double sum=0.0;
-        for(int i=0;i<5;++i){
+        for(int i=0;i<8;++i){
             const double t=mid+half*nodes[i];
             sum+=weights[i]*staticTransfer(x0+t*dx,d0+t*dd);
         }
@@ -95,10 +98,10 @@ private:
         const double xa=x0+ta*dx, xb=x0+tb*dx;
         const double tolerance=1.0e-7*(tb-ta)*
             std::max(1.0,std::max(std::fabs(xa),std::fabs(xb)));
-        // At depth three, one interval evaluates at most 155 transfers: 150
+        // At depth two, one interval evaluates at most 56 transfers: 48
         // in recursive refinements plus its initial coarse estimate. A zero-crossing
-        // split can require two intervals, so the hard worst case is 310 per channel.
-        if(depth>=3 || std::fabs(fine-coarse)<=tolerance) return fine;
+        // split can require two intervals, so the hard worst case is 112 per channel.
+        if(depth>=2 || std::fabs(fine-coarse)<=tolerance) return fine;
         return adaptiveDriveSegment(x0,dx,d0,dd,ta,mid,left,depth+1)+
                adaptiveDriveSegment(x0,dx,d0,dd,mid,tb,right,depth+1);
     }
