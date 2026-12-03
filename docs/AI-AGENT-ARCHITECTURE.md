@@ -96,7 +96,34 @@ The agent:
 
 Do not use a generic workflow with a privileged token to execute arbitrary issue text. The coding agent should run in GitHub's supported agent environment with least-privilege repository access.
 
-## 5. Validation contract
+## 5. Proactive bug detection
+
+Bug detection is part of every autonomous task, not a separate optional feature. The agent should review the affected code before editing and inspect changed paths again before opening the PR. A dedicated audit request triggers a systematic review of the requested scope.
+
+### Defect classes to inspect
+
+- **SDK/host contract:** callback lifecycle, ABI and struct layout, resource ownership, device capability assumptions and invalid host interactions.
+- **DSP/audio:** out-of-bounds access, incorrect buffer/channel handling, sample-rate/block-size edge cases, unstable or discontinuous processing, clipping, denormal/NaN/Inf propagation, parameter range errors and state corruption.
+- **Real-time safety:** allocation, locking, logging, I/O or blocking work in the audio callback.
+- **Memory and concurrency:** leaks, use-after-free, uninitialized state, stale pointers, data races and unsafe UI/audio parameter exchange.
+- **UI and compatibility:** schema violations, parameter ID/range/default mismatches, automation mapping errors, invalid preset serialization and broken state migration.
+- **Build/package and security:** architecture-specific failures, missing resources, wrong package paths, unsafe input parsing, path traversal, secret exposure and excessive workflow permissions.
+
+### Bug finding standard
+
+For every finding, report:
+- severity: critical / high / medium / low;
+- confidence: confirmed / probable / possible;
+- affected file and line or symbol;
+- trigger/reproduction steps and user/device impact;
+- supporting evidence (test, sanitizer, compiler diagnostic, simulator output or source-level proof);
+- recommended fix and regression test.
+
+Do not label style preferences, speculative concerns or missing tests as confirmed bugs. Fix confirmed, in-scope defects when the correction is safe and supported by the SDK references. For unrelated, broad, risky, ABI-changing or uncertain changes, report separately and ask before expanding scope. Security-sensitive findings must be handled through GitHub's private vulnerability reporting process where available, not disclosed in a public issue.
+
+Every PR must include a **Bug review** section stating what was inspected, findings or no findings within scope, severity/confidence, tests/reproduction evidence, fixes and remaining risks. "No bugs found" only applies to the inspected scope; never claim the whole repository is bug-free.
+
+## 6. Validation contract
 
 The root `AGENTS.md` and the plugin's own workflow define the required checks. Depending on the affected plugin, the PR evidence should include:
 - native, ARM32 and ARM64 build;
@@ -110,7 +137,7 @@ For StrattTrack, also follow the full command matrix in `.github/copilot-instruc
 
 CI must run for the PR's actual base branch. Review existing workflow branch filters when adding a plugin or changing integration strategy; do not assume a workflow configured only for `main` will run on a feature-branch PR.
 
-## 6. Supervised approval gates
+## 7. Supervised approval gates
 
 | Action | Agent may do it? |
 |---|---|
@@ -129,10 +156,11 @@ CI must run for the PR's actual base branch. Review existing workflow branch fil
 
 A clean CI run is evidence, not approval to merge or deploy.
 
-## 7. Required PR report
+## 8. Required PR report
 
 Every agent PR should include:
 - user idea and acceptance criteria;
+- **Bug review**: inspected scope, confirmed/suspected findings, severity/confidence, reproduction evidence, regression tests and unresolved risks;
 - design and files changed;
 - plugins/devices affected;
 - **references consulted** (docs, SDK headers/symbols, schemas, skills, examples, tests/workflows);
@@ -143,7 +171,7 @@ Every agent PR should include:
 - known limitations and checks not run;
 - confirmation that no release or hardware deployment was performed.
 
-## 8. Repository owner setup checklist
+## 9. Repository owner setup checklist
 
 Complete these settings in GitHub's repository settings/UI:
 1. Enable GitHub Copilot coding agent for the repository/account and confirm the repository is eligible.
@@ -157,7 +185,7 @@ Complete these settings in GitHub's repository settings/UI:
 
 These repository settings are intentionally not changed by an agent: they affect account/repository security and require an owner decision.
 
-## 9. Current limitations and next evolution
+## 10. Current limitations and next evolution
 
 - Dependabot continues weekly updates for GitHub Actions and the Docker build image; it does not perform feature development.
 - Existing plugin CI workflows are specialized. When a new plugin is introduced, add its own contract/DSP tests and ensure its workflow runs on the chosen integration branch.
