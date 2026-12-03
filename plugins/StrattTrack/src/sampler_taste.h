@@ -30,9 +30,10 @@ public:
 
     float process(float input,float amount) {
         if (!std::isfinite(input)) { reset(); return 0.0f; }
-        if (!std::isfinite(amount) || amount<=0.0f) { reset(); return input; }
+        if (!std::isfinite(amount) || amount<=0.0f) { if (active_) reset(); return input; }
         const int intensity=static_cast<int>(amount>=1.0f?100.0f:amount*100.0f+0.5f);
-        if (intensity<=0) { reset(); return input; }
+        if (intensity<=0) { if (active_) reset(); return input; }
+        active_=true;
         const float bounded=input>1.0f?1.0f:(input< -1.0f?-1.0f:input);
         pushInput(bounded);
 
@@ -83,6 +84,7 @@ public:
         std::memset(inputHistory_,0,sizeof(inputHistory_));
         std::memset(lowHistory_,0,sizeof(lowHistory_));
         inputWrite_=lowWrite_=phase_=0;
+        active_=false;
         encoderPredictor_=decoderPredictor_=0;
         encoderStepIndex_=decoderStepIndex_=0;
         ic1_=ic2_=0.0f;
@@ -179,6 +181,7 @@ private:
     float interpolator_[kMaxPhases][kHistory]{};
     SvfCoefficients svf_[101]{};
     int encoderPredictor_=0,encoderStepIndex_=0,decoderPredictor_=0,decoderStepIndex_=0;
+    bool active_=false;
     float ic1_=0.0f,ic2_=0.0f;
 };
 
