@@ -23,7 +23,9 @@ assert "An unavailable graphic-EQ band must be neutral" in src
 assert '#include "dsp_summing.h"' in src
 assert "stratt::dsp::sumProducts(consoleL,ilL,consoleR,irL)" in src
 assert "stratt::dsp::sumProducts(consoleL,ilR,consoleR,irR)" in src
-assert "stratt::dsp::linearBlend(gated,compressed,compMix)" in src
+assert "*samples[ch]=compressed;" in src
+assert "stratt::dsp::linearBlend(gated,compressed" not in src
+assert 'legacyCompMix.automatable = false;' in src
 assert "stratt::dsp::linearBlend(cleanTone,driveTone,mix)" in src
 assert "const bool toneCoefficientsChanged=!toneCoefficientsValid_ ||" in src
 assert "warmth!=toneWarmthCached_ || clarity!=toneClarityCached_;" in src
@@ -134,7 +136,7 @@ expected_page_controls = {
     "Imager": ["Pan L", "Pan R", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold", "Width"],
     "Filters": ["HP Freq", "LP Freq", "CS HP On", "CS HP Freq", "CS HP Ord", "CS LP On", "CS LP Freq", "CS LP Ord"],
     "EQ1": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
-    "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp Mix", "Comp GR", "Comp Makeup"],
+    "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp GR", "Comp Makeup"],
     "Colour": ["Drive", "Warmth", "Clarity", "Circuit Mix", "Velvet", "Sampler Taste"],
     "Output": ["Output", "Out Pan"],
 }
@@ -221,7 +223,7 @@ assert "x.version=1943;" in src
 assert len(ui["pages"])==8  # eight functional pages requested
 output_page=next(p for p in ui["pages"] if p["name"]=="Output")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Output","Out Pan"]
-assert all(sum(1 for page in ui["pages"] for control in page["controls"] if isinstance(control,dict) and control.get("param")==name)==1 for name in ("Output","Out Pan","Comp GR","Gate Hold","Comp Mix"))
+assert all(sum(1 for page in ui["pages"] for control in page["controls"] if isinstance(control,dict) and control.get("param")==name)==1 for name in ("Output","Out Pan","Comp GR","Gate Hold"))
 assert not any(isinstance(control,dict) and control.get("param")=="Fader" for page in ui["pages"] for control in page["controls"])
 assert len(re.findall(r"addParam\(",src))==75
 parameter_ids=[]
@@ -286,8 +288,9 @@ assert "constexpr float kneeDb=6.0f;" in src
 assert "gateGain_=gateGainStep(gateGain_,gateTarget,gateAtk,gateRel);" in src
 assert "gateHoldRemaining_=gateHoldSamples;" in src
 assert "if(gateHoldRemaining_>0) --gateHoldRemaining_;" in src
-assert "compMix_.next(finiteClamp(get(kCompMix),0,100,100)*0.01f,filterSmooth)" in src
-assert "*samples[ch]=stratt::dsp::linearBlend(gated,compressed,compMix);" in src
+assert "*samples[ch]=compressed;" in src
+assert "linearBlend(gated,compressed" not in src
+assert 'legacyCompMix.automatable = false;' in src
 assert "const float gateDetectAtk=coeff(1.0f,sr_), gateDetectRel=coeff(10.0f,sr_);" in src
 
 # Independent 6 dB soft-knee reference and monotonicity checks.
@@ -919,7 +922,7 @@ for left,right in ((1.0,-1.0),(0.25,-0.75),(-0.3,0.8)):
 
 # Compressor gain-reduction telemetry is appended, non-automatable and visible in DYNAMICS.
 dynamics_page=next(page for page in ui["pages"] if page["name"]=="Dynamics")
-assert [x["param"] for x in dynamics_page["controls"] if isinstance(x,dict)]==["Gate Thresh","Gate Range","Gate Attack","Gate Hold","Gate Release","Comp Thresh","Comp Ratio","Comp Attack","Comp Release","Comp Mix","Comp GR","Comp Makeup"]
+assert [x["param"] for x in dynamics_page["controls"] if isinstance(x,dict)]==["Gate Thresh","Gate Range","Gate Attack","Gate Hold","Gate Release","Comp Thresh","Comp Ratio","Comp Attack","Comp Release","Comp GR","Comp Makeup"]
 assert 'mpc::floatParam("comp_gr","Comp GR",0,60,0,"dB",1)' in src
 assert "compGr.automatable = false;" in src
 assert "compGrOut_.store(0.0f,std::memory_order_relaxed);" in src
