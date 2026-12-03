@@ -8,6 +8,7 @@ and the ARM ELF class/machine of both shipped device binaries.
 import hashlib
 import json
 import os
+import re
 import sys
 import zipfile
 
@@ -20,6 +21,18 @@ def elf_arch(data, bits, machine):
     return (len(data) >= 20 and data[:4] == b"\x7fELF" and
             data[4] == bits and data[5] == 1 and
             int.from_bytes(data[18:20], "little") == machine)
+
+
+def elf_glibc_max(data):
+    versions = [
+        (int(match.group(1)), int(match.group(2)), int(match.group(3) or 0))
+        for match in re.finditer(rb"GLIBC_(\d+)\.(\d+)(?:\.(\d+))?", data)
+    ]
+    return max(versions) if versions else None
+
+
+def version_text(version):
+    return "GLIBC_%d.%d.%d" % version
 
 
 def main(project):
@@ -98,10 +111,23 @@ def main(project):
             path = folder + "/" + rel
             if path not in names:
                 fail("%s binary missing: %s" % (label, path))
-            if not elf_arch(archive.read(path), bits, machine):
+            binary = archive.read(path)
+            if not elf_arch(binary, bits, machine):
                 fail("%s binary has wrong ELF class, endianness or machine: %s" % (label, path))
 
-    print("PASS: %s — ZIP CRC, safe paths, SHA-256, SDK manifest, UI payload and ARM32/ARM64 ELF verified" %
+            required_glibc = elf_glibc_max(binary)
+            if required_glibc is None:
+                fail("%s binary has no readable GLIBC symbol-version requirements: %s" % (label, path))
+            # Conservative Open-MPC compatibility ceilings: armv7 remains
+            # usable on MPC OS 2.x (<= 2.32), while aarch64 Gen2 supports
+            # the documented MPC OS 3.x ceiling (<= 2.39). Firmware/SDK
+            # compatibility still requires the actual target-device gate.
+            maximum_glibc = (2, 32, 0) if bits == 1 else (2, 39, 0)
+            if required_glibc > maximum_glibc:
+                fail("%s requires %s, above the supported ceiling %s" %
+                     (label, version_text(required_glibc), version_text(maximum_glibc)))
+
+    print("PASS: %s — ZIP CRC, safe paths, SHA-256, SDK manifest, UI payload, ARM ELF and GLIBC ceilings verified" %
           os.path.basename(archive_path))
     return 0
 
