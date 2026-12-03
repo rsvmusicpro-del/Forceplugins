@@ -155,6 +155,7 @@ def main(argv=None):
     zip_path = os.path.join(out_dir, zip_name)
 
     count = 0
+    checksums = []
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
         for root, dirs, files in os.walk(built):
             dirs.sort()
@@ -163,14 +164,26 @@ def main(argv=None):
                     continue
                 full = os.path.join(root, f)
                 arc = os.path.join(folder, os.path.relpath(full, built)).replace(os.sep, "/")
+                with open(full, "rb") as fh:
+                    import hashlib
+                    digest = hashlib.sha256(fh.read()).hexdigest()
                 zf.write(full, arc)
+                checksums.append("%s  %s" % (digest, arc))
                 count += 1
-        zf.writestr("INSTALL.txt", install_text(manifest, folder))
+        install = install_text(manifest, folder).encode("utf-8")
+        zf.writestr("INSTALL.txt", install)
+        import hashlib
+        checksums.append("%s  INSTALL.txt" % hashlib.sha256(install).hexdigest())
         count += 1
         readme = os.path.join(project, "README.md")
         if os.path.isfile(readme):
-            zf.write(readme, "README.md")
+            with open(readme, "rb") as fh:
+                readme_bytes = fh.read()
+            zf.writestr("README.md", readme_bytes)
+            checksums.append("%s  README.md" % hashlib.sha256(readme_bytes).hexdigest())
             count += 1
+        zf.writestr("SHA256SUMS", "\n".join(checksums) + "\n")
+        count += 1
 
     print("Packaged %d files into:" % count)
     print("  " + zip_path)
