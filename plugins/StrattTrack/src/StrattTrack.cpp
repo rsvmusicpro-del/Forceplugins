@@ -959,7 +959,7 @@ public:
             const float monoStageGain=stratt::dsp::monoCompatibilityStageGain(
                 monoMode,monoSafety);
             const float generatedDoublerSide=stereoDoubler_.process(imageMid)*doublerMix;
-            const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide;
+            const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth;
             // Exact residual reconstruction splits Side into LOW (<250 Hz), MID (250 Hz–2.5 kHz) and HIGH (>2.5 kHz); unity gains sum back to the original Side with no crossover gap.
             const float lowSide=sideLowpass_.run(shapedSide);
             const float residualSide=shapedSide-lowSide;
