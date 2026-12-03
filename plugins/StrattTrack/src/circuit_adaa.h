@@ -33,7 +33,9 @@ public:
         const double driveDelta=d-previousDrive_, modelDelta=m-previousModel_;
         const double driveScale=std::max(1.0,std::max(std::fabs(d),std::fabs(previousDrive_)));
         double y;
-        if(std::fabs(driveDelta)>1.0e-5*driveScale || std::fabs(modelDelta)>1.0e-5){
+        if(d<=1.0e-12 && previousDrive_<=1.0e-12){
+            y=x; // exact clean identity, independent of previous input and model selection
+        }else if(std::fabs(driveDelta)>1.0e-5*driveScale || std::fabs(modelDelta)>1.0e-5){
             y=variableDriveAverage(previous_,x,previousDrive_,d,previousModel_,m);
         }else{
             const double intervalDrive=0.5*(d+previousDrive_);
