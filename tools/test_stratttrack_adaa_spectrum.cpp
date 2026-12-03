@@ -156,7 +156,7 @@ int main() {
         const int binA = static_cast<int>(std::lround(toneAHz * fftSize / sampleRate));
         const int binB = static_cast<int>(std::lround(toneBHz * fftSize / sampleRate));
         if (binA <= 0 || binB <= binA || binB >= static_cast<int>(fftSize / 2)) return 3;
-        if (!runCase(sampleRate, binA, binB, 0.80)) return 4;
+        if (!runCase(sampleRate, binA, binB, 0.95)) return 4;
     }
 
     std::puts("StrattTrack ADAA spectral comparison against 8x band-limited reference OK");
