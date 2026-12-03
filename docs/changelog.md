@@ -1,3 +1,11 @@
+## StrattTrack 1.9.43 — finite-safe precision summing
+
+- Harden normalized crossfades against NaN and out-of-range mix automation while preserving exact dry/wet endpoints.
+- Keep matrix products, Mid/Side decoding and mono fold-down in double precision until the float bus boundary; contain NaN/Inf and float-range overflow without changing normal finite programme samples.
+- Extend the compiled summing regression for cancellation, endpoint transparency, malformed controls, non-finite inputs and extreme float values.
+- Preserve all parameter IDs/order, presets, Q-Link mappings, latency and normal signal-flow behaviour.
+- Bump plugin and host-reported version to 1.9.43.
+
 ## StrattTrack 1.9.40 - Cleansweep transition automation continuity
 
 - Retune the outgoing HP/LP cascade at each bounded control update while its order crossfade is active.

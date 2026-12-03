@@ -1,3 +1,7 @@
+## StrattTrack 1.9.43 — finite-safe precision summing
+
+The shared summing primitives now contain malformed automation and arithmetic at the float audio-bus boundary. Crossfades clamp invalid/out-of-range mix values to a safe normalized endpoint, preserve exact dry/wet endpoints, and sanitize non-finite inputs. Matrix products, Mid/Side decoding and mono fold-down retain double-precision accumulation and saturate only at the representable float limit, preventing an intermediate overflow from turning an otherwise recoverable audio path into infinity. Normal finite in-range processing is unchanged. Regression coverage includes cancellation, endpoint transparency, malformed mix values, NaN/Inf input and float-range overflow.
+ 
 ## StrattTrack 1.9.42 — zero-cost adaptive Clarity bypass
 
 When Clarity is at its exact neutral setting, the adaptive 3.2 kHz detector and its two band-pass filters now stop processing and clear their recursive/envelope state. This removes needless per-sample detector work while the feature is bypassed and ensures re-engagement begins without stale gain reduction. The audio samples remain exactly unchanged at 0% Clarity. No parameter IDs/order, presets, Q-Link mappings, latency or active-stage transfer change. A compiled regression checks exact bypass, detector reset and clean re-engagement.
