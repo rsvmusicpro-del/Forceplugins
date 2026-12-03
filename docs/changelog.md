@@ -1,3 +1,10 @@
+## StrattTrack 1.9.39 - sample-rate-aware graphic EQ
+
+- Bypass EQ2 graphic-EQ bell bands at/above 0.49 × Fs instead of folding unavailable 8-20 kHz bands into the audible upper midrange.
+- Preserve active 20 kHz response at 44.1 kHz and clear recursive state on bypass transitions.
+- Add regressions for exact bypass at 8 kHz, active +6 dB at 20 kHz / 44.1 kHz and clean state re-entry.
+- Bump plugin and host-reported version to 1.9.39.
+
 ## StrattTrack 1.9.38 - sample-rate-aware EQ and colour voicing
 
 - Bypass Pultec HF boost/attenuation, Warmth high shelf, Valve shading and Velvet shading when their selected/nominal corner is above 0.49 × Fs instead of folding it into the audible band.
