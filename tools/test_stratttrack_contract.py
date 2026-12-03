@@ -124,8 +124,8 @@ assert "0.055*d*base*base" in circuit
 assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.49"
-assert "x.version=1949;" in src, "Host PluginInfo version must match manifest 1.9.49"
+assert manifest["version"]=="1.9.50"
+assert "x.version=1950;" in src, "Host PluginInfo version must match manifest 1.9.50"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -133,7 +133,7 @@ assert "\\n" not in readme, "README contains literal escaped newlines instead of
 assert "\\n" not in notes, "DSP notes contain literal escaped newlines instead of Markdown line breaks"
 assert "\\n" not in (root.parents[1]/"docs"/"changelog.md").read_text(), "changelog contains literal escaped newlines"
 assert "its legacy low-level ADAA valve voicing remains active internally" in readme
-assert "Bass Mono → Correlation → Mono Compatibility / Mono Threshold → Stereo Doubler → Width" in readme
+assert "Rotation → Bass Mono → Correlation → Mono Compatibility / Mono Threshold → Width → Stereo Doubler → Low/Mid/High Width → Center/Depth" in readme
 assert "The Auto mono-protection decision acts at its specified Imager position before Width" in readme
 assert "The legacy fixed, low-level ADAA valve voicing is implemented as Circuit Mix's final internal substage" in notes
 assert "complete nonlinear path is parallel-blended, so 0% is true clean bypass" not in notes
@@ -144,7 +144,7 @@ assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","Pultec EQ"
 # Keep every requested page's visible parameter order aligned with the signal-flow design.
 expected_page_controls = {
     "Input": ["Preamp", "Phase L", "Phase R", "Invert L-R", "Pan L", "Pan R", "Console Fader"],
-    "Imager": ["Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold", "Stereo Doubler", "Rotation", "Width", "Low Width", "Mid Width", "High Width", "Center", "Depth"],
+    "Imager": ["Rotation", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold", "Width", "Stereo Doubler", "Low Width", "Mid Width", "High Width", "Center", "Depth"],
     "Filters": ["HP Freq", "LP Freq", "CS HP On", "CS HP Freq", "CS HP Ord", "CS LP On", "CS LP Freq", "CS LP Ord"],
     "Pultec EQ": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
     "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp GR", "Comp Makeup"],
@@ -230,7 +230,7 @@ assert "z1=z2=0.0f;" in src and "active=false;" in src and "active=true;" in src
 assert "if(!active) return std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1949;" in src
+assert "x.version=1950;" in src
 assert len(ui["pages"])==8  # eight functional pages requested
 output_page=next(p for p in ui["pages"] if p["name"]=="Output")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
@@ -525,7 +525,7 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192200.0):
         assert 0.0 < alpha < 1.0
         assert cutoff < 0.5 * sample_rate
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
-assert "x.version=1949;" in src
+assert "x.version=1950;" in src
 assert "stratt::dsp::TubeColour tubeColour;" in src and "tubeColour.reset();" in src
 assert "const float linearReference=hasPreviousTubeInput?0.5f*(x+previous/tubeDrive):x;" in src
 assert "Circuit Mix -> fixed ADAA valve stage -> output balance" not in src
@@ -822,7 +822,7 @@ for sr in (44100,48000,96000):
     for _ in range(round(0.001*sr)):
         gain += alpha*(-1.0-gain)
     assert abs(gain-(-1.0+2.0*math.exp(-1.0)))<0.002
-assert "x.version=1949;" in src
+assert "x.version=1950;" in src
 assert "phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));" in src
 assert "phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);" in src
 assert "phaseWait_[channel]>=phaseWaitLimit_" in src
@@ -1058,7 +1058,7 @@ assert "Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_;" in src
 assert src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert src.index("ch_[c].toneWarmthLow.shelf") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)")
 assert all(len(values.split(","))==82 for _,values in programs)
-assert "x.version=1949;" in src
+assert "x.version=1950;" in src
 assert "At 0% both paths are exactly neutral" in readme
 # Independent centre-gain targets for the RBJ peaking sections.
 for amount in (0.0,0.25,0.5,1.0):
@@ -1311,8 +1311,8 @@ assert "residualLowpass_+lowpassAlpha*(dc-residualLowpass_)" in velvet_header
 assert "return std::isfinite(output)?output:input;" in velvet_header
 assert "return x+(velvetLowpass-x)*(0.48f*amount);" not in src
 assert "velvetCircuit.process(x,0.28f*amount)" not in src
-assert manifest["version"]=="1.9.49"
-assert "x.version=1949;" in src
+assert manifest["version"]=="1.9.50"
+assert "x.version=1950;" in src
 for sample_rate in (44100.0,48000.0,96000.0,192000.0):
     cutoff=min(13500.0,0.45*sample_rate)
     d=1.0-math.cos(2.0*math.pi*cutoff/sample_rate)
