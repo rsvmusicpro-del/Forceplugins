@@ -35,6 +35,19 @@ jobs:
           python-version: "3.11"
       - name: Static parameter and DSP contract
         run: python tools/test_stratttrack_contract.py
+      - name: Run key DSP regressions with AddressSanitizer and UBSan
+        run: |
+          set -euo pipefail
+          cxx="${CXX:-c++}"
+          flags=(-std=c++11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all -Iframework -Iplugins/StrattTrack/src)
+          "$cxx" "${flags[@]}" tools/test_stratttrack_summing.cpp -o /tmp/test_stratttrack_summing_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_summing_asan
+          "$cxx" "${flags[@]}" tools/test_stratttrack_circuit_adaa.cpp -o /tmp/test_stratttrack_circuit_adaa_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_circuit_adaa_asan
+          "$cxx" "${flags[@]}" tools/test_stratttrack_filter_denormals.cpp -o /tmp/test_stratttrack_filter_denormals_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_filter_denormals_asan
+          "$cxx" "${flags[@]}" tools/test_stratttrack_adaa_spectrum.cpp -o /tmp/test_stratttrack_adaa_spectrum_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_adaa_spectrum_asan
       - name: Verify StrattTrack denormal flush boundaries
         run: |
           c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_biquad_denormals.cpp -o /tmp/test_stratttrack_biquad_denormals
@@ -129,6 +142,8 @@ jobs:
         run: python tools/test_stratttrack_audio_simulation.py --render plugins/StrattTrack/build/test.wav
       - name: Package installable ZIP
         run: python tools/package.py plugins/StrattTrack
+      - name: Verify package checksums, layout and ARM binaries
+        run: python tools/test_stratttrack_package.py plugins/StrattTrack
       - uses: actions/upload-artifact@v6
         with:
           name: StrattTrack-MPC
