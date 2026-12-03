@@ -1,3 +1,7 @@
+## CPU optimization — exact neutral filter bypass
+
+Biquad bell, shelf and resonant-boost design now short-circuits exact zero-dB requests to the existing identity-section path. Graphic-EQ Q calculation is skipped for exact neutral bands. The identity setter clears recurrence state exactly as the previous coefficient path did. No approximation, transfer-function change, parameter/state mapping change, or sample-loop change is introduced.
+
 ## ADAA spectral validation — physical-frequency sweep
 
 The offline ADAA comparison now supplements its normalized-frequency matrix with a coherent physical-frequency sweep: two-tone intermodulation near 7.6/10.7 kHz is checked at 44.1, 48, 88.2, 96 and 192 kHz against the 8x band-limited reference. The test selects FFT bins per rate, preserving coherent analysis while checking sample-rate scaling. This is a validation-only change: it does not alter the production transfer, plugin parameters, latency or CPU cost.
@@ -553,3 +557,8 @@ No parameter identity/order, range, display precision, automation mapping, facto
 ## StrattTrack 1.9.31 — Valve residual-only voicing
 
 The hybrid ECC83/6SN7 ADAA output is compared with the identity-path interval average, not the instantaneous sample: for current input x[n] and previous input x[n−1], the linear reference is (x[n]+x[n−1])/2. The nonlinear residual is r[n]=ADAA_Tube(x[n],x[n−1])−(x[n]+x[n−1])/2. The existing 3 Hz DC servo and 18 kHz HF shade operate only on r[n], and the original dry path is summed unchanged with the established 72% shaded / 28% direct harmonic residual. This prevents the DC servo from imposing low-frequency phase shift or attenuation on the complete programme and prevents first-order ADAA's half-sample linear response from contaminating the harmonic branch. The transfer curve, drive factor, hybrid blend, asymmetry, knees, parameter IDs, presets, Q-Link mappings, latency and stage position remain unchanged. The compiled regression verifies dry-path transparency, residual DC rejection, headroom, finite recovery and independent L/R state.
+
+
+## Sampler Taste — vintage sampler texture
+
+Sampler Taste is an optional channel-local colour stage placed immediately before the permanent Valve stage. At 0% it returns the input sample unchanged and clears its own memory. Increasing the control progressively moves the converter model from 16-bit toward 12-bit quantization, applies a 14.5 kHz one-pole reconstruction shade, and adds a restrained asymmetric low-order transfer for body. A 4 Hz DC servo removes the offset from the even-harmonic component. The clean signal is blended with this model by the same smoothed amount, so the control is click-safe and its default is transparent. The intentional quantization texture is part of the effect; this stage is not claimed to recreate a specific AKAI model or to be bit-identical to period hardware. The filter coefficient is calculated in prepare(), with no allocation or per-sample transcendental calls. Stereo state is independent.

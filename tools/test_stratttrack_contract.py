@@ -135,7 +135,7 @@ expected_page_controls = {
     "Filters": ["HP Freq", "LP Freq", "CS HP On", "CS HP Freq", "CS HP Ord", "CS LP On", "CS LP Freq", "CS LP Ord"],
     "EQ1": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
     "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp Mix", "Comp GR", "Comp Makeup"],
-    "Colour": ["Drive", "Warmth", "Clarity", "Circuit Mix", "Velvet"],
+    "Colour": ["Drive", "Warmth", "Clarity", "Circuit Mix", "Velvet", "Sampler Taste"],
     "Output": ["Output", "Out Pan"],
 }
 for page in ui["pages"]:
@@ -144,7 +144,7 @@ for page in ui["pages"]:
         assert visible == expected_page_controls[page["name"]], (page["name"], visible)
 assert ui["qlinkGroups"] == "rows"
 # Sparse pages are deliberately distributed over the full four-row surface; active controls are centered within each Q-Link row group.
-expected_rows={"Input":[4,1,0,0],"Imager":[4,3,0,0],"Filters":[4,4,0,0],"EQ1":[4,4,0,0],"EQ2":[4,4,4,4],"Dynamics":[4,1,4,3],"Colour":[4,1,0,0],"Output":[2,0,0,0]}
+expected_rows={"Input":[4,1,0,0],"Imager":[4,3,0,0],"Filters":[4,4,0,0],"EQ1":[4,4,0,0],"EQ2":[4,4,4,4],"Dynamics":[4,1,4,3],"Colour":[4,2,0,0],"Output":[2,0,0,0]}
 for page in ui["pages"]:
     assert len(page["controls"])==16, (page["name"],len(page["controls"]))
     if page["name"] in expected_rows:
@@ -210,7 +210,7 @@ output_page=next(p for p in ui["pages"] if p["name"]=="Output")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Output","Out Pan"]
 assert all(sum(1 for page in ui["pages"] for control in page["controls"] if isinstance(control,dict) and control.get("param")==name)==1 for name in ("Output","Out Pan","Comp GR","Gate Hold","Comp Mix"))
 assert not any(isinstance(control,dict) and control.get("param")=="Fader" for page in ui["pages"] for control in page["controls"])
-assert len(re.findall(r"addParam\(",src))==74
+assert len(re.findall(r"addParam\(",src))==75
 parameter_ids=[]
 for line in src.splitlines():
     if "addParam(legacyInput)" in line:
@@ -231,7 +231,7 @@ assert parameter_ids==[
     "bass_mono","cs_hp_on","cs_hp_freq","cs_hp_order","cs_lp_on","cs_lp_freq","cs_lp_order",
     "mono_compatibility","mono_threshold",
     "eq_20","eq_31_5","eq_50","eq_80","eq_125","eq_200","eq_315","eq_500",
-    "eq_800","eq_1250","eq_2000","eq_3150","eq_5000","eq_8000","eq_12500","eq_20000","comp_gr","tone_warmth","tone_clarity","gate_hold","comp_mix","velvet_color"
+    "eq_800","eq_1250","eq_2000","eq_3150","eq_5000","eq_8000","eq_12500","eq_20000","comp_gr","tone_warmth","tone_clarity","gate_hold","comp_mix","velvet_color","sampler_taste"
 ], "Parameter IDs/order are a serialized host-state contract"
 programs=re.findall(r'addProgram\("([^"]+)",\s*\{([^}]*)\}\)',src)
 assert programs and all(len(values.split(","))==len(parameter_ids) for _,values in programs), "Preset values must match the parameter count"
@@ -245,6 +245,8 @@ assert '#include "circuit_adaa.h"' in src and "CircuitAdaa circuit;" in src
 assert "ch_[ch].circuit.process(clean,drive)" in src
 assert "simpsonVariable" in (root.parents[1]/"tools"/"test_stratttrack_circuit_adaa.cpp").read_text()
 assert "if(mix>0.0f && drive>0.0f)" in src and "else ch_[ch].circuit.reset();" in src
+assert "ch_[ch].samplerTaste.process(*samples[ch],samplerTaste)" in src
+assert src.index("ch_[ch].samplerTaste.process(*samples[ch],samplerTaste)") < src.index("tubeStage(*samples[ch]")
 assert src.index("float driven=clean;") < src.index("if(mix>0.0f && drive>0.0f)") < src.index("ch_[ch].circuit.process(clean,drive)") < src.index("float cleanTone=clean;") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("float driveTone=driven;") < src.index("driveTone=tone.driveToneWarmthLow.run(driveTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert any(control.get("param")=="Console Fader" for page in ui["pages"] for control in page["controls"] if isinstance(control,dict))
 assert "stratt::dsp::InputDcBlocker inputDc;" in src
@@ -443,7 +445,7 @@ assert "x.version=1942;" in src
 assert "stratt::dsp::TubeColour tubeColour;" in src and "tubeColour.reset();" in src
 assert "const float linearReference=hasPreviousTubeInput?0.5f*(x+previous/tubeDrive):x;" in src
 assert "Circuit Mix -> fixed ADAA valve stage -> output balance" not in src
-assert src.index("*samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix)") < src.index("Circuit Mix includes the legacy fixed, low-level ADAA valve") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("velvetStage(*samples[ch],velvetColor,velvetHfAlpha_,valveDcCoef_)") < src.index("ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);")
+assert src.index("*samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix)") < src.index("ch_[ch].samplerTaste.process(*samples[ch],samplerTaste)") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("velvetStage(*samples[ch],velvetColor,velvetHfAlpha_,valveDcCoef_)") < src.index("ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);")
 r=math.exp(-2.0*math.pi*3.0/44100.0)
 y, x_prev = 0.0, 0.0
 for _ in range(100000):
@@ -653,7 +655,7 @@ input_page=next(p for p in ui["pages"] if p["name"]=="Input")
 assert ui["qlinkGroups"]=="rows"
 assert [x["param"] for x in input_page["controls"] if isinstance(x,dict)]==["Preamp","Console Fader","Phase L","Phase R","Invert L-R"]
 assert not any(isinstance(x,dict) and x.get("param")=="Input" for x in input_page["controls"])
-assert "kInvertLR, kWidth, kCorrelation, kBassMono," in src and "kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,\n    kMonoCompatibility, kMonoThreshold," in src and "kGraphicEq01" in src and "kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kCount" in src
+assert "kInvertLR, kWidth, kCorrelation, kBassMono," in src and "kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,\n    kMonoCompatibility, kMonoThreshold," in src and "kGraphicEq01" in src and "kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kCount" in src
 assert 'addParam(mpc::boolParam("invert_lr","Invert L-R",false))' in src
 assert 'addParam(mpc::floatParam("width","Width",0,200,100,"%",3))' in src
 assert 'addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",3))' in src
@@ -935,7 +937,7 @@ assert "all %d automatable parameters restored from the chunk" in host_sim
 # Warmth / Clarity: parameter identity, placement, smoothing and response design.
 assert 'addParam(mpc::floatParam("tone_warmth","Warmth",0,100,0,"%",2))' in src
 assert 'addParam(mpc::floatParam("tone_clarity","Clarity",0,100,0,"%",2))' in src
-assert "kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kCount" in src
+assert "kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kCount" in src
 assert "toneWarmth_.snap(finiteClamp(get(kToneWarmth),0,100,0)*0.01f)" in src
 assert "toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f)" in src
 assert "toneWarmth_.next(" in src and "toneClarity_.next(" in src and "velvetColor_.next(" in src
@@ -945,10 +947,10 @@ assert "ch_[c].toneClarityLow.bell(sr_,280.0f,0.75f,-1.5f*clarity)" in src
 assert "ch_[c].toneClarityPresence.bell(sr_,3200.0f,0.80f,1.75f*clarity)" in src
 assert "cleanTone=tone.toneWarmthLow.run(cleanTone);" in src and "driveTone=tone.driveToneWarmthLow.run(driveTone);" in src
 assert "cleanTone=tone.toneClarityLow.run(cleanTone);" in src and "driveTone=tone.driveToneClarityLow.run(driveTone);" in src
-assert "Smooth toneWarmth_,toneClarity_,velvetColor_;" in src
+assert "Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_;" in src
 assert src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert src.index("ch_[c].toneWarmthLow.shelf") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)")
-assert all(len(values.split(","))==74 for _,values in programs)
+assert all(len(values.split(","))==75 for _,values in programs)
 assert "x.version=1942;" in src
 assert "At 0% both paths are exactly neutral" in readme
 # Independent centre-gain targets for the RBJ peaking sections.
