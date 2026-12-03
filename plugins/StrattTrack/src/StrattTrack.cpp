@@ -688,7 +688,7 @@ public:
         const float compAtk=coeff(get(kCompAttack),sr_), compRel=coeff(get(kCompRelease),sr_);
         // A fast, fixed detector makes threshold decisions stable; user timing
         // controls shape the audible gain envelope independently.
-        const float gateDetectAtk=coeff(2.0f,sr_), gateDetectRel=coeff(35.0f,sr_);
+        const float gateDetectAtk=coeff(1.0f,sr_), gateDetectRel=coeff(5.0f,sr_);
         const float cmix=finiteClamp(get(kCircuitMix)*0.01f,0,1,0);
         const float samplerTasteTarget=finiteClamp(get(kSamplerTaste),0,100,0)*0.01f;
         const float tapeTarget=finiteClamp(get(kTape),0,100,0)*0.01f;

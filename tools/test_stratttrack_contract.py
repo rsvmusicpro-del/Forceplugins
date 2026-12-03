@@ -370,7 +370,7 @@ assert "gateHoldRemaining_=gateHoldSamples;" in src
 assert "if(gateHoldRemaining_>0) --gateHoldRemaining_;" in src
 assert "*samples[ch]=compressed;" in src
 assert "linearBlend(gated,compressed" not in src
-assert "const float gateDetectAtk=coeff(2.0f,sr_), gateDetectRel=coeff(35.0f,sr_);" in src
+assert "const float gateDetectAtk=coeff(1.0f,sr_), gateDetectRel=coeff(5.0f,sr_);" in src
 
 # Independent 6 dB soft-knee reference and monotonicity checks.
 def soft_knee_gain(over, ratio, knee_db=6.0):

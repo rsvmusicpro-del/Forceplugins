@@ -1,7 +1,7 @@
 ## StrattTrack 1.9.53 — professional RMS gate detector
 
 - Replace peak-following gate decisions with a stereo-linked, squared-amplitude detector. The detector follows the louder channel, so a hard-panned source still opens both channels without a 3 dB threshold shift.
-- Add a 2 ms detector attack and 35 ms detector release, independent from the user-controlled audible gate Attack/Release. Preserve the 3 dB amplitude hysteresis (6 dB in power), Hold, Range and existing parameter identities.
+- Add a 1 ms detector attack and 5 ms detector release, independent from the user-controlled audible gate Attack/Release. Preserve the 3 dB amplitude hysteresis (6 dB in power), Hold, Range and existing parameter identities.
 - Bound samples before squaring, flush denormal detector state, and keep the detector free of allocation, locks and per-sample transcendental calls.
 - Add a calibration regression proving a sine that crosses the threshold at its peaks but remains below it in RMS does not open the gate.
 - Power-domain detector: `p[n] = max(L[n]^2, R[n]^2)`; `e[n] = a e[n-1] + (1-a)p[n]`; `a = exp(-1/(tau Fs))`; open at `e > T^2`, close below `T^2 * 10^(-6/10)`. The -6 dB power hysteresis corresponds to 3 dB amplitude hysteresis.
