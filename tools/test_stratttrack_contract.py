@@ -150,7 +150,7 @@ expected_page_controls = {
     "EQ1": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
     "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp GR", "Comp Makeup"],
     "Colour": ["Drive", "Warmth", "Clarity", "Circuit Mix", "Velvet", "Sampler Taste"],
-    "Output": ["Output", "Out Pan"],
+    "Output": ["Out Pan", "Output"],
 }
 for page in ui["pages"]:
     visible = [control["param"] for control in page["controls"] if isinstance(control, dict) and "param" in control]
@@ -170,9 +170,9 @@ for page in ui["pages"]:
             assert occupied==expected, (page["name"],row,occupied)
 eq_page=next(page for page in ui["pages"] if page["name"]=="EQ2")
 assert all(control!="empty" for control in eq_page["controls"])
-assert ui["kit"]=="mpc-red"
-assert ui["style"]["background"]=="ff1e1d1e" and ui["style"]["accent"]=="ff123b70"
-assert ui["style"]["text"]=="ffffffff" and ui["style"]["muted"]=="ff85878a"
+assert ui["kit"]=={"theme":"mpc-red","accent":"ff20a8ff"}
+assert ui["style"]["background"]=="ff1e1d1e" and ui["style"]["accent"]=="ff20a8ff"
+assert ui["style"]["text"]=="ffffffff" and ui["style"]["muted"]=="ffe6e8eb"
 assert all(page.get("background")=="Fond.png" for page in ui["pages"])
 background_png=(root/"assets"/"Fond.png").read_bytes()
 assert background_png[:8]==bytes((137,80,78,71,13,10,26,10))
@@ -234,7 +234,7 @@ assert "0.010f*std::fmax(sr_,1.0f)" in src
 assert "x.version=1949;" in src
 assert len(ui["pages"])==8  # eight functional pages requested
 output_page=next(p for p in ui["pages"] if p["name"]=="Output")
-assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Output","Out Pan"]
+assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
 assert all(sum(1 for page in ui["pages"] for control in page["controls"] if isinstance(control,dict) and control.get("param")==name)==1 for name in ("Output","Out Pan","Comp GR","Gate Hold"))
 assert not any(isinstance(control,dict) and control.get("param")=="Fader" for page in ui["pages"] for control in page["controls"])
 assert len(re.findall(r"addParam\(",src))==82
@@ -711,7 +711,7 @@ assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+hi
 assert "stratt::dsp::decodeMidSide(safetyMid,bandShapedSide*bandSafety,xL,xR);" in src
 assert "bassMonoSideHp_.pass(sr_,bassFreq,true);" in src
 assert "stratt::dsp::decodeMidSide(safetyMid,bandShapedSide*bandSafety,xL,xR);" in src
-assert [x["param"] for x in next(p for p in ui["pages"] if p["name"]=="Output")["controls"] if isinstance(x,dict)]==["Output","Out Pan"]
+assert [x["param"] for x in next(p for p in ui["pages"] if p["name"]=="Output")["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
 
 # Independent mid/side invariants: decode round-trip and mono fold-down.
 for left,right in ((1.0,1.0),(1.0,-1.0),(0.25,-0.75),(-0.3,0.8)):
@@ -932,7 +932,7 @@ eq_stage=src.index("x=s.hp.process(x);",width_stage)
 assert bass_stage < correlation_stage < mono_stage < width_stage < eq_stage
 assert src.index("xL=*samples[0];") > src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)")
 assert "monoOutputSafety" not in src and "monoOutputCorr" not in src
-assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Output","Out Pan"]
+assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
 
 # Independent Auto transfer checks: no action above threshold, gradual Side reduction below it.
 def mono_auto_gain(rho, threshold):
@@ -1283,3 +1283,15 @@ assert src.index("const bool csHpEnabledTarget=getBool(kCsHpEnable);") < src.ind
 assert src.index("const bool csLpEnabledTarget=getBool(kCsLpEnable);") < src.index("for(int i=blockStart;i<blockEnd;++i) {")
 assert "csHpEnable_.next(getBool(" not in src and "csLpEnable_.next(getBool(" not in src
 print("StrattTrack Cleansweep parameter snapshot and realtime read contract OK")
+
+# Output UI order and contrast are part of the user-visible contract.
+output_page = next(page for page in ui["pages"] if page["name"] == "Output")
+output_controls = [control for control in output_page["controls"] if isinstance(control, dict)]
+assert [control["param"] for control in output_controls] == ["Out Pan", "Output"]
+assert ui["kit"] == {"theme": "mpc-red", "accent": "ff20a8ff"}
+assert ui["style"]["accent"] == "ff20a8ff"
+assert ui["style"]["muted"] == "ffe6e8eb"
+# The real DSP order is Out Pan followed by the final master Output gain.
+assert src.index("xL*=oL;") < src.index("ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);")
+assert src.index("xR*=oR;") < src.index("ctx.outputs[1][i]=stratt::dsp::finiteAudioOutput(xR*og);")
+print("StrattTrack Output page order, high-contrast accent and label contrast checks OK")
