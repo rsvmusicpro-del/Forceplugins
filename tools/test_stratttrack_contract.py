@@ -1283,3 +1283,15 @@ assert src.index("const bool csHpEnabledTarget=getBool(kCsHpEnable);") < src.ind
 assert src.index("const bool csLpEnabledTarget=getBool(kCsLpEnable);") < src.index("for(int i=blockStart;i<blockEnd;++i) {")
 assert "csHpEnable_.next(getBool(" not in src and "csLpEnable_.next(getBool(" not in src
 print("StrattTrack Cleansweep parameter snapshot and realtime read contract OK")
+
+# Output UI order and contrast are part of the user-visible contract.
+output_page = next(page for page in ui["pages"] if page["name"] == "Output")
+output_controls = [control for control in output_page["controls"] if isinstance(control, dict)]
+assert [control["param"] for control in output_controls] == ["Out Pan", "Output"]
+assert ui["kit"] == {"theme": "mpc-red", "accent": "ff20a8ff"}
+assert ui["style"]["accent"] == "ff20a8ff"
+assert ui["style"]["muted"] == "ffe6e8eb"
+# The real DSP order is Out Pan followed by the final master Output gain.
+assert src.index("xL*=oL;") < src.index("ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);")
+assert src.index("xR*=oR;") < src.index("ctx.outputs[1][i]=stratt::dsp::finiteAudioOutput(xR*og);")
+print("StrattTrack Output page order, high-contrast accent and label contrast checks OK")
