@@ -491,7 +491,7 @@ public:
     void internalProcess(float** inputs, float** outputs, int numFrames)
     {
         ScopedDenormalsOff denormalsOff;
-        if (numFrames <= 0 || (info_.numOutputs > 0 && outputs == nullptr))
+        if (numFrames <= 0 || (info_.numInputs > 0 && inputs == nullptr) || (info_.numOutputs > 0 && outputs == nullptr))
         {
             numMidiIn_ = 0;
             numMidiOut_ = 0;
