@@ -86,7 +86,6 @@ void configure(StrattTrack& plugin, bool gateEnabled)
     plugin.set(kGateAttack, 10.0f);
     plugin.set(kGateRelease, 200.0f);
     plugin.set(kGateHold, 40.0f);
-    plugin.set(kCompMix, 100.0f);
     plugin.set(kCompThresh, 0.0f);
     plugin.set(kCompRatio, 1.0f);
     plugin.set(kCompMakeup, 0.0f);
@@ -151,7 +150,7 @@ void checkGateHold()
     }
 }
 
-void configureParallel(StrattTrack& plugin, float mix)
+void configureSerial(StrattTrack& plugin, float legacyMix)
 {
     configure(plugin, false);
     plugin.set(kGateHold, 0.0f);
@@ -159,12 +158,12 @@ void configureParallel(StrattTrack& plugin, float mix)
     plugin.set(kCompRatio, 10.0f);
     plugin.set(kCompAttack, 1.0f);
     plugin.set(kCompRelease, 100.0f);
-    plugin.set(kCompMix, mix);
+    // Retired compatibility parameter must not alter the now-serial compressor.
+    plugin.set(kCompMix, legacyMix);
     plugin.reset();
 }
 
-
-void configureParallelReference(StrattTrack& plugin)
+void configureDryReference(StrattTrack& plugin)
 {
     configure(plugin, false);
     plugin.set(kGateHold, 0.0f);
@@ -172,30 +171,26 @@ void configureParallelReference(StrattTrack& plugin)
     plugin.set(kCompRatio, 1.0f);
     plugin.set(kCompAttack, 1.0f);
     plugin.set(kCompRelease, 100.0f);
-    plugin.set(kCompMix, 0.0f);
     plugin.reset();
 }
 
-void checkParallelCompression()
+void checkSerialCompression()
 {
-    StrattTrack dryReference, halfReference, wetReference, dry, half, wet;
-    configureParallelReference(dryReference);
-    configureParallelReference(halfReference);
-    configureParallelReference(wetReference);
-    configureParallel(dry, 0.0f);
-    configureParallel(half, 50.0f);
-    configureParallel(wet, 100.0f);
-    double phaseDry = 0.0, phaseHalf = 0.0, phaseWet = 0.0;
-    const RmsPair dryLevel = renderSegment(dryReference, dry, 48000, 0.50f, phaseDry, 24000, 48000);
-    const RmsPair halfLevel = renderSegment(halfReference, half, 48000, 0.50f, phaseHalf, 24000, 48000);
-    const RmsPair wetLevel = renderSegment(wetReference, wet, 48000, 0.50f, phaseWet, 24000, 48000);
-    const double dryRms = dryLevel.gated;
-    const double halfRms = halfLevel.gated;
-    const double wetRms = wetLevel.gated;
-    if (!(wetRms < dryRms * 0.60 && halfRms < dryRms * 0.90 &&
-          halfRms > wetRms * 1.10 && std::isfinite(halfRms))) {
-        std::fprintf(stderr, "parallel compressor blend mismatch: dry %.4f half %.4f wet %.4f\n",
-                     dryRms, halfRms, wetRms);
+    StrattTrack dryReference, serialLegacyZero, serialLegacyFull;
+    configureDryReference(dryReference);
+    configureSerial(serialLegacyZero, 0.0f);
+    configureSerial(serialLegacyFull, 100.0f);
+    double phaseDry = 0.0, phaseZero = 0.0, phaseFull = 0.0;
+    const RmsPair dryLevel = renderSegment(dryReference, serialLegacyZero, 48000, 0.50f, phaseDry, 24000, 48000);
+    const RmsPair zeroLevel = renderSegment(dryReference, serialLegacyZero, 48000, 0.50f, phaseZero, 24000, 48000);
+    const RmsPair fullLevel = renderSegment(dryReference, serialLegacyFull, 48000, 0.50f, phaseFull, 24000, 48000);
+    const double dryRms = dryLevel.reference;
+    const double zeroRms = zeroLevel.gated;
+    const double fullRms = fullLevel.gated;
+    if (!(zeroRms < dryRms * 0.60 && std::isfinite(zeroRms) &&
+          std::fabs(zeroRms-fullRms) < dryRms*1.0e-5)) {
+        std::fprintf(stderr, "serial compressor / inert legacy mix mismatch: dry %.4f mix-0 %.4f mix-100 %.4f\\n",
+                     dryRms, zeroRms, fullRms);
         std::exit(1);
     }
 }
@@ -205,7 +200,7 @@ int main()
 {
     checkGateAttackAndRelease();
     checkGateHold();
-    checkParallelCompression();
-    std::puts("StrattTrack gate runtime attack/release regression: PASS");
+    checkSerialCompression();
+    std::puts("StrattTrack gate and serial compressor runtime regressions: PASS");
     return 0;
 }
