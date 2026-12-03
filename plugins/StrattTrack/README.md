@@ -138,7 +138,7 @@ The Auto Mono Compatibility detector now uses the same normalized-correlation he
 
 ## 1.9.18 UAD Pultec control naming
 
-Renamed the eight EQ1 Pultec labels to match Universal Audio's documented EQP-1A terminology: Low Frequency, LF Boost, LF Attenuation, High Frequency, HF Boost, HF Bandwidth (Q), HF Attenuation Frequency and HF Attenuation. This is a display-label and version update only; parameter IDs, DSP processing, parameter order, ranges, defaults, presets, saved-state compatibility and Q-Link assignments are unchanged.
+Renamed the Pultec EQ labels to match Universal Audio's documented EQP-1A terminology: Low Frequency, LF Boost, LF Attenuation, High Frequency, HF Boost, HF Bandwidth (Q), HF Attenuation Frequency and HF Attenuation. This is a display-label and version update only; parameter IDs, DSP processing, parameter order, ranges, defaults, presets, saved-state compatibility and Q-Link assignments are unchanged.
 
 ## 1.9.16 Dynamics Q-Link grouping
 
