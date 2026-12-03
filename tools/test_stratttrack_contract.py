@@ -1346,7 +1346,7 @@ assert "driveModel_.next(" in src and "driveBassProtect_.next(" in src
 assert "tone.driveBassLowState=stratt::dsp::flushDenormal" in src
 assert "protectedLow=tone.driveBassLowState*driveBassProtect" in src
 assert "const float protectedLow=tone.driveBassLowState*driveBassProtect;" in src
-assert "const float driveInput=clean-protectedLow;" in src
+assert "float driveInput=clean-protectedLow;" in src
 assert "driven=tone.circuit.process(driveInput,drive,driveModel)+protectedLow;" in src
 assert "driveBassAlpha_=onePoleLowpassAlpha(sr_,140.0f);" in src
 assert "driveMidHp.pass(sr_,720.0f,true)" in src and "driveMidLp.pass(sr_,5200.0f,false)" in src
