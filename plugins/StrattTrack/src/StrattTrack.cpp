@@ -15,6 +15,7 @@
 #include "circuit_adaa.h"
 #include "velvet_colour.h"
 #include "sampler_taste.h"
+#include "tape_colour.h"
 #include "tube_colour.h"
 #include "mono_compatibility.h"
 
@@ -43,7 +44,7 @@ enum P {
     kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,
     kMonoCompatibility, kMonoThreshold,
     kGraphicEq01, kGraphicEq02, kGraphicEq03, kGraphicEq04, kGraphicEq05, kGraphicEq06, kGraphicEq07, kGraphicEq08,
-    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kCount
+    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kTape, kCount
 };
 static const float kGraphicEqFrequencies[16] = {250.0f,315.0f,400.0f,500.0f,630.0f,800.0f,1000.0f,1250.0f,1600.0f,2000.0f,2500.0f,3150.0f,4000.0f,5000.0f,6300.0f,8000.0f};
 // Preserve the existing per-band fractional-octave width profile; centre changes do not retune Q.
@@ -372,6 +373,7 @@ struct Channel {
     stratt::dsp::CircuitAdaa circuit;
     stratt::dsp::VelvetColour velvet;
     stratt::dsp::SamplerTaste samplerTaste;
+    stratt::dsp::TapeColour tape;
     stratt::dsp::CleansweepButterworth csHp{stratt::dsp::CleansweepButterworth::Mode::Highpass};
     stratt::dsp::CleansweepButterworth csHpOld{stratt::dsp::CleansweepButterworth::Mode::Highpass};
     stratt::dsp::CleansweepButterworth csLp{stratt::dsp::CleansweepButterworth::Mode::Lowpass};
@@ -380,7 +382,7 @@ struct Channel {
     float previousTubeInput=0.0f;
     bool hasPreviousTubeInput=false;
     stratt::dsp::TubeColour tubeColour;
-    void reset(){inputDc.reset();console.reset();circuit.reset();velvet.reset();samplerTaste.reset();hp.reset();lp.reset();csHp.reset();csHpOld.reset();csLp.reset();csLpOld.reset();for(int i=0;i<16;++i) graphic[i].reset();
+    void reset(){inputDc.reset();console.reset();circuit.reset();velvet.reset();samplerTaste.reset();tape.reset();hp.reset();lp.reset();csHp.reset();csHpOld.reset();csLp.reset();csLpOld.reset();for(int i=0;i<16;++i) graphic[i].reset();
         ptHighBoost.reset();ptLfInteraction.reset();
         toneWarmthLow.reset();toneWarmthHigh.reset();toneClarityLow.reset();toneClarityPresence.reset();
         driveToneWarmthLow.reset();driveToneWarmthHigh.reset();driveToneClarityLow.reset();driveToneClarityPresence.reset();
@@ -552,6 +554,8 @@ public:
         addParam(mpc::floatParam("imager_high_width","High Width",0,200,100,"%",1));
         // Optional mono-to-stereo enhancement.
         addParam(mpc::boolParam("stereo_doubler","Stereo Doubler",false));
+        // Appended to preserve all existing parameter identities and indices.
+        addParam(mpc::floatParam("tape","Tape",0,100,0,"%",2));
         addProgram("Clean", {
             0, 0, 0, 0, -100, 100, 20, 22000, -80, 60, 1, 120,
             0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2,
@@ -637,6 +641,7 @@ public:
         toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f);
         velvetColor_.snap(finiteClamp(get(kVelvetColor),0,100,0)*0.01f);
         samplerTaste_.snap(finiteClamp(get(kSamplerTaste),0,100,0)*0.01f);
+        tape_.snap(finiteClamp(get(kTape),0,100,0)*0.01f);
         imagerRotation_.snap(finiteClamp(get(kImagerRotation),-180,180,0));
         imagerCenter_.snap(finiteClamp(get(kImagerCenter),-12,12,0));
         imagerDepth_.snap(finiteClamp(get(kImagerDepth),0,100,0)*0.06f);
@@ -686,6 +691,7 @@ public:
         const float gateDetectAtk=coeff(1.0f,sr_), gateDetectRel=coeff(10.0f,sr_);
         const float cmix=finiteClamp(get(kCircuitMix)*0.01f,0,1,0);
         const float samplerTasteTarget=finiteClamp(get(kSamplerTaste),0,100,0)*0.01f;
+        const float tapeTarget=finiteClamp(get(kTape),0,100,0)*0.01f;
         const bool monoInputBus=ctx.numInputs<2 || ctx.inputs==nullptr || ctx.inputs[1]==nullptr;
         const float doublerEngage=1.0f-std::exp(-1.0f/(0.010f*std::fmax(sr_,1.0f)));
         const float doublerRelease=1.0f-std::exp(-1.0f/(0.080f*std::fmax(sr_,1.0f)));
@@ -1080,8 +1086,10 @@ public:
             // equal attenuation in both channels, preventing image movement.
             clarityDynamics_.process(*samples[0],*samples[1],clarity);
             const float samplerTaste=samplerTaste_.next(samplerTasteTarget,sampleSmooth);
+            const float tapeAmount=tape_.next(tapeTarget,sampleSmooth);
             for(int ch=0;ch<2;++ch) {
                 *samples[ch]=ch_[ch].samplerTaste.process(*samples[ch],samplerTaste);
+                *samples[ch]=ch_[ch].tape.process(*samples[ch],tapeAmount);
                 // The permanent low-level ADAA Valve follows Sampler Taste. Its transfer
                 // remains unchanged; this insertion only adds the optional
                 // converter-style colour immediately ahead of that stage.
