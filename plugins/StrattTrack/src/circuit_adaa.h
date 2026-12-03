@@ -100,13 +100,13 @@ private:
     }
     static double adaptiveDriveSegment(double x0,double dx,double d0,double dd,
                                        double ta,double tb,int depth){
-        // A 3-point estimate is nested conceptually with the 5-point accuracy
-        // check: smooth intervals need only eight transfer evaluations, rather
+        // A lower-order 3-point estimate is compared with the 5-point result:
+        // smooth intervals need only eight transfer evaluations, rather
         // than the previous fifteen (coarse 5-point plus two refined 5-point).
         const double coarse=driveSegment3(x0,dx,d0,dd,ta,tb);
         const double fine=driveSegment(x0,dx,d0,dd,ta,tb);
         const double xa=x0+ta*dx, xb=x0+tb*dx;
-        const double tolerance=1.0e-7*(tb-ta)*
+        const double tolerance=1.0e-9*(tb-ta)*
             std::max(1.0,std::max(std::fabs(xa),std::fabs(xb)));
         // Depth three bounds the worst case to 120 transfer evaluations per
         // interval (15 nodes in the recursion tree, 3+5 evaluations each).
