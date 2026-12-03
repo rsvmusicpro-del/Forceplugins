@@ -12,6 +12,36 @@ static bool transparent(Biquad& filter) {
 }
 
 int main() {
+    // EQ2 graphic bands above Nyquist must bypass instead of bunching
+    // multiple upper bands at the 0.49 Fs clamp (3.92 kHz at 8 kHz Fs).
+    Biquad eq2Unavailable;
+    eq2Unavailable.bell(8000.0f, 16000.0f, 0.707f, 12.0f);
+    if (!transparent(eq2Unavailable)) return 12;
+
+    // A representable 20 kHz EQ2 band remains active at 44.1 kHz.
+    Biquad eq2Active;
+    eq2Active.bell(44100.0f, 20000.0f, 0.707f, 6.0f);
+    double eq2Input = 0.0, eq2Output = 0.0;
+    for (int i = 0; i < 44100; ++i) {
+        const float x = 0.1f * static_cast<float>(std::sin(2.0 * kPi * 20000.0 * i / 44100.0));
+        const float y = eq2Active.run(x);
+        if (!std::isfinite(y)) return 13;
+        if (i >= 22050) { eq2Input += x * x; eq2Output += y * y; }
+    }
+    const double eq2Gain = std::sqrt(eq2Output / eq2Input);
+    if (std::fabs(eq2Gain - std::pow(10.0, 6.0 / 20.0)) > 0.12) return 14;
+
+    Biquad eq2Transition;
+    eq2Transition.bell(8000.0f, 16000.0f, 0.707f, 6.0f);
+    if (!transparent(eq2Transition)) return 15;
+    eq2Transition.bell(44100.0f, 16000.0f, 0.707f, 6.0f);
+    Biquad eq2Fresh;
+    eq2Fresh.bell(44100.0f, 16000.0f, 0.707f, 6.0f);
+    for (int i = 0; i < 2048; ++i) {
+        const float x = 0.2f * static_cast<float>(std::sin(0.127 * i));
+        if (eq2Transition.run(x) != eq2Fresh.run(x)) return 16;
+    }
+
     // At 8 kHz, the 10 kHz Warmth high shelf and 16 kHz Pultec boost
     // are not representable: neither may be clamped into the audible band.
     Biquad warmthHigh;
