@@ -61,10 +61,18 @@ private:
         asym=0.055*d*asymmetry[model];
         dry=d*cleanBlend[model];
     }
+    static double profileLevelCompensation(double d,int model){
+        // Mild fixed compensation (calibrated against a 0.5-peak sine) reduces
+        // misleading loudness jumps between circuits while deliberately retaining headroom.
+        static const double linear[6]={0.0,0.0851,0.1076,0.1695,0.3532,0.5177};
+        static const double quadratic[6]={0.0,0.1938,-0.0070,0.1498,0.3971,0.4591};
+        return 1.0+linear[model]*d+quadratic[model]*d*d;
+    }
     static double profileTransfer(double x,double d,int model){
         double k,asym,dry; profile(d,model,k,asym,dry);
         const double base=x/(1.0+k*std::fabs(x));
-        return dry*x+(1.0-dry)*base+asym*base*base;
+        return profileLevelCompensation(d,model)*
+            (dry*x+(1.0-dry)*base+asym*base*base);
     }
     static double profilePrimitive(double x,double d,int model){
         double k,asym,dry; profile(d,model,k,asym,dry);
@@ -75,7 +83,8 @@ private:
             const double g=0.5+z*(-1.0/3.0+z*(0.25+z*(-0.2+z*(1.0/6.0))));
             odd=a*a*g;
         } else odd=(z-fastLog1p(z))/(k*k);
-        return dry*0.5*x*x+(1.0-dry)*odd+asym*squarePrimitive(x,k);
+        return profileLevelCompensation(d,model)*
+            (dry*0.5*x*x+(1.0-dry)*odd+asym*squarePrimitive(x,k));
     }
     static double driveSegment(double x0,double dx,double d0,double dd,double m0,double dm,double ta,double tb){
         static const double nodes[8]={0.18343464249564980494,-0.18343464249564980494,0.52553240991632898582,-0.52553240991632898582,0.79666647741362673959,-0.79666647741362673959,0.96028985649753623168,-0.96028985649753623168};
