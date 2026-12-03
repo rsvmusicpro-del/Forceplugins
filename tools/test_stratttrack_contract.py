@@ -122,6 +122,9 @@ assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
 assert manifest["version"]=="1.9.47"
 assert "x.version=1947;" in src, "Host PluginInfo version must match manifest 1.9.46"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
+assert "Preamp → Phase L/R → Invert L-R → Pan L/R → Console7 (Console Fader) → Bass Mono" in readme
+assert "dual input Pan L/R matrix; Console7 (Console Fader); Bass Mono;" in notes
+assert "Input (Preamp, Phase L/R, Invert L-R, Pan L/R, Console Fader)" in readme
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
 assert "\\n" not in readme, "README contains literal escaped newlines instead of Markdown line breaks"
