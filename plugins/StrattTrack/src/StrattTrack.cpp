@@ -17,6 +17,7 @@
 #include "tube_colour.h"
 #include "mono_compatibility.h"
 #include "input_conditioning.h"
+#include "clarity_dynamics.h"
 #include "dsp/airwindows_console7.h"
 #include "dsp_numerics.h"
 #include "dsp_summing.h"
@@ -598,6 +599,7 @@ public:
         toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f);
         velvetColor_.snap(finiteClamp(get(kVelvetColor),0,100,0)*0.01f);
         toneCoefficientsValid_=false;
+        clarityDynamics_.prepare(sr_);
         monoSafety_.snap(1.0f);
         correlationSafety_.snap(1.0f);
         monoCorrPowerL_=monoCorrPowerR_=monoCorrCross_=0.0f;
@@ -956,6 +958,11 @@ public:
                 driveTone=tone.driveToneClarityLow.run(driveTone);
                 driveTone=tone.driveToneClarityPresence.run(driveTone);
                 *samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix);
+            }
+            // Adaptive Clarity is stereo-linked: the louder 3.2 kHz band controls
+            // equal attenuation in both channels, preventing image movement.
+            clarityDynamics_.process(*samples[0],*samples[1],clarity);
+            for(int ch=0;ch<2;++ch) {
                 // Circuit Mix includes the legacy fixed, low-level ADAA valve
                 // voicing as its final internal substage. This preserves the
                 // established transfer without adding a separate processor
@@ -1074,6 +1081,7 @@ private:
     Smooth invertLR_,width_,correlation_,bassMonoFreq_;
     Smooth monoCompatibility_,monoThreshold_,monoSafety_,correlationSafety_;
     Smooth toneWarmth_,toneClarity_,velvetColor_;
+    stratt::dsp::ClarityDynamics clarityDynamics_;
     float toneWarmthCached_=0.0f,toneClarityCached_=0.0f;
     bool toneCoefficientsValid_=false;
     float monoCorrPowerL_=0.0f, monoCorrPowerR_=0.0f, monoCorrCross_=0.0f;
