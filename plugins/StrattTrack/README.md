@@ -417,3 +417,7 @@ Validation target: StrattTrack 1.9.22.
 ## Sampler Taste
 
 The optional Sampler Taste control adds a restrained vintage sampler-converter character before the permanent Valve stage: progressively coarser 16-to-12-bit quantization, gentle 14.5 kHz reconstruction shading and low-order asymmetric warmth. It is fully off by default; 0% is a transparent bypass. The control is deliberately subtle at low settings and can be pushed for more obvious 1990s-style grain. This is an original digital colour model, not an exact emulation of a named sampler.
+
+### Tape verification
+
+The deterministic regression is `tools/test_stratttrack_tape.cpp`. It checks exact 0% bypass, level-dependent saturation, magnetic-memory history and reset, non-finite input recovery, and finite output from 8 kHz through 192 kHz. The project CI runs it with C++11, optimization and warnings-as-errors before the SDK's native/ARM32/ARM64 build and host-simulator checks.
