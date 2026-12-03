@@ -21,8 +21,10 @@ static double profileRef(double x,double d,int model){
     static const double cleanBlend[6]={0.0,0.0,0.48,0.12,0.0,0.0};
     const double k=0.22*d*(1.0+5.0*d)*curvature[model];
     const double base=x/(1.0+k*std::fabs(x));
-    return d*cleanBlend[model]*x+(1.0-d*cleanBlend[model])*base
-        +0.055*d*asymmetry[model]*base*base;
+    const double level=1.0+(model==0?0.0:(model==1?0.0851:(model==2?0.1076:(model==3?0.1695:(model==4?0.3532:0.5177)))))*d
+        +(model==0?0.0:(model==1?0.1938:(model==2?-0.0070:(model==3?0.1498:(model==4?0.3971:0.4591)))))*d*d;
+    return level*(d*cleanBlend[model]*x+(1.0-d*cleanBlend[model])*base
+        +0.055*d*asymmetry[model]*base*base);
 }
 static double simpsonProfile(double lo,double hi,double d,int model){
     const int n=4000;const double h=(hi-lo)/n;double s=profileRef(lo,d,model)+profileRef(hi,d,model);
