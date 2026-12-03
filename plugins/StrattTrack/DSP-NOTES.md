@@ -1,3 +1,7 @@
+## StrattTrack 1.9.35 — near-mono covariance-safe Width expansion
+
+The previous `sidePower <= minimumPower` early return was too broad: a nonzero Side component below the activity floor could still be multiplied by the requested Width and exceed Mid power, making a positive L/R covariance negative. The guard now bypasses the covariance ceiling only for mathematically exact zero Side power. Any nonzero Side power proceeds through the double-precision ceiling, while the existing two-channel quiet-window bypass remains unchanged. This preserves exact mono transparency and prevents covariance reversal for near-mono low-level material.
+
 ## StrattTrack 1.9.34 — one-sided covariance-safe Width expansion
 
 The Width covariance guard no longer treats a single near-silent channel as a globally quiet detector window. With one active channel, the M/S expansion can generate an anti-correlated pair even when input covariance is zero; the previous early return could permit this at 200% Width. The guard now retains the neutral bypass only when both channel powers are below the activity floor and otherwise computes the ceiling from broadband Mid/Side powers in double precision. A regression covers exact and near-silent left channels against an active right channel. Genuine stereo silence, narrowing, 100% Width, parameter identities, presets and latency are unchanged.
