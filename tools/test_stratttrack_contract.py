@@ -141,13 +141,13 @@ assert "complete nonlinear path is parallel-blended, so 0% is true clean bypass"
 assert manifest["uid"]=="S4X3" and manifest["numInputs"]==2 and manifest["numOutputs"]==2
 assert len(manifest["knobs"])==3 and len(manifest["shiftKnobs"])==3
 assert all(0<=x["parameter"]<41 for x in manifest["knobs"]+manifest["shiftKnobs"])
-assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","EQ1","EQ2","Dynamics","Colour","Output"]
+assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","Pultec EQ","Graphic EQ","Dynamics","Colour","Output"]
 # Keep every requested page's visible parameter order aligned with the signal-flow design.
 expected_page_controls = {
     "Input": ["Preamp", "Phase L", "Phase R", "Invert L-R", "Pan L", "Pan R", "Console Fader"],
-    "Imager": ["Stereo Doubler", "Rotation", "Width", "Low Width", "Mid Width", "High Width", "Center", "Depth", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold"],
+    "Imager": ["Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold", "Stereo Doubler", "Rotation", "Width", "Low Width", "Mid Width", "High Width", "Center", "Depth"],
     "Filters": ["HP Freq", "LP Freq", "CS HP On", "CS HP Freq", "CS HP Ord", "CS LP On", "CS LP Freq", "CS LP Ord"],
-    "EQ1": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
+    "Pultec EQ": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
     "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp GR", "Comp Makeup"],
     "Colour": ["Drive", "Warmth", "Clarity", "Circuit Mix", "Velvet", "Sampler Taste"],
     "Output": ["Out Pan", "Output"],
@@ -158,7 +158,7 @@ for page in ui["pages"]:
         assert visible == expected_page_controls[page["name"]], (page["name"], visible)
 assert ui["qlinkGroups"] == "rows"
 # Sparse pages are deliberately distributed over the full four-row surface; active controls are centered within each Q-Link row group.
-expected_rows={"Input":[4,3,0,0],"Imager":[4,4,4,0],"Filters":[4,4,0,0],"EQ1":[4,4,0,0],"EQ2":[4,4,4,4],"Dynamics":[4,1,4,2],"Colour":[4,2,0,0],"Output":[2,0,0,0]}
+expected_rows={"Input":[4,3,0,0],"Imager":[4,4,4,0],"Filters":[4,4,0,0],"Pultec EQ":[4,4,0,0],"Graphic EQ":[4,4,4,4],"Dynamics":[4,1,4,2],"Colour":[4,2,0,0],"Output":[2,0,0,0]}
 for page in ui["pages"]:
     assert len(page["controls"])==16, (page["name"],len(page["controls"]))
     if page["name"] in expected_rows:
@@ -168,7 +168,7 @@ for page in ui["pages"]:
             occupied=[col for col,control in enumerate(page["controls"][row*4:(row+1)*4]) if control!="empty"]
             expected={4:[0,1,2,3],3:[0,1,2],2:[1,2],1:[1],0:[]}[count]
             assert occupied==expected, (page["name"],row,occupied)
-eq_page=next(page for page in ui["pages"] if page["name"]=="EQ2")
+eq_page=next(page for page in ui["pages"] if page["name"]=="Graphic EQ")
 assert all(control!="empty" for control in eq_page["controls"])
 assert ui["kit"]=={"theme":"mpc-red","accent":"ff20a8ff"}
 assert ui["style"]["background"]=="ff1e1d1e" and ui["style"]["accent"]=="ff20a8ff"
@@ -179,7 +179,7 @@ assert background_png[:8]==bytes((137,80,78,71,13,10,26,10))
 assert struct.unpack(">II",background_png[16:24])==(1280,628), "StrattTrack background must match the 1280x628 MPC tab area"
 filter_page=next(p for p in ui["pages"] if p["name"]=="Filters")
 assert [x["param"] for x in filter_page["controls"] if isinstance(x,dict)]==["HP Freq","LP Freq","CS HP On","CS HP Freq","CS HP Ord","CS LP On","CS LP Freq","CS LP Ord"]
-pultec_page=next(p for p in ui["pages"] if p["name"]=="EQ1")
+pultec_page=next(p for p in ui["pages"] if p["name"]=="Pultec EQ")
 assert [x["param"] for x in pultec_page["controls"] if isinstance(x,dict)]==["Low Frequency","LF Boost","LF Attenuation","High Frequency","HF Boost","HF Bandwidth (Q)","HF Attenuation Frequency","HF Attenuation"]
 # Host-visible Pultec labels must stay aligned with the UI while parameter IDs remain stable.
 expected_pultec_host_labels = [
@@ -558,7 +558,7 @@ assert "ptHfBoost*(0.5f+0.5f*(1.0f-ptBandwidth*0.01f))" in src
 print("StrattTrack contract and independent DSP equation checks OK")
 
 # The EQ page is a true fixed-frequency 16-band control surface.
-graphic_page=next(p for p in ui["pages"] if p["name"]=="EQ2")
+graphic_page=next(p for p in ui["pages"] if p["name"]=="Graphic EQ")
 graphic_names=["250 Hz","315 Hz","400 Hz","500 Hz","630 Hz","800 Hz","1 kHz","1.25 kHz","1.6 kHz","2 kHz","2.5 kHz","3.15 kHz","4 kHz","5 kHz","6.3 kHz","8 kHz"]
 assert len(graphic_page["controls"])==16
 assert [x["param"] for x in graphic_page["controls"]]==graphic_names
@@ -1236,7 +1236,7 @@ print("StrattTrack requested end-to-end DSP signal order checks OK")
 assert "kImagerHighWidth, kStereoDoubler, kCount" in src
 assert 'addParam(mpc::boolParam("stereo_doubler","Stereo Doubler",false));' in src
 assert ui["pages"][1]["name"]=="Imager"
-assert ui["pages"][1]["controls"][0]=={"param":"Stereo Doubler","widget":"switch"}
+assert [x["param"] for x in ui["pages"][1]["controls"] if isinstance(x,dict)]==["Bass Mono","Correlation","Mono Compatibility","Mono Threshold","Stereo Doubler","Rotation","Width","Low Width","Mid Width","High Width","Center","Depth"]
 assert 'const bool monoInputBus=ctx.numInputs<2 || ctx.inputs==nullptr || ctx.inputs[1]==nullptr;' in src
 assert 'const float r=monoInputBus?l:' in src
 assert 'channelBalance>0.98f && fullBandRho>0.999f' in src
@@ -1296,3 +1296,18 @@ assert ui["style"]["muted"] == "ffe6e8eb"
 assert src.index("xL*=oL;") < src.index("ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);")
 assert src.index("xR*=oR;") < src.index("ctx.outputs[1][i]=stratt::dsp::finiteAudioOutput(xR*og);")
 print("StrattTrack Output page order, high-contrast accent and label contrast checks OK")
+
+
+
+
+# Obsolete four-band EQ and unused parameter slots are fully removed.
+for obsolete in ('"lf_freq"', '"lf_gain"', '"lm_freq"', '"lm_gain"', '"lm_q"', '"hm_freq"', '"hm_gain"', '"hm_q"', '"hf_freq"', '"hf_gain"', '"comp_mix"', '"Legacy Comp Mix"', 'kLegacyInputSlot', 'kCompMix', '"input"'):
+    assert obsolete not in src
+assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","Pultec EQ","Graphic EQ","Dynamics","Colour","Output"]
+imager = next(p for p in ui["pages"] if p["name"] == "Imager")
+assert [c["param"] for c in imager["controls"] if isinstance(c,dict)] == ["Rotation","Bass Mono","Correlation","Mono Compatibility","Mono Threshold","Width","Stereo Doubler","Low Width","Mid Width","High Width","Center","Depth"]
+# Every user-facing parameter defaults to host automation; only the live GR meter is telemetry.
+assert src.count(".automatable=false;") == 0
+assert src.count(".automatable = false;") == 1
+assert "compGr.automatable = false;" in src
+print("StrattTrack EQ cleanup, Imager order, page names and automation contract OK")
