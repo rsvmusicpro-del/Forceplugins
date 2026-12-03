@@ -148,6 +148,9 @@ struct Biquad {
         active=true;
     }
     void bell(float sr,float f,float q,float gainDb) {
+        // A zero-dB bell is an exact identity. Retire its recurrence without
+        // paying for transcendental coefficient design on neutral EQ bands.
+        if(gainDb==0.0f) { set(1.0,0.0,0.0,1.0,0.0,0.0); return; }
         // An unavailable graphic-EQ band must be neutral, not folded down
         // onto the last audible band at low sample rates.
         if(std::isfinite(sr)&&sr>0.0f&&std::isfinite(f)&&f>=sr*0.49f) {
@@ -167,6 +170,8 @@ struct Biquad {
     }
     // Parallel-RLC resonant boost: direct path plus a unity-peak band-pass.
     void resonantBoost(float sr,float f,float q,float gainDb) {
+        // Zero resonant boost is exactly unity; avoid pow/trig design work.
+        if(gainDb==0.0f) { set(1.0,0.0,0.0,1.0,0.0,0.0); return; }
         if(std::isfinite(sr)&&sr>0.0f&&std::isfinite(f)&&f>=sr*0.49f) {
             set(1.0,0.0,0.0,1.0,0.0,0.0);
             return;
@@ -184,6 +189,8 @@ struct Biquad {
         set(a0+branch*alpha,a1,a2-branch*alpha,a0,a1,a2);
     }
     void shelf(float sr,float f,float gainDb,bool high) {
+        // A zero-dB shelf is an exact identity and needs no coefficient design.
+        if(gainDb==0.0f) { set(1.0,0.0,0.0,1.0,0.0,0.0); return; }
         if(high&&std::isfinite(sr)&&sr>0.0f&&std::isfinite(f)&&f>=sr*0.49f) {
             set(1.0,0.0,0.0,1.0,0.0,0.0);
             return;
@@ -778,8 +785,11 @@ public:
                 // Keep saved values, but do not collapse unavailable upper bands onto
                 // the same Nyquist-clamped centre at low sample rates.
                 graphicEqGains[band]=nominalFrequency<=sr_*0.49f?smoothedGraphicGain:0.0f;
-                const float bandwidth=graphicEqBandwidth(graphicEqGains[band],band,sr_,bandFrequency);
-                graphicEqQValues[band]=graphicEqQ(sr_,bandFrequency,bandwidth);
+                if(graphicEqGains[band]==0.0f) graphicEqQValues[band]=0.70710678f;
+                else {
+                    const float bandwidth=graphicEqBandwidth(graphicEqGains[band],band,sr_,bandFrequency);
+                    graphicEqQValues[band]=graphicEqQ(sr_,bandFrequency,bandwidth);
+                }
             }
             const float hp=smoothLog(hpFreq_.v,hpTarget,filterSmooth); hpFreq_.snap(hp);
             const float lp=smoothLog(lpFreq_.v,lpTarget,filterSmooth); lpFreq_.snap(lp);
