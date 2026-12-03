@@ -584,6 +584,8 @@ public:
     }
     void reset() override {
         for(auto &c:ch_) c.reset();
+        imagerBandSafety_.snap(1.0f);
+        imagerMidPower_=imagerNeutralSidePower_=imagerProcessedSidePower_=0.0f;
         detector_=gateDetector_=0.0f; gateGain_=compGain_=1.0f; gateOpen_=true; gateHoldRemaining_=0; compRatioCached_=-1.0f;
         compGrOut_.store(0.0f,std::memory_order_relaxed);
         // Host state can be restored before prepare/reset. Never seed a smoother
@@ -686,6 +688,7 @@ public:
         // Width protection measures the same full-band signal that Width will
         // expand. The separate HP correlation detector above remains frequency-aware.
         const float widthCovarianceAlpha=1.0f-std::exp(-1.0f/(0.050f*sr_));
+        const float imagerSafetyPowerAlpha=widthCovarianceAlpha;
         const float monoCorrelationAlpha=1.0f-std::exp(-1.0f/(0.020f*sr_));
         // Smooth the Side-gain target so the soft knee cannot flutter with programme correlation.
         const float correlationEngage=1.0f-std::exp(-1.0f/(0.008f*sr_));
@@ -845,6 +848,9 @@ public:
             }
             if(csHpOrderChanged) csHpOrderFade_.snap(0.0f);
             if(csLpOrderChanged) csLpOrderFade_.snap(0.0f);
+            // Recompute the joint Side ceiling once per existing 64-frame control block.
+            const float imagerBandSafetyTarget=stratt::dsp::imagerBandSafetyGain(
+                imagerMidPower_,imagerNeutralSidePower_,imagerProcessedSidePower_,1.0e-9f);
             const bool csHpEnabledTarget=getBool(kCsHpEnable);
             const bool csLpEnabledTarget=getBool(kCsLpEnable);
             const int blockEnd=blockStart+blockFrames;
@@ -937,7 +943,17 @@ public:
             const float safeMidWidth=(midWidth<=1.0f||widthPowerL_<=1.0e-9f||widthPowerR_<=1.0e-9f)?std::fmin(midWidth,1.0f):stratt::dsp::monoSafeWidthGain(midWidth,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f);
             const float safeHighWidth=(highWidth<=1.0f||widthPowerL_<=1.0e-9f||widthPowerR_<=1.0e-9f)?std::fmin(highWidth,1.0f):stratt::dsp::monoSafeWidthGain(highWidth,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f);
             const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;
-            stratt::dsp::decodeMidSide(imageMid*centerGain,bandShapedSide,xL,xR);
+            const float safetyMid=imageMid*centerGain;
+            const float neutralSide=shapedSide*depthGain;
+            const float midPowerSample=safetyMid*safetyMid;
+            const float neutralSidePowerSample=neutralSide*neutralSide;
+            const float processedSidePowerSample=bandShapedSide*bandShapedSide;
+            imagerMidPower_+=imagerSafetyPowerAlpha*(finiteClamp(midPowerSample,0.0f,1.0e12f,0.0f)-imagerMidPower_);
+            imagerNeutralSidePower_+=imagerSafetyPowerAlpha*(finiteClamp(neutralSidePowerSample,0.0f,1.0e12f,0.0f)-imagerNeutralSidePower_);
+            imagerProcessedSidePower_+=imagerSafetyPowerAlpha*(finiteClamp(processedSidePowerSample,0.0f,1.0e12f,0.0f)-imagerProcessedSidePower_);
+            const float safetyCoefficient=imagerBandSafetyTarget<imagerBandSafety_.v?monoSafetyEngage:monoSafetyRelease;
+            const float bandSafety=imagerBandSafety_.next(imagerBandSafetyTarget,safetyCoefficient);
+            stratt::dsp::decodeMidSide(safetyMid,bandShapedSide*bandSafety,xL,xR);
             float *samples[2]={&xL,&xR};
             // Clean filtering and EQ precede the linked dynamics detector.
             for(int ch=0;ch<2;++ch) {
@@ -1089,7 +1105,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1944;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1946;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
@@ -1143,6 +1159,8 @@ private:
     Smooth monoCompatibility_,monoThreshold_,monoSafety_,correlationSafety_;
     Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_;
     Smooth imagerRotation_,imagerCenter_,imagerDepth_,imagerLowWidth_,imagerMidWidth_,imagerHighWidth_;
+    Smooth imagerBandSafety_;
+    float imagerMidPower_=0.0f,imagerNeutralSidePower_=0.0f,imagerProcessedSidePower_=0.0f;
     Biquad sideLowpass_,sideMidpass_;
     stratt::dsp::ClarityDynamics clarityDynamics_;
     float toneWarmthCached_=0.0f,toneClarityCached_=0.0f;
