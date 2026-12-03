@@ -956,7 +956,7 @@ assert src.index("compGain_=targetComp;") < src.index("compGainOut_.store(compGa
 assert src.index("compGainOut_.store(compGain_,std::memory_order_relaxed);") > src.index("if(ctx.numOutputs==1)")
 assert "std::atomic<float> compGainOut_{1.0f};" in src
 process_start=src.index("void process(mpc::ProcessContext& ctx)")
-process_end=src.index("\\nprivate:",process_start)
+process_end=src.index("\nprivate:",process_start)
 process_body=src[process_start:process_end]
 assert "std::log10" not in process_body and "std::pow" not in process_body
 assert "std::atomic<bool> stopMeter_{false};" in src
