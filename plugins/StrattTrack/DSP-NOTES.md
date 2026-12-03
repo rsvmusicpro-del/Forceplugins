@@ -349,7 +349,7 @@ The [official Brainworx bx_cleansweep Pro manual](https://files.plugin-alliance.
 
 ## Input gain consolidation (1.2.4)
 
-The separate −24 to +24 dB Input trim and its gain multiplication have been removed. Preamp is the only active user input-gain stage after Console7. The former `input` parameter ID remains as a hidden, zero-range, non-automatable compatibility slot at index 1, preserving the 50-parameter VST order and factory-program layout without an active UI control or audio-path read. The compressor's 8,388,608× lookup ceiling is retained as conservative headroom for combined EQ peaks; its 1,024-interval accuracy is independently verified across ratios 1:1–20:1 with less than 0.2% relative interpolation error.
+The separate −24 to +24 dB Input trim and its gain multiplication have been removed. Preamp is the only active user input-gain stage before Console7. The former `input` parameter ID remains as a hidden, zero-range, non-automatable compatibility slot at index 1, preserving the 50-parameter VST order and factory-program layout without an active UI control or audio-path read. The compressor's 8,388,608× lookup ceiling is retained as conservative headroom for combined EQ peaks; its 1,024-interval accuracy is independently verified across ratios 1:1–20:1 with less than 0.2% relative interpolation error.
 
 
 ## Documentation/implementation contract correction
