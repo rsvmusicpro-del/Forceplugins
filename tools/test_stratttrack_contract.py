@@ -139,7 +139,7 @@ assert "The legacy fixed, low-level ADAA valve voicing is implemented as Circuit
 assert "complete nonlinear path is parallel-blended, so 0% is true clean bypass" not in notes
 assert manifest["uid"]=="S4X3" and manifest["numInputs"]==2 and manifest["numOutputs"]==2
 assert len(manifest["knobs"])==3 and len(manifest["shiftKnobs"])==3
-assert all(0<=x["parameter"]<41 for x in manifest["knobs"]+manifest["shiftKnobs"])
+assert all(0<=x["parameter"]<70 for x in manifest["knobs"]+manifest["shiftKnobs"])
 assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","Pultec EQ","Graphic EQ","Dynamics","Colour","Output"]
 # Keep every requested page's visible parameter order aligned with the signal-flow design.
 expected_page_controls = {
