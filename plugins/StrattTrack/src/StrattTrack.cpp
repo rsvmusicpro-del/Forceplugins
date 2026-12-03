@@ -147,6 +147,12 @@ struct Biquad {
         active=true;
     }
     void bell(float sr,float f,float q,float gainDb) {
+        // An unavailable graphic-EQ band must be neutral, not folded down
+        // onto the last audible band at low sample rates.
+        if(std::isfinite(sr)&&sr>0.0f&&std::isfinite(f)&&f>=sr*0.49f) {
+            set(1.0,0.0,0.0,1.0,0.0,0.0);
+            return;
+        }
         // 0.49 * Fs retains valid upper graphic-EQ centres (notably 20 kHz
         // at 44.1 kHz); the Nyquist-limited bandwidth and Jury guard keep the
         // resulting digital section bounded and stable.
