@@ -176,15 +176,15 @@ void configureDryReference(StrattTrack& plugin)
 
 void checkSerialCompression()
 {
-    StrattTrack dryReference, serialLegacyZero, serialLegacyFull;
-    configureDryReference(dryReference);
+    StrattTrack dryReferenceZero, dryReferenceFull, serialLegacyZero, serialLegacyFull;
+    configureDryReference(dryReferenceZero);
+    configureDryReference(dryReferenceFull);
     configureSerial(serialLegacyZero, 0.0f);
     configureSerial(serialLegacyFull, 100.0f);
-    double phaseDry = 0.0, phaseZero = 0.0, phaseFull = 0.0;
-    const RmsPair dryLevel = renderSegment(dryReference, serialLegacyZero, 48000, 0.50f, phaseDry, 24000, 48000);
-    const RmsPair zeroLevel = renderSegment(dryReference, serialLegacyZero, 48000, 0.50f, phaseZero, 24000, 48000);
-    const RmsPair fullLevel = renderSegment(dryReference, serialLegacyFull, 48000, 0.50f, phaseFull, 24000, 48000);
-    const double dryRms = dryLevel.reference;
+    double phaseZero = 0.0, phaseFull = 0.0;
+    const RmsPair zeroLevel = renderSegment(dryReferenceZero, serialLegacyZero, 48000, 0.50f, phaseZero, 24000, 48000);
+    const RmsPair fullLevel = renderSegment(dryReferenceFull, serialLegacyFull, 48000, 0.50f, phaseFull, 24000, 48000);
+    const double dryRms = zeroLevel.reference;
     const double zeroRms = zeroLevel.gated;
     const double fullRms = fullLevel.gated;
     if (!(zeroRms < dryRms * 0.60 && std::isfinite(zeroRms) &&
