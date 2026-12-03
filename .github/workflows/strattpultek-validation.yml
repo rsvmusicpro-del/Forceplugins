@@ -8,7 +8,7 @@ on:
       - "tools/**"
       - ".github/workflows/strattpultek-validation.yml"
   pull_request:
-    branches: ["main"]
+    branches: ["main", "feature/stratttrack"]
   workflow_dispatch:
 permissions:
   contents: read
