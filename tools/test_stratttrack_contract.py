@@ -340,8 +340,8 @@ assert "tape_.snap(finiteClamp(get(kTape),0,100,0)*0.01f)" in src
 assert "tape_.next(tapeTarget,sampleSmooth)" in src
 assert 'addParam(mpc::floatParam("tape","Tape",0,100,0,"%",2))' in src
 assert "softSaturate(float x)" in tape_header and "magnetisation_ * (0.10f * amount)" in tape_header
-assert "hfState_ += hfAlpha_ * (shaped - hfState_)" in tape_header
-assert "headState_ += headAlpha_ * (input - headState_)" in tape_header
+assert "hfState_ = flushDenormal(hfState_ + hfAlpha_ * (shaped - hfState_))" in tape_header
+assert "headState_ = flushDenormal(headState_ + headAlpha_ * (input - headState_))" in tape_header
 assert src.index("float driven=clean;") < src.index("if(mix>0.0f && drive>0.0f)") < src.index("ch_[ch].circuit.process(clean,drive)") < src.index("float cleanTone=clean;") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("float driveTone=driven;") < src.index("driveTone=tone.driveToneWarmthLow.run(driveTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert any(control.get("param")=="Console Fader" for page in ui["pages"] for control in page["controls"] if isinstance(control,dict))
 assert "stratt::dsp::InputDcBlocker inputDc;" in src
