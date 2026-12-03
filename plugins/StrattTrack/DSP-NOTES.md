@@ -1,3 +1,7 @@
+## StrattTrack 1.9.36 — Input DC conditioning
+
+The Input page's raw stereo inputs now pass through independent 2 Hz first-order DC blockers before Preamp, Phase L/R and Console7. The coefficient is prepared outside the audio callback, state uses double precision, invalid samples reset only the affected channel's blocker, and recursive memories flush below 1e-30. At 20 Hz the magnitude loss remains below 0.1 dB; steady DC offset decays to numerical silence. This removes converter/interface DC before the +18 dB Preamp and Console7's nonlinear gain-cubed drive. No control, parameter ID, preset, latency or Console7 transfer change is introduced.
+
 ## StrattTrack 1.9.35 — near-mono covariance-safe Width expansion
 
 The previous `sidePower <= minimumPower` early return was too broad: a nonzero Side component below the activity floor could still be multiplied by the requested Width and exceed Mid power, making a positive L/R covariance negative. The guard now bypasses the covariance ceiling only for mathematically exact zero Side power. Any nonzero Side power proceeds through the double-precision ceiling, while the existing two-channel quiet-window bypass remains unchanged. This preserves exact mono transparency and prevents covariance reversal for near-mono low-level material.
