@@ -609,10 +609,10 @@ public:
                 }
                 if (apply)
                 {
-                    std::string id(reinterpret_cast<const char*>(idData), idLen);
                     for (int i = 0; i < numParams(); ++i)
                     {
-                        if (params_[(size_t)i].id != id) continue;
+                        const std::string& id = params_[(size_t)i].id;
+                        if (id.size() != idLen || std::memcmp(id.data(), idData, idLen) != 0) continue;
                         const Param& pr = params_[(size_t)i];
                         if (pr.transient)
                             set(i, pr.def);
