@@ -83,8 +83,8 @@ public:
         std::memset(inputHistory_,0,sizeof(inputHistory_));
         std::memset(lowHistory_,0,sizeof(lowHistory_));
         inputWrite_=lowWrite_=phase_=0;
-        predictor_=0;
-        stepIndex_=0;
+        encoderPredictor_=decoderPredictor_=0;
+        encoderStepIndex_=decoderStepIndex_=0;
         ic1_=ic2_=0.0f;
     }
 
@@ -137,20 +137,20 @@ private:
         static const int stepTable[89]={
             7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767};
         static const int indexTable[16]={-1,-1,-1,-1,2,4,6,8,-1,-1,-1,-1,2,4,6,8};
-        const int step=stepTable[stepIndex_];
-        int diff=static_cast<int>(sample)-predictor_;
+        const int step=stepTable[encoderStepIndex_];
+        int diff=static_cast<int>(sample)-encoderPredictor_;
         int nibble=0;
         if(diff<0){nibble=8;diff=-diff;}
         int delta=step>>3;
         if(diff>=step){nibble|=4;diff-=step;delta+=step;}
         if(diff>=step>>1){nibble|=2;diff-=step>>1;delta+=step>>1;}
         if(diff>=step>>2){nibble|=1;delta+=step>>2;}
-        predictor_+=(nibble&8)?-delta:delta;
-        if(predictor_>32767)predictor_=32767;
-        if(predictor_<-32768)predictor_=-32768;
-        stepIndex_+=indexTable[nibble];
-        if(stepIndex_<0)stepIndex_=0;
-        if(stepIndex_>88)stepIndex_=88;
+        encoderPredictor_+=(nibble&8)?-delta:delta;
+        if(encoderPredictor_>32767)encoderPredictor_=32767;
+        if(encoderPredictor_<-32768)encoderPredictor_=-32768;
+        encoderStepIndex_+=indexTable[nibble];
+        if(encoderStepIndex_<0)encoderStepIndex_=0;
+        if(encoderStepIndex_>88)encoderStepIndex_=88;
         return nibble;
     }
 
@@ -158,18 +158,18 @@ private:
         static const int stepTable[89]={
             7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767};
         static const int indexTable[16]={-1,-1,-1,-1,2,4,6,8,-1,-1,-1,-1,2,4,6,8};
-        const int step=stepTable[stepIndex_];
+        const int step=stepTable[decoderStepIndex_];
         int delta=step>>3;
         if(nibble&4)delta+=step;
         if(nibble&2)delta+=step>>1;
         if(nibble&1)delta+=step>>2;
-        predictor_+=(nibble&8)?-delta:delta;
-        if(predictor_>32767)predictor_=32767;
-        if(predictor_<-32768)predictor_=-32768;
-        stepIndex_+=indexTable[nibble&15];
-        if(stepIndex_<0)stepIndex_=0;
-        if(stepIndex_>88)stepIndex_=88;
-        return static_cast<int16_t>(predictor_);
+        decoderPredictor_+=(nibble&8)?-delta:delta;
+        if(decoderPredictor_>32767)decoderPredictor_=32767;
+        if(decoderPredictor_<-32768)decoderPredictor_=-32768;
+        decoderStepIndex_+=indexTable[nibble&15];
+        if(decoderStepIndex_<0)decoderStepIndex_=0;
+        if(decoderStepIndex_>88)decoderStepIndex_=88;
+        return static_cast<int16_t>(decoderPredictor_);
     }
 
     int ratio_=2,phaseTaps_=32,inputWrite_=0,lowWrite_=0,phase_=0;
@@ -178,7 +178,7 @@ private:
     float decimator_[kTaps]{};
     float interpolator_[kMaxPhases][kHistory]{};
     SvfCoefficients svf_[101]{};
-    int predictor_=0,stepIndex_=0;
+    int encoderPredictor_=0,encoderStepIndex_=0,decoderPredictor_=0,decoderStepIndex_=0;
     float ic1_=0.0f,ic2_=0.0f;
 };
 
