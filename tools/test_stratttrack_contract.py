@@ -1082,7 +1082,7 @@ assert "cleanTone=tone.toneClarityLow.run(cleanTone);" in src and "driveTone=ton
 assert "Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_,tape_;" in src
 assert src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert src.index("ch_[c].toneWarmthLow.shelf") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)")
-assert all(len(values.split(","))==74 for _,values in programs)
+assert all(len(values.split(","))==75 for _,values in programs)
 assert "x.version=1955;" in src
 assert "At 0% both paths are exactly neutral" in readme
 # Independent centre-gain targets for the RBJ peaking sections.
