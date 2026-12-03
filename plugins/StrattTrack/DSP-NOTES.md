@@ -1,3 +1,7 @@
+## StrattTrack 1.9.42 — zero-cost adaptive Clarity bypass
+
+When Clarity is at its exact neutral setting, the adaptive 3.2 kHz detector and its two band-pass filters now stop processing and clear their recursive/envelope state. This removes needless per-sample detector work while the feature is bypassed and ensures re-engagement begins without stale gain reduction. The audio samples remain exactly unchanged at 0% Clarity. No parameter IDs/order, presets, Q-Link mappings, latency or active-stage transfer change. A compiled regression checks exact bypass, detector reset and clean re-engagement.
+
 ## StrattTrack 1.9.39 - sample-rate-aware graphic EQ
 
 The shared Biquad bell design used by EQ2 now installs exact unity coefficients when its requested centre frequency is at or above 0.49 × Fs. This prevents 8 kHz sessions from folding 8-20 kHz bands into the audible 3.9 kHz region. Below the digital design margin, the original RBJ bell coefficients, Q, gain and Jury stability validation remain unchanged. The unity transition also clears old recursive memories, so a later sample-rate increase cannot leak stale state. The regression checks exact bypass at 16 kHz / 8 kHz Fs, +6 dB at 20 kHz / 44.1 kHz Fs and state-clean re-entry.

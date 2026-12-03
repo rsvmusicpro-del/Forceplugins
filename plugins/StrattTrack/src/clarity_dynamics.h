@@ -61,6 +61,10 @@ public:
             return;
         }
         amount=std::isfinite(amount)?std::max(0.0f,std::min(1.0f,amount)):0.0f;
+        // A fully bypassed adaptive stage must not keep running its detector.
+        // Clear its histories so re-engagement starts from the current programme,
+        // rather than inheriting a stale envelope accumulated while bypassed.
+        if(amount<=1.0e-6f) { reset(); return; }
         const double bandL=left_.process(static_cast<double>(left));
         const double bandR=right_.process(static_cast<double>(right));
         const double detector=std::max(std::fabs(bandL),std::fabs(bandR));

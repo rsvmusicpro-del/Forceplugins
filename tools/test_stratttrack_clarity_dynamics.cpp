@@ -33,6 +33,15 @@ int main() {
         assert(std::isfinite(l)&&std::isfinite(r));
     }
     assert(outEnergy<inEnergy*0.90);
+    assert(active.envelope()>0.0);
+    float bypassL=0.25f,bypassR=-0.125f;
+    active.process(bypassL,bypassR,0.0f);
+    assert(bypassL==0.25f && bypassR==-0.125f);
+    assert(active.envelope()==0.0);
+    // Re-engagement must not inherit the detector history from before bypass.
+    float reengageL=0.0f,reengageR=0.0f;
+    active.process(reengageL,reengageR,1.0f);
+    assert(reengageL==0.0f && reengageR==0.0f && active.envelope()==0.0);
     // The stronger left channel must not drive a different gain on the right.
     assert(std::fabs(outLeft/inLeft-outRight/inRight)<1.0e-3);
 

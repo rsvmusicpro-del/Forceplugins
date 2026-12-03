@@ -1,3 +1,7 @@
+## StrattTrack 1.9.42 — zero-cost adaptive Clarity bypass
+
+When Clarity is at its exact neutral setting, the adaptive 3.2 kHz detector and its two band-pass filters now stop processing and clear their recursive/envelope state. This removes needless per-sample detector work while the feature is bypassed and ensures re-engagement begins without stale gain reduction. The audio samples remain exactly unchanged at 0% Clarity. No parameter IDs/order, presets, Q-Link mappings, latency or active-stage transfer change. A compiled regression checks exact bypass, detector reset and clean re-engagement.
+
 ## StrattTrack 1.9.41 — stereo-linked adaptive Clarity
 
 The Clarity stage now includes an adaptive 3.2 kHz band attenuator after the clean/driven tone blend. A linked peak detector uses the louder of the two channels, so both sides receive the same reduction and the stereo image does not wander when one channel has stronger presence energy. A 1.5 ms attack and 90 ms release preserve normal detail while restraining sustained or transient upper-mid buildup; maximum attenuation is bounded to 22%. At Clarity 0%, the stage leaves finite programme samples unchanged. Filter coefficients are prepared outside the audio callback, the detector is allocation-free, and no parameter IDs, order, presets, Q-Link mappings or latency change. This is a fixed adaptive tone refinement, not a user-adjustable dynamic-EQ band or a claim of mastering-grade de-essing.
