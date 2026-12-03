@@ -4,12 +4,6 @@
 #include <cmath>
 #include <limits>
 
-static double rms(const double* values, int count) {
-    double sum = 0.0;
-    for (int i = 0; i < count; ++i) sum += values[i] * values[i];
-    return std::sqrt(sum / count);
-}
-
 int main() {
     const double rates[] = {8000.0, 44100.0, 48000.0, 96000.0, 192000.0, 384000.0};
     for (double sr : rates) {
