@@ -392,7 +392,6 @@
           "param": "Circuit Mix",
           "widget": "knob"
         },
-        "empty",
         {
           "param": "Velvet",
           "widget": "knob"
@@ -405,6 +404,7 @@
           "param": "Tape",
           "widget": "knob"
         },
+        "empty",
         "empty",
         "empty",
         "empty",
