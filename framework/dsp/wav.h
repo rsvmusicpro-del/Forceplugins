@@ -39,7 +39,7 @@ inline bool parseWav(const std::vector<uint8_t>& d, WavData& out)
 
     uint32_t format = 0, channels = 0, rate = 0, bits = 0;
     size_t dataPos = 0, dataLen = 0;
-    for (size_t p = 12; p + 8 <= d.size();)
+    for (size_t p = 12; p <= d.size() && d.size() - p >= 8;)
     {
         const uint32_t len = u32(p + 4);
         const size_t body = p + 8;
@@ -52,10 +52,14 @@ inline bool parseWav(const std::vector<uint8_t>& d, WavData& out)
         else if (std::memcmp(d.data() + p, "data", 4) == 0)
         {
             dataPos = body;
-            dataLen = len < avail ? len : avail;   // tolerate truncated / streamed files
+            dataLen = len < avail ? len : avail;
             break;
         }
-        p = body + len + (len & 1u);
+
+        if ((size_t)len > avail) break;
+        const size_t paddedLen = (size_t)len + (size_t)(len & 1u);
+        if (paddedLen > avail) break;
+        p = body + paddedLen;
     }
     if (dataPos == 0 || channels < 1 || channels > 16 || rate == 0) return false;
     const bool isFloat = (format == 3 && bits == 32);
