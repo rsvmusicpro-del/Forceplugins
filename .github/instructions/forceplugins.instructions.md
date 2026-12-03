@@ -21,6 +21,15 @@ These instructions apply to every current and future plugin and every contributo
 - Respect the active integration branch and branch policy documented in `.github/copilot-instructions.md`. Use a short-lived `agent/forceplugins-*` or `copilot/forceplugins-*` task branch; never commit directly to `main` or an integration branch.
 - Preserve plugin UIDs, manifest identity, parameter IDs and order, presets/state compatibility, folder names, ABI contracts and ARM32/ARM64 output paths. Append new parameters only as permitted by the SDK and migration rules; never silently rename, reorder, reuse or remove existing IDs.
 
+## Bug detection and defect reporting
+
+- Every task includes a targeted bug review of the affected code paths; explicit audit requests require a systematic review of the requested scope.
+- Inspect SDK/host contract compliance, DSP correctness and real-time safety, memory/resource ownership, concurrency, parameter/UI/preset consistency, sample-rate and block-size edges, build/package outputs and security/robustness.
+- Verify findings using project references, focused tests, static analysis/sanitizers or host simulation when available. Do not call style preferences or unverified suspicions confirmed bugs.
+- Report severity, confidence, file/line, trigger, impact and reproduction evidence. Add regression tests for confirmed fixes.
+- Fix in-scope, safe, reference-backed bugs. For unrelated, risky, ABI-breaking or uncertain fixes, open/report a separate issue and ask before broadening scope.
+- If no issue is found, state the inspected scope and tests; never claim the whole repository is bug-free.
+
 ## Engineering and validation
 
 - Never allocate, lock, log, access files or perform I/O in the real-time audio callback. Follow documented host block-size and sample-rate contracts.
