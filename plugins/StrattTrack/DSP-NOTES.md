@@ -1,3 +1,7 @@
+## CPU optimization — exact neutral filter bypass
+
+Biquad bell, shelf and resonant-boost design now short-circuits exact zero-dB requests to the existing identity-section path. Graphic-EQ Q calculation is skipped for exact neutral bands. The identity setter clears recurrence state exactly as the previous coefficient path did. No approximation, transfer-function change, parameter/state mapping change, or sample-loop change is introduced.
+
 ## ADAA spectral validation — physical-frequency sweep
 
 The offline ADAA comparison now supplements its normalized-frequency matrix with a coherent physical-frequency sweep: two-tone intermodulation near 7.6/10.7 kHz is checked at 44.1, 48, 88.2, 96 and 192 kHz against the 8x band-limited reference. The test selects FFT bins per rate, preserving coherent analysis while checking sample-rate scaling. This is a validation-only change: it does not alter the production transfer, plugin parameters, latency or CPU cost.
