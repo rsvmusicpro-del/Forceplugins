@@ -120,7 +120,7 @@ assert "driveDelta" in circuit and "driveSegment" in circuit
 assert "adaptiveDriveSegment" in circuit and "depth>=2" in circuit
 assert "const double nodes[8]" in circuit and "const double weights[8]" in circuit
 assert "if(depth>=2 || std::fabs(fine-coarse)<=tolerance) return fine;" in circuit
-assert "0.055*d*base*base" in circuit
+assert "asym*base*base" in circuit and "cleanBlend[6]" in circuit
 assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
