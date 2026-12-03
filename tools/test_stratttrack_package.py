@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Validate the exact StrattTrack SDK ZIP produced by tools/package.py.
+
+This is an SDK-package integrity gate, not the Open-MPC catalog validator.
+It checks archive safety, checksums, manifest paths, required UI/install files,
+and the ARM ELF class/machine of both shipped device binaries.
+"""
+import hashlib
+import json
+import os
+import sys
+import zipfile
+
+
+def fail(message):
+    raise SystemExit("ERROR: " + message)
+
+
+def elf_arch(data, bits, machine):
+    return (len(data) >= 20 and data[:4] == b"\x7fELF" and
+            data[4] == bits and data[5] == 1 and
+            int.from_bytes(data[18:20], "little") == machine)
+
+
+def main(project):
+    manifest_path = os.path.join(project, "plugin.json")
+    with open(manifest_path, "r", encoding="utf-8") as handle:
+        manifest = json.load(handle)
+
+    dist = os.path.join(project, "dist")
+    version = str(manifest.get("version", "1.0.0")).strip() or "1.0.0"
+    slug = "".join(ch if ch.isalnum() else "-" for ch in manifest["name"].lower())
+    expected_zip = "%s-%s-mpc.zip" % (slug, "".join(
+        ch for ch in version if ch not in '"#@,;:<>*^|?\\/').replace(" ", "-"))
+    archive_path = os.path.join(dist, expected_zip)
+    if not os.path.isfile(archive_path):
+        fail("expected package not found: " + archive_path)
+
+    with zipfile.ZipFile(archive_path, "r") as archive:
+        bad_member = archive.testzip()
+        if bad_member:
+            fail("CRC failure in " + bad_member)
+        names = archive.namelist()
+        if len(names) != len(set(names)):
+            fail("duplicate ZIP member paths")
+        for name in names:
+            parts = name.replace("\\", "/").split("/")
+            if name.startswith("/") or "\\" in name or any(p in ("", ".", "..") for p in parts):
+                fail("unsafe archive path: " + repr(name))
+
+        checksums_name = "SHA256SUMS"
+        if checksums_name not in names:
+            fail("SHA256SUMS missing")
+        checks = {}
+        for line in archive.read(checksums_name).decode("utf-8").splitlines():
+            if not line.strip():
+                continue
+            digest, sep, path = line.partition("  ")
+            if not sep or len(digest) != 64 or path in checks:
+                fail("malformed or duplicate SHA256SUMS entry")
+            checks[path] = digest.lower()
+
+        payload_names = set(names) - {checksums_name}
+        if set(checks) != payload_names:
+            fail("SHA256SUMS does not cover every package file exactly once")
+        for path, digest in checks.items():
+            actual = hashlib.sha256(archive.read(path)).hexdigest()
+            if actual != digest:
+                fail("SHA-256 mismatch: " + path)
+
+        plugin_json = [n for n in names if n.endswith("/plugin.json")]
+        if len(plugin_json) != 1:
+            fail("expected exactly one plugin.json inside the plugin folder")
+        folder = plugin_json[0].rsplit("/", 1)[0]
+        packaged_manifest = json.loads(archive.read(plugin_json[0]).decode("utf-8"))
+        for key in ("name", "manufacturer", "version", "uid", "file32", "file64"):
+            if packaged_manifest.get(key) != manifest.get(key):
+                fail("packaged plugin.json differs from project manifest: " + key)
+
+        required = [
+            folder + "/version.xml",
+            folder + "/Plugin Skins/TUI.json",
+            folder + "/Plugin Skins/Q-Links.json",
+            folder + "/INSTALL.txt",
+            "INSTALL.txt",
+            "README.md",
+        ]
+        for path in required:
+            if path not in names:
+                fail("required package file missing: " + path)
+
+        for key, bits, machine, label in (
+            ("file32", 1, 40, "ARM32/armv7"),
+            ("file64", 2, 183, "ARM64/aarch64"),
+        ):
+            rel = packaged_manifest.get(key)
+            if not isinstance(rel, str) or rel.startswith("/") or ".." in rel.split("/"):
+                fail("invalid manifest path: " + key)
+            path = folder + "/" + rel
+            if path not in names:
+                fail("%s binary missing: %s" % (label, path))
+            if not elf_arch(archive.read(path), bits, machine):
+                fail("%s binary has wrong ELF class, endianness or machine: %s" % (label, path))
+
+    print("PASS: %s — ZIP CRC, safe paths, SHA-256, SDK manifest, UI payload and ARM32/ARM64 ELF verified" %
+          os.path.basename(archive_path))
+    return 0
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        fail("usage: test_stratttrack_package.py plugins/StrattTrack")
+    sys.exit(main(sys.argv[1]))
