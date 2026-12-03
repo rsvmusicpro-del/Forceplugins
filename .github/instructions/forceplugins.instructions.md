@@ -30,6 +30,15 @@ These instructions apply to every current and future plugin and every contributo
 - Fix in-scope, safe, reference-backed bugs. For unrelated, risky, ABI-breaking or uncertain fixes, open/report a separate issue and ask before broadening scope.
 - If no issue is found, state the inspected scope and tests; never claim the whole repository is bug-free.
 
+## Automatic workflow conflict repair
+
+- Agents may automatically diagnose and repair GitHub Actions workflow source conflicts and CI wiring defects on their task branches, especially under `.github/workflows/**`.
+- Inspect both sides of workflow merge conflicts and reconcile intended triggers, jobs, required checks, permissions and artifacts. Never blindly choose one side or remove checks to make CI green.
+- Use the exact Actions logs and validate YAML/schema/expressions with repository-available tooling. Separate workflow defects from genuine code/test failures.
+- Preserve least privilege, test coverage, required status checks and release/deployment approval gates. Do not disable tests, suppress errors, expose secrets or expand permissions.
+- Any change to secrets, repository settings, branch protection, environment approvals, security permissions or release/deployment policy requires owner approval and is outside agent autonomy.
+- Commit workflow fixes only on the task branch; verify with fresh Actions runs and document the cause, fix and checks in the PR. If not verified, say so explicitly.
+
 ## Engineering and validation
 
 - Never allocate, lock, log, access files or perform I/O in the real-time audio callback. Follow documented host block-size and sample-rate contracts.
