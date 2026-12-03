@@ -1,3 +1,7 @@
+## StrattTrack 1.9.49 — lower-cost variable-Drive ADAA
+
+Replace the five-point recursive quadrature used only while input and Drive move together with eight-point Gauss-Legendre integration and a bounded depth-two refinement. The worst-case evaluation budget falls from 310 to 112 transfer evaluations per channel for an input interval crossing zero, while the independent full-range automation reference remains within the existing 2e-6 absolute-error tolerance. Steady-drive transfer, controls, parameter IDs/order, presets, latency and UI remain unchanged.
+
 ## StrattTrack 1.9.48 — shared multiband width ceiling
 
 The Low, Mid and High Imager bands use the same full-band covariance ceiling. Calculate the ceiling once per sample and reuse it for all three requested band widths, instead of evaluating the same double-precision square root three times. This removes two square roots per stereo frame from the Imager hot path while preserving the original sample-by-sample detector response, each band's independent width setting, and the exact covariance bound. No controls, parameter IDs/order, presets, Q-Link mappings, latency or filter responses change.
