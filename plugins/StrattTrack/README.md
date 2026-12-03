@@ -1,3 +1,7 @@
+## StrattTrack 1.9.34 — one-sided covariance-safe Width expansion
+
+The broadband Width guard now distinguishes a genuinely silent stereo window from a one-sided programme. Previously, if either channel's smoothed power fell below the activity floor, the guard returned the requested width unchanged. With one silent channel and one active channel, a 200% M/S expansion could therefore change zero L/R covariance into negative covariance. The guard now bypasses its covariance calculation only when both channel powers are below the floor; otherwise it uses the full double-precision Mid/Side power relationship to cap expansion. Truly silent windows, narrowing, neutral Width, all controls, presets, saved state and Q-Link assignments remain unchanged. No new audio-thread work or parameters are added.
+
 ## StrattTrack 1.9.33 — full-band covariance guard for Width
 
 The Width ceiling now uses a dedicated 50 ms covariance estimator on the complete post-Bass-Mono L/R signal, matching the spectrum to which Width is applied. The separate high-passed correlation detector remains unchanged, so low-frequency anti-phase content does not unnecessarily narrow healthy upper-band width. This closes a cross-band gap where correlated upper content could authorize expansion that worsened residual low-frequency anti-correlation. Expansion is held at unity until valid broadband detector energy is available; narrowing and 100% Width remain immediate. No new parameters, allocation, latency, preset/state changes or Q-Link changes are introduced.

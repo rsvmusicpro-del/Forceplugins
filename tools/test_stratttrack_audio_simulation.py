@@ -49,7 +49,9 @@ def covariance_width_gain(requested: float, power_l: float, power_r: float,
         return 1.0
     if floor < 0.0 or power_l < 0.0 or power_r < 0.0:
         return 1.0
-    if power_l <= floor or power_r <= floor:
+    # Only a genuinely quiet stereo window is neutral. One quiet channel is
+    # still an active signal and must pass through the covariance ceiling.
+    if power_l <= floor and power_r <= floor:
         return requested
     mid_power = 0.25 * (power_l + power_r + 2.0 * cross)
     side_power = 0.25 * (power_l + power_r - 2.0 * cross)
@@ -274,6 +276,13 @@ def main() -> None:
     assert full_band_output_covariance >= broadband_cross - 1.0e-12
     print(f"Cross-band width guard OK: HP-only gain={high_band_gain:.3f}, "
           f"full-band gain={full_band_gain:.3f}, pre-width covariance={broadband_cross:+.5f}")
+
+    # A one-sided programme is active: 200% M/S expansion would turn zero
+    # L/R covariance into negative covariance, so the broadband guard holds unity.
+    one_sided_gain = covariance_width_gain(2.0, 0.0, 1.0, 0.0)
+    assert one_sided_gain == 1.0
+    one_sided_output_covariance = 0.25 - one_sided_gain ** 2 * 0.25
+    assert one_sided_output_covariance >= 0.0
 
     # Algebraic contract: the two square-root stages equal the requested gain.
     for target in (0.0, 0.01, 0.1, 0.25, 0.5, 0.9, 1.0):

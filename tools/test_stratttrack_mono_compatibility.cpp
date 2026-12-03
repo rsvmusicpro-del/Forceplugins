@@ -53,8 +53,11 @@ int main()
     assert(outputCovariance>=inputCovariance-1.0e-8);
     assert(near(monoSafeWidthGain(2.0f,4.0f,1.0f,1.0f,1.0e-9f),std::sqrt(7.0/3.0),2.0e-6f));
     assert(near(monoSafeWidthGain(2.0f,1.0f,1.0f,0.0f,2.0f),2.0f));
-    assert(near(monoSafeWidthGain(2.0f,0.0f,1.0f,0.0f,1.0e-9f),2.0f));
-    // Quiet, valid detector windows are neutral; corrupted detector state
+    // A one-sided signal is active, not a quiet stereo window. Widening a
+    // silent-left / active-right input at 200% would create negative covariance.
+    assert(near(monoSafeWidthGain(2.0f,0.0f,1.0f,0.0f,1.0e-9f),1.0f));
+    assert(near(monoSafeWidthGain(2.0f,1.0e-12f,1.0f,0.0f,1.0e-9f),1.0f));
+    // A genuinely silent stereo window remains neutral; corrupted detector state
     // must fail closed rather than allowing requested stereo expansion.
     const float qnan=std::numeric_limits<float>::quiet_NaN();
     const float pinf=std::numeric_limits<float>::infinity();
