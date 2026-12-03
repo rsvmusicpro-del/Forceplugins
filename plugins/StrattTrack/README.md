@@ -1,3 +1,7 @@
+## StrattTrack 1.9.46 — joint multiband Imager safety
+
+The Imager now measures Mid power, neutral-width Side power and recombined three-band Side power. A shared, smoothed gain ceiling is applied after Low/Mid/High width shaping. It permits expansion up to the Mid-power boundary for normally correlated material, while Side-dominant material is not made less mono-compatible than its neutral-width baseline. The guard measures the actual recombined signal, so independent band-width controls cannot each spend the same full-band covariance allowance. It adds no controls, meters, latency, parameter IDs or parameter-order changes; power estimation is allocation-free and uses the existing 64-frame control cadence.
+
 ## StrattTrack 1.9.44 — Sampler Taste bypass-state cleanup
 
 Sampler Taste now clears its latency-aligned dry history whenever the wet resampler state resets. A rapid bypass/re-enable can no longer replay samples left over from the previous active period while the wet path is restarting. A compiled regression covers the transition with silence after prior programme audio. Parameter IDs/order, presets, Q-Link mappings and active processing remain unchanged.

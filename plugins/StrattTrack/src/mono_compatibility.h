@@ -75,6 +75,31 @@ inline float monoSafeWidthGain(float requestedWidth, float powerL, float powerR,
     return static_cast<float>(std::fmin(static_cast<double>(requestedWidth), safeMaximum));
 }
 
+// Joint safety for the three independently shaped Side bands. The limit is
+// the larger of the neutral-width Side power and Mid power: ordinary correlated
+// material may expand up to the mono-safe boundary, while already Side-dominant
+// material is never made less mono-compatible by the multiband controls.
+// Powers are smoothed by the caller; this helper is deterministic and allocation-free.
+inline float imagerBandSafetyGain(float midPower, float neutralSidePower,
+                                  float processedSidePower, float minimumPower)
+{
+    if (!std::isfinite(midPower) || !std::isfinite(neutralSidePower) ||
+        !std::isfinite(processedSidePower) || !std::isfinite(minimumPower) ||
+        midPower < 0.0f || neutralSidePower < 0.0f ||
+        processedSidePower < 0.0f || minimumPower < 0.0f)
+        return 1.0f;
+    const double allowedPower = std::fmax(
+        static_cast<double>(midPower), static_cast<double>(neutralSidePower));
+    const double processedPower = static_cast<double>(processedSidePower);
+    if (processedPower <= static_cast<double>(minimumPower) ||
+        processedPower <= allowedPower)
+        return 1.0f;
+    if (allowedPower <= 0.0) return 0.0f;
+    const double gain = std::sqrt(allowedPower / processedPower);
+    if (!std::isfinite(gain)) return 1.0f;
+    return static_cast<float>(gain < 0.0 ? 0.0 : (gain > 1.0 ? 1.0 : gain));
+}
+
 inline float correlationSideGain(float correlation, float amount)
 {
     if (!(amount > 0.0f) || !(correlation >= -1.0f && correlation <= 1.0f))
