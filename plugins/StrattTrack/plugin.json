@@ -1,7 +1,7 @@
 {
   "name": "StrattTrack",
   "manufacturer": "Stratt",
-  "version": "1.9.40",
+  "version": "1.9.41",
   "format": "vst2",
   "kind": "effect",
   "uid": "S4X3",
@@ -39,7 +39,7 @@
   ],
   "file32": "VST/stratttrack-arm32.so",
   "file64": "VST/stratttrack-arm64.so",
-  "description": "StrattTrack stereo channel strip with Console7 input emulation, 16-band graphic EQ, Pultec, serial filters, M/S stereo tools, gate hold, soft-knee and parallel linked compression, Warmth/Clarity tone shaping, circuit colour and the residual-only Velvet warm-shaded saturation.",
+  "description": "StrattTrack stereo channel strip with Console7 input emulation, 16-band graphic EQ, Pultec, serial filters, M/S stereo tools, gate hold, soft-knee and parallel linked compression, adaptive stereo-linked Warmth/Clarity tone shaping, circuit colour and residual-only Velvet warm-shaded saturation.",
   "author": "Stratt",
   "url": "",
   "license": "MIT"
