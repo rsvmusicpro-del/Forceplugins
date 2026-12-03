@@ -29,8 +29,8 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - name: Static parameter and DSP contract
@@ -148,7 +148,7 @@ jobs:
         run: python tools/package.py plugins/StrattTrack
       - name: Verify package checksums, layout and ARM binaries
         run: python tools/test_stratttrack_package.py plugins/StrattTrack
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: StrattTrack-MPC
           path: |
