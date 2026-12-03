@@ -17,24 +17,19 @@ inline float finiteInput(float value) {
  return std::isfinite(value)?value:0.0f;
 }
 inline float sumProducts(float a,float gainA,float b,float gainB) {
- if(!std::isfinite(a)) a=0.0f;
- if(!std::isfinite(gainA)) gainA=0.0f;
- if(!std::isfinite(b)) b=0.0f;
- if(!std::isfinite(gainB)) gainB=0.0f;
- const double result=static_cast<double>(a)*static_cast<double>(gainA)
-                    +static_cast<double>(b)*static_cast<double>(gainB);
+ const double result=static_cast<double>(finiteInput(a))*static_cast<double>(finiteInput(gainA))
+                    +static_cast<double>(finiteInput(b))*static_cast<double>(finiteInput(gainB));
  return finiteFloat(result);
 }
 inline float linearBlend(float dry,float wet,float mix) {
  // Crossfades are normalized controls: fail closed on invalid automation and
  // preserve exact endpoint samples (including bit-transparent neutral bypass).
  if(!std::isfinite(mix)) mix=0.0f;
- if(!std::isfinite(dry)) dry=0.0f;
- if(!std::isfinite(wet)) wet=0.0f;
- if(mix<=0.0f) return dry;
- if(mix>=1.0f) return wet;
+ if(mix<=0.0f) return finiteInput(dry);
+ if(mix>=1.0f) return finiteInput(wet);
  const double m=static_cast<double>(mix);
- return finiteFloat(static_cast<double>(dry)*(1.0-m)+static_cast<double>(wet)*m);
+ return finiteFloat(static_cast<double>(finiteInput(dry))*(1.0-m)
+                   +static_cast<double>(finiteInput(wet))*m);
 }
 inline void decodeMidSide(float mid,float side,float &left,float &right) {
  const double m=finiteInput(mid),s=finiteInput(side);
@@ -42,9 +37,8 @@ inline void decodeMidSide(float mid,float side,float &left,float &right) {
  right=finiteFloat(m-s);
 }
 inline float monoFoldDown(float left,float right) {
- if(!std::isfinite(left)) left=0.0f;
- if(!std::isfinite(right)) right=0.0f;
- return finiteFloat(0.5*(static_cast<double>(left)+static_cast<double>(right)));
+ return finiteFloat(0.5*(static_cast<double>(finiteInput(left))
+                        +static_cast<double>(finiteInput(right))));
 }
 // Final host-bus guard: DSP state is already protected locally, but never let
 // a malformed/non-finite intermediate escape into the MPC audio output.
