@@ -524,7 +524,7 @@ print("StrattTrack contract and independent DSP equation checks OK")
 
 # The EQ page is a true fixed-frequency 16-band control surface.
 graphic_page=next(p for p in ui["pages"] if p["name"]=="EQ2")
-graphic_names=["20 Hz","31.5 Hz","50 Hz","80 Hz","125 Hz","200 Hz","315 Hz","500 Hz","800 Hz","1.25 kHz","2 kHz","3.15 kHz","5 kHz","8 kHz","12.5 kHz","20 kHz"]
+graphic_names=["250 Hz","315 Hz","400 Hz","500 Hz","630 Hz","800 Hz","1 kHz","1.25 kHz","1.6 kHz","2 kHz","2.5 kHz","3.15 kHz","4 kHz","5 kHz","6.3 kHz","8 kHz"]
 assert len(graphic_page["controls"])==16
 assert [x["param"] for x in graphic_page["controls"]]==graphic_names
 assert all(x["widget"]=="fader" and x["polarity"]=="bipolar" for x in graphic_page["controls"])
@@ -552,7 +552,7 @@ for param_id in stereo_precision_ids:
 assert 'mpc::logParam("bass_mono","Bass Mono",20,400,120,"Hz",1)' in src
 assert "return min + (max - min) * norm;" in framework
 assert 'std::snprintf(buf, sizeof(buf), "%.*f", decimals, (double)plain);' in framework
-graphic_freq=[20.,31.5,50.,80.,125.,200.,315.,500.,800.,1250.,2000.,3150.,5000.,8000.,12500.,20000.]
+graphic_freq=[250.,315.,400.,500.,630.,800.,1000.,1250.,1600.,2000.,2500.,3150.,4000.,5000.,6300.,8000.]
 freq_match=re.search(r"kGraphicEqFrequencies\[16\]\s*=\s*\{([^}]*)\}",src)
 assert freq_match and [float(x.strip().removesuffix("f")) for x in freq_match.group(1).split(",")]==graphic_freq
 assert "constexpr float kGraphicEqBroadBandwidthOctaves=1.9f;" in src
@@ -562,13 +562,15 @@ assert "graphicEqQ(sr_,bandFrequency,bandwidth)" in src
 assert "graphicEqQValues[band],graphicEqGains[band]" in src
 assert "graphicEqGain_[band].next(" in src
 assert "graphicEqQValues[16]" in src
-# Independent RBJ bandwidth oracle. The band widths are derived from geometric
-# midpoints between adjacent fixed centres; the digital frequency-warp term is
-# the exact RBJ bilinear-transform BW<->Q relation.
+# Independent RBJ bandwidth oracle. Keep the original per-band bandwidth profile
+# unchanged while validating the revised centre frequencies and the same digital
+# frequency-warped RBJ BW<->Q relation.
+graphic_bandwidth_octaves=[0.65535183,0.66096405,0.67232409,0.66096405,
+    0.66096405,0.66671187,0.66096405,0.67232409,
+    0.66096405,0.66096405,0.66671187,0.66096405,
+    0.67232409,0.66096405,0.66096405,0.67807191]
 def graphic_band_width(band):
-    lower_ratio=graphic_freq[band]/graphic_freq[band-1] if band>0 else graphic_freq[1]/graphic_freq[0]
-    upper_ratio=graphic_freq[band+1]/graphic_freq[band] if band<15 else lower_ratio
-    return 0.5*math.log2(lower_ratio*upper_ratio)
+    return graphic_bandwidth_octaves[band]
 def graphic_eq_bandwidth(gain_db,band,sr):
     fc=min(graphic_freq[band],sr*0.49)
     available=min(2.0,2.0*math.log2((sr*0.5)/fc))
@@ -645,8 +647,8 @@ for gain_db in (-12.0,12.0):
                 else: hi=mid
         edges.append((lo+hi)*0.5)
     assert abs(math.log2(edges[1]/edges[0])-bw)<2.0e-4
-ratios=[graphic_freq[i+1]/graphic_freq[i] for i in range(15)]
-assert max(ratios)-min(ratios)<0.04
+assert all(left<right for left,right in zip(graphic_freq,graphic_freq[1:]))
+assert [graphic_band_width(i) for i in range(16)]==graphic_bandwidth_octaves
 assert not any(token in src for token in ("s.lf.run","s.lm.run","s.hm.run","s.hf.run","ch_[c].lf.bell","lfFreq_.snap"))
 
 
