@@ -934,7 +934,7 @@ int main()
     plugin.host_=&telemetryHostCallback;
     plugin.prepare(48000.0, kFrames);
     const mpc::Param& compGrParam=plugin.param(kCompGR);
-    if (plugin.numParams() != 81 || compGrParam.automatable || !compGrParam.transient) {
+    if (plugin.numParams() != 81 || compGrParam.automatable || !compGrParam.transient || compGrParam.max != 132.0f) {
         std::fprintf(stderr, "Comp GR telemetry contract: params=%d index=%d automatable=%d transient=%d\n", plugin.numParams(), kCompGR, compGrParam.automatable?1:0, compGrParam.transient?1:0);
         return 1;
     }
@@ -979,6 +979,26 @@ int main()
         std::fprintf(stderr, "Comp GR display must include dB units: %s\n", display.c_str());
         return 1;
     }
+
+    // Exercise the upper meter range with real post-EQ programme level. The
+    // old 60 dB clamp concealed valid reductions above the former readout limit.
+    plugin.set(kCompThresh,-40.0f);
+    plugin.set(kCompRatio,20.0f);
+    plugin.set(kPreamp,18.0f);
+    plugin.set(kGraphicEq01+5,12.0f);
+    plugin.set(kGraphicEq01+6,12.0f);
+    plugin.set(kGraphicEq01+7,12.0f);
+    render(plugin,0.8f,400,phase);
+    if(!waitForTelemetry(plugin,132.0f,60.1f)) {
+        std::fprintf(stderr,"Comp GR telemetry clipped at the old 60 dB ceiling: %.3f dB\n",plugin.get(kCompGR));
+        return 1;
+    }
+    const std::string highDisplay=plugin.displayText(kCompGR);
+    if(highDisplay.find("dB")==std::string::npos) {
+        std::fprintf(stderr,"high Comp GR readout lost its dB unit: %s\n",highDisplay.c_str());
+        return 1;
+    }
+
     render(plugin, 0.0f, 500, phase);
     if (!waitForTelemetry(plugin,0.2f,0.0f)) {
         std::fprintf(stderr, "compressor release telemetry did not return to zero\n");
