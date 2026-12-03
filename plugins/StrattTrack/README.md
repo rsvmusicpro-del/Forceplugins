@@ -1,3 +1,7 @@
+## StrattTrack 1.9.37 - transparent near-Nyquist low-pass behavior
+
+The HP/LP page no longer clamps a requested low-pass corner above 0.49 times sample rate down to a lower cutoff. That clamp silently darkened the default 22 kHz LP at 44.1 kHz (moving it to 19.845 kHz) and at 48 kHz (21.6 kHz). Such near-Nyquist LP requests now bypass transparently; representable corners remain active with their intended Butterworth response. The same rule applies to the optional 1st-6th-order Cleansweep LP. Filter state is cleared on bypass transitions, preventing stale recursive memory from leaking when the filter is re-enabled. HP behavior and all user controls, parameter IDs, presets, mappings and latency are unchanged.
+
 ## StrattTrack 1.9.36 — transparent input DC conditioning
 
 The Input page now removes subsonic DC offset with a 2 Hz first-order blocker before Preamp, polarity and Console7. This prevents converter/input DC from being amplified and driven into the nonlinear console stage. The blocker is per-channel, double-precision internally, sample-rate aware, denormal-safe and transparent within 0.1 dB at 20 Hz. No new parameter, latency, preset change or host mapping is introduced.
