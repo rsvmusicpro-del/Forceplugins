@@ -925,6 +925,25 @@ def legal_filename(s):
     return "".join(c for c in s if c not in ILLEGAL_FILENAME_CHARS)
 
 
+def resolve_plugin_binary_path(root, relative):
+    """Return an in-folder binary path, rejecting traversal and symlink escapes."""
+    if not isinstance(relative, str) or not relative or "\\x00" in relative:
+        return None
+    portable = relative.replace("\\\\", "/")
+    if portable.startswith("/") or re.match(r"^[A-Za-z]:", portable):
+        return None
+    if ".." in portable.split("/"):
+        return None
+    root_real = os.path.realpath(root)
+    full = os.path.realpath(os.path.join(root_real, portable.replace("/", os.sep)))
+    try:
+        if os.path.commonpath((root_real, full)) != root_real:
+            return None
+    except ValueError:
+        return None
+    return full
+
+
 class LocalPlugin:
     def __init__(self, path, manifest):
         self.path = path
@@ -943,9 +962,9 @@ class LocalPlugin:
             rel = m.get(key)
             if not rel:
                 continue
-            full = os.path.normpath(os.path.join(self.path, rel))
-            if not full.startswith(os.path.normpath(self.path)) or not os.path.isfile(full):
-                self.errors.append("%s is listed as %s but missing" % (rel, key))
+            full = resolve_plugin_binary_path(self.path, rel)
+            if full is None or not os.path.isfile(full):
+                self.errors.append("%s is listed as %s but missing or outside the plugin folder" % (rel, key))
                 continue
             with open(full, "rb") as f:
                 head = f.read(20)
