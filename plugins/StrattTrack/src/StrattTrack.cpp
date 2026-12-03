@@ -552,7 +552,14 @@ public:
         addParam(mpc::floatParam("imager_high_width","High Width",0,200,100,"%",1));
         // Optional mono-to-stereo enhancement.
         addParam(mpc::boolParam("stereo_doubler","Stereo Doubler",false));
-        addProgram("Clean", {0, 0, 0, 0, 0, -100, 100, 20, 22000, 100, 0, 400, 0, 1, 2500, 0, 1, 12000, 0, -80, 60, 1, 120, 0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100, 0, 0, 0, 0, 100, 100, 100, 0});
+        addProgram("Clean", {
+            0, 0, 0, 0, -100, 100, 20, 22000, -80, 60, 1, 120,
+            0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2,
+            0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0,
+            0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0,
+            0, 100, 0, 0, 0, 0, 100, 100, 100, 0
+        });
         // Lookup data is immutable and built before the host can start process().
         buildCompressorTables();
     }
