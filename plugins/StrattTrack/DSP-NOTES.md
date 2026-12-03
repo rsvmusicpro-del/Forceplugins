@@ -567,3 +567,8 @@ Sampler Taste is an optional channel-local colour stage placed immediately befor
 ## Graphic EQ update — hybrid musical / proportional-Q response
 
 The sixteen graphic bands now combine the broad, low-ripple behaviour desired for small tonal moves with proportional-Q focus for stronger corrections. Bandwidth remains at the broad endpoint through ±2 dB, then follows a smoothstep transition from 2 to 12 dB toward the existing per-band fractional-octave target. This keeps ±1–2 dB adjustments deliberately musical, progressively tightens the response around ±4–8 dB, and reaches the established focused width at ±12 dB. The law uses absolute gain, so boost and cut remain exactly symmetrical. The 16 centre frequencies, parameter IDs/order, gain range, per-band endpoint widths, RBJ coefficient equations, 64-frame coefficient cadence, 10 ms smoothing, and independent stereo filter states are unchanged.
+
+
+## Serial channel-strip compressor
+
+The Dynamics compressor is now fully serial: after the gate, the signal is multiplied directly by the compressor gain and makeup gain. The former parallel/New York dry-wet blend is removed from the signal path and from the Dynamics page. The historical `comp_mix` parameter slot remains registered but non-automatable and unused, preserving parameter indexing and serialized session compatibility; it no longer changes the audio.
