@@ -137,12 +137,28 @@ static bool runCase(double sampleRate, int binA, int binB, double maxErrorRatio)
 int main() {
     // Two-tone intermodulation produces non-harmonic products, unlike the
     // old single-tone test whose "non-harmonic" bins excluded the very bins
-    // where coherent harmonic aliases fold.
+    // where coherent harmonic aliases fold. The first sweep holds normalized
+    // frequencies constant to compare the discrete-time algorithm itself.
     const double sampleRates[] = {44100.0, 48000.0, 96000.0};
     for (double sampleRate : sampleRates) {
         if (!runCase(sampleRate, 173, 257, 0.95)) return 1;
         if (!runCase(sampleRate, 701, 997, 0.80)) return 2;
     }
+
+    // A second sweep holds the *physical* input tones near 7.6 and 10.7 kHz.
+    // Coherent FFT bins are selected independently at each rate. This catches
+    // accidental sample-rate coupling while retaining a meaningful Nyquist
+    // and alias-energy comparison across the actual operating-rate range.
+    const double physicalRates[] = {44100.0, 48000.0, 88200.0, 96000.0, 192000.0};
+    const double toneAHz = 7600.0, toneBHz = 10700.0;
+    const std::size_t fftSize = 4096;
+    for (double sampleRate : physicalRates) {
+        const int binA = static_cast<int>(std::lround(toneAHz * fftSize / sampleRate));
+        const int binB = static_cast<int>(std::lround(toneBHz * fftSize / sampleRate));
+        if (binA <= 0 || binB <= binA || binB >= static_cast<int>(fftSize / 2)) return 3;
+        if (!runCase(sampleRate, binA, binB, 0.80)) return 4;
+    }
+
     std::puts("StrattTrack ADAA spectral comparison against 8x band-limited reference OK");
     return 0;
 }
