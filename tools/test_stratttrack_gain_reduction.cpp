@@ -815,7 +815,7 @@ int main()
     plugin.host_=&telemetryHostCallback;
     plugin.prepare(48000.0, kFrames);
     const mpc::Param& compGrParam=plugin.param(kCompGR);
-    if (plugin.numParams() != 75 || compGrParam.automatable || !compGrParam.transient) {
+    if (plugin.numParams() != 81 || compGrParam.automatable || !compGrParam.transient) {
         std::fprintf(stderr, "Comp GR telemetry contract: params=%d index=%d automatable=%d transient=%d\n", plugin.numParams(), kCompGR, compGrParam.automatable?1:0, compGrParam.transient?1:0);
         return 1;
     }
