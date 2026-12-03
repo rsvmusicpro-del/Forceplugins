@@ -1,3 +1,9 @@
+## StrattTrack 1.9.44 — Sampler Taste bypass-state cleanup
+
+- Clear the latency-aligned dry history together with the wet resampler whenever Sampler Taste DSP state resets, preventing stale pre-bypass audio from leaking after rapid bypass/re-enable.
+- Add a compiled regression for rapid bypass/re-enable while the input is silent.
+- Preserve parameter IDs/order, presets, Q-Link mappings, latency and the Sampler Taste transfer while active.
+
 ## StrattTrack 1.9.43 — finite-safe precision summing
 
 - Harden normalized crossfades against NaN and out-of-range mix automation while preserving exact dry/wet endpoints.
