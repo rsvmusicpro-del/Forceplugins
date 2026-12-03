@@ -928,6 +928,7 @@ public:
             const float monoStageGain=stratt::dsp::monoCompatibilityStageGain(
                 monoMode,monoSafety);
             const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;
+            // Exact residual reconstruction splits Side into LOW (<250 Hz), MID (250 Hz–2.5 kHz) and HIGH (>2.5 kHz).
             const float lowSide=sideLowpass_.run(shapedSide);
             const float residualSide=shapedSide-lowSide;
             const float midSide=sideMidpass_.run(residualSide);
