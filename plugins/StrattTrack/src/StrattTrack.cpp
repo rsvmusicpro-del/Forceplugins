@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Signal flow: preamp -> L/R polarity -> M/S invert -> dual input pan -> Console7 fader ->
 // Bass Mono -> Correlation -> Mono Compatibility -> Stereo Doubler -> Width -> HP/LP -> Cleansweep -> Pultec -> graphic EQ ->
-// gate -> compressor -> Drive -> Warmth -> Clarity -> Circuit Mix -> Sampler Taste -> Tape -> Valve -> Velvet -> Out Pan -> Output.
+// gate -> compressor -> selectable ADAA Drive / clean-bass protection -> Warmth -> Clarity -> Circuit Mix -> Sampler Taste model -> Tape -> Valve -> Velvet -> Out Pan -> Output.
 //
 // All clean stages use linear gain and stable cookbook biquads. The Drive/Circuit
 // control affects only its parallel colour path; the fixed Valve remains
