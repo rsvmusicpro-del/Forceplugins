@@ -200,7 +200,7 @@
           "overlay": "knob"
         },
         {
-          "param": "1 kHz",
+          "param": "315 Hz",
           "widget": "fader",
           "polarity": "bipolar",
           "overlay": "knob"
@@ -212,7 +212,7 @@
           "overlay": "knob"
         },
         {
-          "param": "2.5 kHz",
+          "param": "500 Hz",
           "widget": "fader",
           "polarity": "bipolar",
           "overlay": "knob"
@@ -224,25 +224,13 @@
           "overlay": "knob"
         },
         {
-          "param": "1.6 kHz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "315 Hz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "500 Hz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
           "param": "800 Hz",
+          "widget": "fader",
+          "polarity": "bipolar",
+          "overlay": "knob"
+        },
+        {
+          "param": "1 kHz",
           "widget": "fader",
           "polarity": "bipolar",
           "overlay": "knob"
@@ -254,7 +242,19 @@
           "overlay": "knob"
         },
         {
+          "param": "1.6 kHz",
+          "widget": "fader",
+          "polarity": "bipolar",
+          "overlay": "knob"
+        },
+        {
           "param": "2 kHz",
+          "widget": "fader",
+          "polarity": "bipolar",
+          "overlay": "knob"
+        },
+        {
+          "param": "2.5 kHz",
           "widget": "fader",
           "polarity": "bipolar",
           "overlay": "knob"
