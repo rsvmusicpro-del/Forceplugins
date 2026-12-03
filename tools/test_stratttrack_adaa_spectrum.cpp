@@ -1,7 +1,6 @@
 // Multi-frequency ADAA regression benchmark for the StrattTrack Drive/Circuit stage.
-// Coherent FFT records keep leakage out of the comparison. The sample-rate sweep
-// uses identical normalized tones at supported rates: the current memoryless
-// stage must be rate invariant, while the frequency sweep probes alias folding.
+// Coherent FFT records keep leakage out of the comparison. Frequencies are held
+// approximately constant while sample rate changes, probing rate-dependent folding.
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -62,22 +61,23 @@ static double measure(std::size_t n,std::size_t bin,double amplitude,double driv
 
 int main() {
     const std::size_t n=16384;
-    const std::size_t bins[]={89,173,347,683};
     const double rates[]={44100.0,48000.0,96000.0,192000.0};
+    const double frequencies[]={465.9,1000.0,3000.0,6000.0,9000.0};
     const double drives[]={0.55,0.8,1.0};
     for(std::size_t r=0;r<sizeof(rates)/sizeof(rates[0]);++r) {
-        for(std::size_t b=0;b<sizeof(bins)/sizeof(bins[0]);++b) {
+        for(std::size_t f=0;f<sizeof(frequencies)/sizeof(frequencies[0]);++f) {
+            const std::size_t bin=static_cast<std::size_t>(
+                std::floor(frequencies[f]*static_cast<double>(n)/rates[r]+0.5));
+            if(bin==0 || bin>=n/2) continue;
+            const double actualFrequency=rates[r]*static_cast<double>(bin)/static_cast<double>(n);
             for(std::size_t d=0;d<sizeof(drives)/sizeof(drives[0]);++d) {
-                const double ratio=measure(n,bins[b],3.0,drives[d]);
-                const double frequency=rates[r]*static_cast<double>(bins[b])/static_cast<double>(n);
-                std::printf("Fs=%7.0f Hz f=%8.1f Hz drive=%.2f non-harmonic ratio=%.6f (%6.2f dB)\\n",
-                            rates[r],frequency,drives[d],ratio,
+                const double ratio=measure(n,bin,3.0,drives[d]);
+                std::printf("Fs=%7.0f Hz f=%8.1f Hz drive=%.2f non-harmonic ratio=%.6f (%6.2f dB)\n",
+                            rates[r],actualFrequency,drives[d],ratio,
                             10.0*std::log10(std::max(ratio,1.0e-30)));
                 if(!std::isfinite(ratio)) return 1;
-                // The original reference case (173 bins, drive 0.8) retains its
-                // stricter historical acceptance gate; the expanded matrix has
-                // a looser guard to catch gross regressions without overfitting.
-                if(bins[b]==173 && drives[d]==0.8 && ratio>=0.35) return 1;
+                // Preserve the original coherent reference case and acceptance gate.
+                if(r==0 && bin==173 && drives[d]==0.8 && ratio>=0.35) return 1;
                 if(ratio>=0.80) return 2;
             }
         }
