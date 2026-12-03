@@ -46,8 +46,8 @@ enum P {
     kGraphicEq01, kGraphicEq02, kGraphicEq03, kGraphicEq04, kGraphicEq05, kGraphicEq06, kGraphicEq07, kGraphicEq08,
     kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kCount
 };
-static const float kGraphicEqFrequencies[16] = {20.0f,31.5f,50.0f,80.0f,125.0f,200.0f,315.0f,500.0f,800.0f,1250.0f,2000.0f,3150.0f,5000.0f,8000.0f,12500.0f,20000.0f};
-// Local fractional-octave widths derived from geometric midpoints between adjacent centres.
+static const float kGraphicEqFrequencies[16] = {250.0f,315.0f,400.0f,500.0f,630.0f,800.0f,1000.0f,1250.0f,1600.0f,2000.0f,2500.0f,3150.0f,4000.0f,5000.0f,6300.0f,8000.0f};
+// Preserve the existing per-band fractional-octave width profile; centre changes do not retune Q.
 static const float kGraphicEqBandwidthOctaves[16] = {
     0.65535183f,0.66096405f,0.67232409f,0.66096405f,
     0.66096405f,0.66671187f,0.66096405f,0.67232409f,
@@ -506,22 +506,22 @@ public:
         addParam(mpc::choiceParam("mono_compatibility","Mono Compatibility",{"Off","Auto","Full"},0));
         addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",3));
         // New fixed-frequency graphic EQ controls are appended after the 52 legacy slots.
-        addParam(mpc::floatParam("eq_20","20 Hz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_31_5","31.5 Hz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_50","50 Hz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_80","80 Hz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_125","125 Hz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_200","200 Hz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_315","315 Hz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_500","500 Hz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_800","800 Hz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_1250","1.25 kHz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_2000","2 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_20","250 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_31_5","315 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_50","400 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_80","500 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_125","630 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_200","800 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_315","1 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_500","1.25 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_800","1.6 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_1250","2 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_2000","2.5 kHz",-12,12,0,"dB",2));
         addParam(mpc::floatParam("eq_3150","3.15 kHz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_5000","5 kHz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_8000","8 kHz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_12500","12.5 kHz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_20000","20 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_5000","4 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_8000","5 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_12500","6.3 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_20000","8 kHz",-12,12,0,"dB",2));
         // Non-automatable host telemetry: positive dB magnitude of compressor gain reduction.
         mpc::Param compGr = mpc::floatParam("comp_gr","Comp GR",0,60,0,"dB",1);
         compGr.automatable = false;
