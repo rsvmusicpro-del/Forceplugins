@@ -124,8 +124,15 @@ assert "asym*base*base" in circuit and "cleanBlend[6]" in circuit
 assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.54"
-assert "x.version=1954;" in src, "Host PluginInfo version must match manifest 1.9.54"
+assert manifest["version"]=="1.9.55"
+assert "x.version=1955;" in src, "Host PluginInfo version must match manifest 1.9.55"
+assert "kSamplerModel, kCompDetector, kCount" in src
+assert 'addParam(mpc::choiceParam("comp_detector","Comp Detector",{"Peak","RMS"},0));' in src
+assert "compDetectorMode_.snap(finiteClamp(static_cast<float>(getInt(kCompDetector)),0,1,0));" in src
+assert "const float instantPower=std::fmax(compL*compL,compR*compR);" in src
+assert "std::sqrt(std::fmax(compRmsDetector_,0.0f))" in src
+assert "detector_=compRmsDetector_=gateDetector_=0.0f;" in src
+
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
