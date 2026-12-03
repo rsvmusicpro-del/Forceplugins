@@ -41,7 +41,11 @@ public:
         if (!std::isfinite(input)) { reset(); return 0.0f; }
         pushDry(input);
         if (!std::isfinite(amount) || amount<=0.0f) { if (active_) resetDsp(); return input; }
-        const int intensity=static_cast<int>(amount>=1.0f?100.0f:amount*100.0f+0.5f);
+        // amount is a normalized 0..1 control. Clamp before converting it to
+        // a lookup-table index; otherwise finite automation above 1 can index
+        // beyond the 101-entry coefficient/quantizer tables.
+        if (amount>1.0f) amount=1.0f;
+        const int intensity=static_cast<int>(amount*100.0f+0.5f);
         model=std::isfinite(model)?std::fmax(0.0f,std::fmin(3.0f,model)):0.0f;
         const int modelLo=static_cast<int>(model);
         const int modelHi=modelLo<3?modelLo+1:modelLo;
@@ -104,9 +108,6 @@ public:
         resetDsp();
     }
     void resetDsp() {
-        // Clear the latency-aligned dry path together with the wet resampler.
-        // Otherwise a rapid bypass/re-enable can replay samples from the previous
-        // active period while the freshly reset wet path is still silent.
         std::memset(dryHistory_,0,sizeof(dryHistory_));
         dryWrite_=0;
         std::memset(inputHistory_,0,sizeof(inputHistory_));
@@ -175,8 +176,7 @@ private:
     }
 
     int encodeIma(int16_t sample) {
-        static const int stepTable[89]={
-            7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767};
+        static const int stepTable[89]={7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767};
         static const int indexTable[16]={-1,-1,-1,-1,2,4,6,8,-1,-1,-1,-1,2,4,6,8};
         const int step=stepTable[encoderStepIndex_];
         int diff=static_cast<int>(sample)-encoderPredictor_;
@@ -196,8 +196,7 @@ private:
     }
 
     int16_t decodeIma(int nibble) {
-        static const int stepTable[89]={
-            7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767};
+        static const int stepTable[89]={7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767};
         static const int indexTable[16]={-1,-1,-1,-1,2,4,6,8,-1,-1,-1,-1,2,4,6,8};
         const int step=stepTable[decoderStepIndex_];
         int delta=step>>3;
