@@ -335,7 +335,7 @@ assert "simpsonVariable" in (root.parents[1]/"tools"/"test_stratttrack_circuit_a
 assert "if(mix>0.0f && drive>0.0f)" in src and "else tone.circuit.reset();" in src
 assert "ch_[ch].samplerTaste.process(*samples[ch],samplerTaste,samplerModel)" in src
 assert src.index("ch_[ch].samplerTaste.process(*samples[ch],samplerTaste,samplerModel)") < src.index("tubeStage(*samples[ch]")
-assert src.index("ch_[ch].samplerTaste.process(*samples[ch],samplerTaste)") < src.index("ch_[ch].tape.process(*samples[ch],tapeAmount)") < src.index("tubeStage(*samples[ch]")
+assert src.index("ch_[ch].samplerTaste.process(*samples[ch],samplerTaste,samplerModel)") < src.index("ch_[ch].tape.process(*samples[ch],tapeAmount)") < src.index("tubeStage(*samples[ch]")
 tape_header=(root/"src"/"tape_colour.h").read_text()
 assert '#include "tape_colour.h"' in src and "stratt::dsp::TapeColour tape;" in src
 assert "c.tape.prepare(sr_)" in src and "samplerTaste_,tape_;" in src
@@ -546,7 +546,7 @@ assert "x.version=1954;" in src
 assert "stratt::dsp::TubeColour tubeColour;" in src and "tubeColour.reset();" in src
 assert "const float linearReference=hasPreviousTubeInput?0.5f*(x+previous/tubeDrive):x;" in src
 assert "Circuit Mix -> fixed ADAA valve stage -> output balance" not in src
-assert src.index("*samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix)") < src.index("ch_[ch].samplerTaste.process(*samples[ch],samplerTaste)") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("velvetStage(*samples[ch],velvetColor,velvetHfAlpha_,valveDcCoef_)") < src.index("ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);")
+assert src.index("*samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix)") < src.index("ch_[ch].samplerTaste.process(*samples[ch],samplerTaste,samplerModel)") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("velvetStage(*samples[ch],velvetColor,velvetHfAlpha_,valveDcCoef_)") < src.index("ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);")
 r=math.exp(-2.0*math.pi*3.0/44100.0)
 y, x_prev = 0.0, 0.0
 for _ in range(100000):
@@ -1343,8 +1343,8 @@ assert 'addParam(mpc::choiceParam("drive_model","Drive Model",{"Console","Tube",
 assert 'addParam(mpc::floatParam("drive_bass_protect","Drive Bass",0,100,0,"%",2))' in src
 assert 'addParam(mpc::choiceParam("sampler_model","Sampler Model",{"Classic","MPC60","SP1200","S950"},0))' in src
 assert "driveModel_.next(" in src and "driveBassProtect_.next(" in src
-assert "tone.driveBassLowState= stratt::dsp::flushDenormal" not in src
 assert "tone.driveBassLowState=stratt::dsp::flushDenormal" in src
+assert "protectedLow=tone.driveBassLowState*driveBassProtect" in src
 assert "const float protectedLow=tone.driveBassLowState*driveBassProtect;" in src
 assert "const float driveInput=clean-protectedLow;" in src
 assert "driven=tone.circuit.process(driveInput,drive,driveModel)+protectedLow;" in src
