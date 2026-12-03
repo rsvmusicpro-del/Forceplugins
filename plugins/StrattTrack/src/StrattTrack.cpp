@@ -488,7 +488,7 @@ public:
         addParam(mpc::floatParam("drive","Drive",0,100,0,"%",2));
         addParam(mpc::floatParam("circuit_mix","Circuit Mix",0,100,0,"%",2));
         addParam(mpc::floatParam("out_pan","Out Pan",-100,100,0,"%",3));
-        // Pulse Techniques EQP-1A controls appended after the original stable IDs.
+        // Pulse Techniques EQP-1A equalizer controls.
         addParam(mpc::choiceParam("pt_lf_freq","Low Frequency",{"20","30","60","100"},2));
         addParam(mpc::floatParam("pt_lf_boost","LF Boost",0,13.5f,0,"dB",2));
         addParam(mpc::floatParam("pt_lf_atten","LF Attenuation",0,17.5f,0,"dB",2));
@@ -498,7 +498,7 @@ public:
         addParam(mpc::choiceParam("pt_hf_atten_freq","HF Attenuation Frequency",{"5k","10k","20k"},1));
         addParam(mpc::floatParam("pt_hf_atten","HF Attenuation",0,16,0,"dB",2));
         addParam(mpc::floatParam("console_fader","Console Fader",0,1,0.772f,"",4));
-        // Appended controls preserve every existing parameter ID and index.
+        // Input-channel stereo controls.
         addParam(mpc::boolParam("invert_lr","Invert L-R",false));
         addParam(mpc::floatParam("width","Width",0,200,100,"%",3));
         addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",3));
@@ -510,7 +510,7 @@ public:
         addParam(mpc::boolParam("cs_lp_on","CS LP On",false));
         addParam(mpc::logParam("cs_lp_freq","CS LP Freq",20,22000,22000,"Hz",0));
         addParam(mpc::choiceParam("cs_lp_order","CS LP Ord",{"1","2","3","4","5","6"},0));
-        // Appended mono-protection controls preserve all existing parameter indices.
+        // Mono-protection controls.
         addParam(mpc::choiceParam("mono_compatibility","Mono Compatibility",{"Off","Auto","Full"},0));
         addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",3));
         // Fixed-frequency 16-band graphic EQ controls.
