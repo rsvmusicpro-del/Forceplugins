@@ -81,7 +81,6 @@ def main(project):
             folder + "/version.xml",
             folder + "/Plugin Skins/TUI.json",
             folder + "/Plugin Skins/Q-Links.json",
-            folder + "/INSTALL.txt",
             "INSTALL.txt",
             "README.md",
         ]
