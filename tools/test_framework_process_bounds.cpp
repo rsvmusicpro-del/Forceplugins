@@ -29,6 +29,7 @@ int main()
         AEffect effect{}; effect.object = &plugin;
         plugin.internalSetSampleRate(std::numeric_limits<double>::quiet_NaN());
         plugin.internalSetSampleRate(0.0);
+        plugin.internalSetSampleRate(std::numeric_limits<double>::denorm_min());
         plugin.internalSetBlockSize(0);
         plugin.internalSetBlockSize(-1);
         mpc::detail::dispatcher(&effect, effSetSampleRate, 0, 0, nullptr,
