@@ -59,11 +59,11 @@ jobs:
           /tmp/test_stratttrack_mono_compatibility
       - name: Verify live compressor gain-reduction telemetry
         run: |
-          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Wno-error=subobject-linkage -Wno-error=format-truncation -pthread -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_gain_reduction.cpp -o /tmp/test_stratttrack_gain_reduction
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -pthread -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_gain_reduction.cpp -o /tmp/test_stratttrack_gain_reduction
           /tmp/test_stratttrack_gain_reduction
       - name: Verify StrattTrack gate attack and release in the audio path
         run: |
-          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Wno-error=subobject-linkage -Wno-error=format-truncation -pthread -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_gate_runtime.cpp -o /tmp/test_stratttrack_gate_runtime
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -pthread -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_gate_runtime.cpp -o /tmp/test_stratttrack_gate_runtime
           /tmp/test_stratttrack_gate_runtime
       - name: Verify Airwindows Console7 transfer, ADAA and integration
         run: python tools/test_airwindows_console7.py
@@ -97,7 +97,7 @@ jobs:
           /tmp/test_shared_filters
       - name: Verify StrattTrack EQ and colour near-Nyquist bypass
         run: |
-          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Wno-error=subobject-linkage -Wno-error=format-truncation -pthread -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_high_frequency_bypass.cpp -o /tmp/test_stratttrack_high_frequency_bypass
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -pthread -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_high_frequency_bypass.cpp -o /tmp/test_stratttrack_high_frequency_bypass
           /tmp/test_stratttrack_high_frequency_bypass
       - name: Build native, ARM32 and ARM64; generate UI and validate
         run: python tools/build.py plugins/StrattTrack
