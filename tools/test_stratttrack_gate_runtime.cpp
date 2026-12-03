@@ -174,6 +174,54 @@ void configureDryReference(StrattTrack& plugin)
     plugin.reset();
 }
 
+void configureCompressorTiming(StrattTrack& plugin,float ratio)
+{
+    configure(plugin,false);
+    plugin.set(kCompThresh,-20.0f);
+    plugin.set(kCompRatio,ratio);
+    plugin.set(kCompAttack,10.0f);
+    plugin.set(kCompRelease,200.0f);
+    plugin.set(kCompMakeup,0.0f);
+    plugin.reset();
+}
+
+void checkCompressorAttackAndRelease()
+{
+    StrattTrack reference,compressed;
+    configureCompressorTiming(reference,1.0f);
+    configureCompressorTiming(compressed,10.0f);
+    double phase=0.0;
+
+    // Let both signal paths settle below threshold before the level step.
+    renderSegment(reference,compressed,57600,0.005f,phase);
+
+    // Compare the first 10 ms after the step with the late steady-state window.
+    const RmsPair attackEarly=renderSegment(reference,compressed,4800,0.20f,phase,480,960);
+    const RmsPair attackLate=renderSegment(reference,compressed,4800,0.20f,phase,4320,4800);
+    const double earlyGain=gainRatio(attackEarly);
+    const double settledGain=gainRatio(attackLate);
+    if(!std::isfinite(earlyGain)||!std::isfinite(settledGain)||
+       !(earlyGain>settledGain*1.10)||!(settledGain<0.80)) {
+        std::fprintf(stderr,"10 ms compressor attack timing mismatch: early %.4f, settled %.4f\n",
+                     earlyGain,settledGain);
+        std::exit(1);
+    }
+
+    // After the level drops below threshold, 200 ms Release must recover the
+    // gain gradually rather than snapping to unity or remaining compressed.
+    const RmsPair releaseEarly=renderSegment(reference,compressed,24000,0.005f,phase,0,480);
+    const RmsPair releaseLate=renderSegment(reference,compressed,24000,0.005f,phase,23520,24000);
+    const double earlyReleaseGain=gainRatio(releaseEarly);
+    const double recoveredGain=gainRatio(releaseLate);
+    if(!std::isfinite(earlyReleaseGain)||!std::isfinite(recoveredGain)||
+       !(earlyReleaseGain<0.80)||!(recoveredGain>0.90)||
+       !(recoveredGain>earlyReleaseGain*1.15)) {
+        std::fprintf(stderr,"200 ms compressor release timing mismatch: early %.4f, recovered %.4f\n",
+                     earlyReleaseGain,recoveredGain);
+        std::exit(1);
+    }
+}
+
 void checkSerialCompression()
 {
     StrattTrack dryReferenceZero, dryReferenceFull, serialLegacyZero, serialLegacyFull;
@@ -199,6 +247,7 @@ void checkSerialCompression()
 int main()
 {
     checkGateAttackAndRelease();
+    checkCompressorAttackAndRelease();
     checkGateHold();
     checkSerialCompression();
     std::puts("StrattTrack gate and serial compressor runtime regressions: PASS");
