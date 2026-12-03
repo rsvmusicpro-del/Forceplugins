@@ -32,7 +32,7 @@ static double simpsonProfile(double lo,double hi,double d,int model){
     return s*h/(3*(hi-lo));
 }
 static double interpolatedProfileRef(double x,double d,double m){
-    const int lo=static_cast<int>(m),hi=lo<5?lo+1:lo;const double f=m-lo;
+    const int lo=static_cast<int>(m),hi=lo<5?lo+1:lo;const double t=m-lo,f=t*t*(3.0-2.0*t);
     return profileRef(x,d,lo)*(1.0-f)+profileRef(x,d,hi)*f;
 }
 static double simpsonModelRamp(double x0,double x1,double d0,double d1,double m0,double m1){
@@ -133,7 +133,9 @@ int main(){
         stage.process(-0.9f,0.12f,0.2f);
         const double actual=stage.process(1.3f,0.91f,4.7f);
         const double expected=simpsonModelRamp(-0.9,1.3,0.12,0.91,0.2,4.7);
-        if(std::fabs(actual-expected)>2.5e-6) return 16;
+        if(std::fabs(actual-expected)>2.5e-6){
+            std::fprintf(stderr,"model-ramp ADAA mismatch actual=%.12g expected=%.12g error=%.12g\\n",actual,expected,std::fabs(actual-expected));return 16;
+        }
     }
     std::puts("StrattTrack six-profile Drive ADAA, automation integration and numerical stability OK");return 0;
 }
