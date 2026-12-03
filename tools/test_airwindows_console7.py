@@ -51,7 +51,7 @@ for i in range(1000):
 
 checked = 0
 for branch, plugin, ui_name, param_count, ver in [
-    ("feature/stratttrack", "StrattTrack", "Input", 81, "1.9.45"),
+    ("feature/stratttrack", "StrattTrack", "Input", 82, "1.9.45"),
     ("feature/strattpultek", "StrattPultek", "CONSOLE", 17, "1.9.9"),
 ]:
     project=root/"plugins"/plugin
