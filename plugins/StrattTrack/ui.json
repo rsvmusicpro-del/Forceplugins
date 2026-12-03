@@ -334,10 +334,7 @@
           "param": "Comp Release",
           "widget": "knob"
         },
-        {
-          "param": "Comp Mix",
-          "widget": "knob"
-        },
+        "empty",
         {
           "param": "Comp GR",
           "widget": "readout"
