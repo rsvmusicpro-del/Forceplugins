@@ -45,6 +45,10 @@ jobs:
         run: |
           c++ -std=c++17 -O2 -Wall -Wextra -Werror -Iframework tools/test_framework_delay_line.cpp -o /tmp/test_framework_delay_line
           /tmp/test_framework_delay_line
+      - name: Verify WAV RIFF chunk length boundaries
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -Iframework tools/test_framework_wav_parser.cpp -o /tmp/test_framework_wav_parser
+          /tmp/test_framework_wav_parser
       - name: Static parameter and DSP contract
         run: python tools/test_stratttrack_contract.py
       - name: Run key DSP regressions with AddressSanitizer and UBSan
