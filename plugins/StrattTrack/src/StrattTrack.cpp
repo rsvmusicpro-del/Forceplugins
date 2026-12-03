@@ -927,15 +927,16 @@ public:
             // Off remains untouched; the general Correlation control stays separate.
             const float monoStageGain=stratt::dsp::monoCompatibilityStageGain(
                 monoMode,monoSafety);
-            const float lowSide=sideLowpass_.run(imageSide);
-            const float residualSide=imageSide-lowSide;
+            const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;
+            const float lowSide=sideLowpass_.run(shapedSide);
+            const float residualSide=shapedSide-lowSide;
             const float midSide=sideMidpass_.run(residualSide);
             const float highSide=residualSide-midSide;
             const float safeLowWidth=(lowWidth<=1.0f||widthPowerL_<=1.0e-9f||widthPowerR_<=1.0e-9f)?std::fmin(lowWidth,1.0f):stratt::dsp::monoSafeWidthGain(lowWidth,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f);
             const float safeMidWidth=(midWidth<=1.0f||widthPowerL_<=1.0e-9f||widthPowerR_<=1.0e-9f)?std::fmin(midWidth,1.0f):stratt::dsp::monoSafeWidthGain(midWidth,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f);
             const float safeHighWidth=(highWidth<=1.0f||widthPowerL_<=1.0e-9f||widthPowerR_<=1.0e-9f)?std::fmin(highWidth,1.0f):stratt::dsp::monoSafeWidthGain(highWidth,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f);
-            const float shapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*correlationSafety*monoStageGain*safeWidth*depthGain;
-            stratt::dsp::decodeMidSide(imageMid*centerGain,shapedSide,xL,xR);
+            const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;
+            stratt::dsp::decodeMidSide(imageMid*centerGain,bandShapedSide,xL,xR);
             float *samples[2]={&xL,&xR};
             // Clean filtering and EQ precede the linked dynamics detector.
             for(int ch=0;ch<2;++ch) {
