@@ -101,11 +101,11 @@
           "widget": "knob",
           "overlay": "menu"
         },
-        "empty",
         {
           "param": "Mono Threshold",
           "widget": "knob"
         },
+        "empty",
         "empty",
         "empty",
         "empty",

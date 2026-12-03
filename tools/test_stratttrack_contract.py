@@ -1184,7 +1184,7 @@ signal_stages = [
     "stratt::dsp::sumProducts(invertL,ilL,invertR,irL)",
     "ch_[0].console.process(pannedL,consoleFader);",
     "float xL=consoleL;",
-    "float xL=stratt::dsp::sumProducts(consoleL,ilL,consoleR,irL);",
+    "float xL=consoleL;",
     "const float bassMid=0.5f*(xL+xR);",
     "const float rho=stratt::dsp::normalizedCorrelation(",
     "stratt::dsp::monoCompatibilityTarget(",
