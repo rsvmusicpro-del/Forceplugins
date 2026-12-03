@@ -33,10 +33,8 @@
 
 namespace {
 enum P {
-    kOutput=0, kLegacyInputSlot, kPreamp, kPhaseL, kPhaseR, kPanL, kPanR,
+    kOutput=0, kPreamp, kPhaseL, kPhaseR, kPanL, kPanR,
     kHpFreq, kLpFreq,
-    kLfFreq, kLfGain, kLmFreq, kLmGain, kLmQ,
-    kHmFreq, kHmGain, kHmQ, kHfFreq, kHfGain,
     kGateThresh, kGateRange, kGateAttack, kGateRelease,
     kCompThresh, kCompRatio, kCompAttack, kCompRelease, kCompMakeup,
     kDrive, kCircuitMix, kOutPan,
@@ -45,7 +43,7 @@ enum P {
     kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,
     kMonoCompatibility, kMonoThreshold,
     kGraphicEq01, kGraphicEq02, kGraphicEq03, kGraphicEq04, kGraphicEq05, kGraphicEq06, kGraphicEq07, kGraphicEq08,
-    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kCount
+    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kCount
 };
 static const float kGraphicEqFrequencies[16] = {250.0f,315.0f,400.0f,500.0f,630.0f,800.0f,1000.0f,1250.0f,1600.0f,2000.0f,2500.0f,3150.0f,4000.0f,5000.0f,6300.0f,8000.0f};
 // Preserve the existing per-band fractional-octave width profile; centre changes do not retune Q.
@@ -471,10 +469,6 @@ class StrattTrack : public mpc::Plugin {
 public:
     StrattTrack():mpc::Plugin(makeInfo()) {
         addParam(mpc::floatParam("output","Output",-24,24,0,"dB",2));
-        // Retired Input slot: inert compatibility tombstone; preserve all later VST parameter indices and saved-state IDs.
-        mpc::Param legacyInput=mpc::floatParam("input","Unused",0.0f,0.0f,0.0f,"",0);
-        legacyInput.automatable=false;
-        addParam(legacyInput);
         addParam(mpc::floatParam("preamp","Preamp",-18,18,0,"dB",2));
         addParam(mpc::boolParam("phase_l","Phase L",false));
         addParam(mpc::boolParam("phase_r","Phase R",false));
@@ -482,16 +476,6 @@ public:
         addParam(mpc::floatParam("pan_r","Pan R",-100,100,100,"%",3));
         addParam(mpc::logParam("hp_freq","HP Freq",20,1000,20,"Hz",0));
         addParam(mpc::logParam("lp_freq","LP Freq",1000,22000,22000,"Hz",0));
-        addParam(mpc::logParam("lf_freq","LF Freq",30,450,100,"Hz",0));
-        addParam(mpc::floatParam("lf_gain","LF Gain",-15,15,0,"dB",2));
-        addParam(mpc::logParam("lm_freq","LM Freq",100,2000,400,"Hz",0));
-        addParam(mpc::floatParam("lm_gain","LM Gain",-15,15,0,"dB",2));
-        addParam(mpc::floatParam("lm_q","LM Q",0.4f,4.0f,1.0f,"Q",2));
-        addParam(mpc::logParam("hm_freq","HM Freq",500,8000,2500,"Hz",0));
-        addParam(mpc::floatParam("hm_gain","HM Gain",-15,15,0,"dB",2));
-        addParam(mpc::floatParam("hm_q","HM Q",0.4f,4.0f,1.0f,"Q",2));
-        addParam(mpc::logParam("hf_freq","HF Freq",2000,20000,12000,"Hz",0));
-        addParam(mpc::floatParam("hf_gain","HF Gain",-15,15,0,"dB",2));
         addParam(mpc::floatParam("gate_thresh","Gate Thresh",-80,0,-80,"dB",2));
         addParam(mpc::floatParam("gate_range","Gate Range",0,80,60,"dB",2));
         addParam(mpc::floatParam("gate_attack","Gate Attack",0.1f,100,1,"ms",2));
@@ -504,7 +488,7 @@ public:
         addParam(mpc::floatParam("drive","Drive",0,100,0,"%",2));
         addParam(mpc::floatParam("circuit_mix","Circuit Mix",0,100,0,"%",2));
         addParam(mpc::floatParam("out_pan","Out Pan",-100,100,0,"%",3));
-        // Pulse Techniques EQP-1A controls appended after the original stable IDs.
+        // Pulse Techniques EQP-1A equalizer controls.
         addParam(mpc::choiceParam("pt_lf_freq","Low Frequency",{"20","30","60","100"},2));
         addParam(mpc::floatParam("pt_lf_boost","LF Boost",0,13.5f,0,"dB",2));
         addParam(mpc::floatParam("pt_lf_atten","LF Attenuation",0,17.5f,0,"dB",2));
@@ -514,7 +498,7 @@ public:
         addParam(mpc::choiceParam("pt_hf_atten_freq","HF Attenuation Frequency",{"5k","10k","20k"},1));
         addParam(mpc::floatParam("pt_hf_atten","HF Attenuation",0,16,0,"dB",2));
         addParam(mpc::floatParam("console_fader","Console Fader",0,1,0.772f,"",4));
-        // Appended controls preserve every existing parameter ID and index.
+        // Input-channel stereo controls.
         addParam(mpc::boolParam("invert_lr","Invert L-R",false));
         addParam(mpc::floatParam("width","Width",0,200,100,"%",3));
         addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",3));
@@ -526,10 +510,10 @@ public:
         addParam(mpc::boolParam("cs_lp_on","CS LP On",false));
         addParam(mpc::logParam("cs_lp_freq","CS LP Freq",20,22000,22000,"Hz",0));
         addParam(mpc::choiceParam("cs_lp_order","CS LP Ord",{"1","2","3","4","5","6"},0));
-        // Appended mono-protection controls preserve all existing parameter indices.
+        // Mono-protection controls.
         addParam(mpc::choiceParam("mono_compatibility","Mono Compatibility",{"Off","Auto","Full"},0));
         addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",3));
-        // New fixed-frequency graphic EQ controls are appended after the 52 legacy slots.
+        // Fixed-frequency 16-band graphic EQ controls.
         addParam(mpc::floatParam("eq_20","250 Hz",-12,12,0,"dB",2));
         addParam(mpc::floatParam("eq_31_5","315 Hz",-12,12,0,"dB",2));
         addParam(mpc::floatParam("eq_50","400 Hz",-12,12,0,"dB",2));
@@ -551,29 +535,31 @@ public:
         compGr.automatable = false;
         compGr.transient = true;
         addParam(compGr);
-        // Appended broad tone-shaping controls; neutral defaults preserve legacy audio.
+        // Broad tone-shaping controls; neutral defaults keep the signal transparent.
         addParam(mpc::floatParam("tone_warmth","Warmth",0,100,0,"%",2));
         addParam(mpc::floatParam("tone_clarity","Clarity",0,100,0,"%",2));
-        // Appended controls preserve every historical parameter index and host mapping.
         addParam(mpc::floatParam("gate_hold","Gate Hold",0,250,40,"ms",2));
-        // Legacy serialized slot retained for old sessions; compression is now always serial.
-        mpc::Param legacyCompMix = mpc::floatParam("comp_mix","Legacy Comp Mix",0,100,100,"%",2);
-        legacyCompMix.automatable = false;
-        addParam(legacyCompMix);
-        // Appended Airwindows-inspired subtle warm/shaded colour; zero is a true bypass.
+        // Airwindows-inspired subtle warm/shaded colour; zero is a true bypass.
         addParam(mpc::floatParam("velvet_color","Velvet",0,100,0,"%",2));
-        // Appended vintage-sampler texture control; default zero preserves legacy audio.
+        // Vintage-sampler texture control; default zero preserves a clean signal.
         addParam(mpc::floatParam("sampler_taste","Sampler Taste",0,100,0,"%",2));
-        // Imager controls are appended to preserve every existing host parameter index.
+        // Stereo-image controls.
         addParam(mpc::floatParam("imager_rotation","Rotation",-180,180,0,"deg",1));
         addParam(mpc::floatParam("imager_center","Center",-12,12,0,"dB",1));
         addParam(mpc::floatParam("imager_depth","Depth",0,100,0,"%",1));
         addParam(mpc::floatParam("imager_low_width","Low Width",0,200,100,"%",1));
         addParam(mpc::floatParam("imager_mid_width","Mid Width",0,200,100,"%",1));
         addParam(mpc::floatParam("imager_high_width","High Width",0,200,100,"%",1));
-        // Appended mono-to-stereo switch; all historical parameter indices remain stable.
+        // Optional mono-to-stereo enhancement.
         addParam(mpc::boolParam("stereo_doubler","Stereo Doubler",false));
-        addProgram("Clean", {0, 0, 0, 0, 0, -100, 100, 20, 22000, 100, 0, 400, 0, 1, 2500, 0, 1, 12000, 0, -80, 60, 1, 120, 0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100, 0, 0, 0, 0, 100, 100, 100, 0});
+        addProgram("Clean", {
+            0, 0, 0, 0, -100, 100, 20, 22000, -80, 60, 1, 120,
+            0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2,
+            0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0,
+            0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0,
+            0, 100, 0, 0, 0, 0, 100, 100, 100, 0
+        });
         // Lookup data is immutable and built before the host can start process().
         buildCompressorTables();
     }
@@ -1172,7 +1158,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1949;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1950;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {

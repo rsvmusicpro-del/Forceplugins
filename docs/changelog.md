@@ -1,3 +1,10 @@
+## StrattTrack 1.9.50 — obsolete EQ and parameter cleanup
+
+- Remove the obsolete four-band EQ parameter definitions and all unused parameter slots (`input`, the ten EQ parameters and `comp_mix`).
+- Rename the MPC pages to Pultec EQ and Graphic EQ; reorder Imager controls to follow the DSP flow.
+- Keep all useful controls host-automatable; Comp GR remains non-automatable telemetry.
+- Update the manifest and MPC hardware knob indices for the compact parameter list.
+
 ## StrattTrack 1.9.49 — lower-cost variable-Drive ADAA
 
 - Replace the five-point recursive automation quadrature with eight-point Gauss-Legendre integration and bounded depth-two refinement.

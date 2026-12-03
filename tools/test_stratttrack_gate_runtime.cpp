@@ -150,7 +150,7 @@ void checkGateHold()
     }
 }
 
-void configureSerial(StrattTrack& plugin, float legacyMix)
+void configureSerial(StrattTrack& plugin)
 {
     configure(plugin, false);
     plugin.set(kGateHold, 0.0f);
@@ -158,8 +158,6 @@ void configureSerial(StrattTrack& plugin, float legacyMix)
     plugin.set(kCompRatio, 10.0f);
     plugin.set(kCompAttack, 1.0f);
     plugin.set(kCompRelease, 100.0f);
-    // Retired compatibility parameter must not alter the now-serial compressor.
-    plugin.set(kCompMix, legacyMix);
     plugin.reset();
 }
 
@@ -224,21 +222,15 @@ void checkCompressorAttackAndRelease()
 
 void checkSerialCompression()
 {
-    StrattTrack dryReferenceZero, dryReferenceFull, serialLegacyZero, serialLegacyFull;
-    configureDryReference(dryReferenceZero);
-    configureDryReference(dryReferenceFull);
-    configureSerial(serialLegacyZero, 0.0f);
-    configureSerial(serialLegacyFull, 100.0f);
-    double phaseZero = 0.0, phaseFull = 0.0;
-    const RmsPair zeroLevel = renderSegment(dryReferenceZero, serialLegacyZero, 48000, 0.50f, phaseZero, 24000, 48000);
-    const RmsPair fullLevel = renderSegment(dryReferenceFull, serialLegacyFull, 48000, 0.50f, phaseFull, 24000, 48000);
-    const double dryRms = zeroLevel.reference;
-    const double zeroRms = zeroLevel.gated;
-    const double fullRms = fullLevel.gated;
-    if (!(zeroRms < dryRms * 0.60 && std::isfinite(zeroRms) &&
-          std::fabs(zeroRms-fullRms) < dryRms*1.0e-5)) {
-        std::fprintf(stderr, "serial compressor / inert legacy mix mismatch: dry %.4f mix-0 %.4f mix-100 %.4f\n",
-                     dryRms, zeroRms, fullRms);
+    StrattTrack dryReference, serialCompressor;
+    configureDryReference(dryReference);
+    configureSerial(serialCompressor);
+    double phase = 0.0;
+    const RmsPair level = renderSegment(dryReference, serialCompressor, 48000, 0.50f, phase, 24000, 48000);
+    const double dryRms = level.reference;
+    const double compressedRms = level.gated;
+    if (!(compressedRms < dryRms * 0.60 && std::isfinite(compressedRms))) {
+        std::fprintf(stderr, "serial compressor mismatch: dry %.4f compressed %.4f\\n", dryRms, compressedRms);
         std::exit(1);
     }
 }
