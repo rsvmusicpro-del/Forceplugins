@@ -108,7 +108,7 @@ jobs:
         run: |
           c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_tube_colour.cpp -o /tmp/test_stratttrack_tube_colour
           /tmp/test_stratttrack_tube_colour
-      - name: Verify Sampler Taste bypass, texture and channel-local state
+      - name: Verify polyphase resampling, IMA ADPCM and TPT SVF Sampler Taste
         run: |
           c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_sampler_taste.cpp -o /tmp/test_stratttrack_sampler_taste
           /tmp/test_stratttrack_sampler_taste
