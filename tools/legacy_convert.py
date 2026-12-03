@@ -65,10 +65,9 @@ def safe_extract(zpath, dest):
         base = os.path.realpath(dest)
         for info in z.infolist():
             name = info.filename
-            portable = name.replace("\\\\", "/")
-            parts = portable.split("/")
-            if (not name or "\\x00" in name or "\\\\" in name or portable.startswith("/")
-                    or re.match(r"^[A-Za-z]:", portable) or ".." in parts):
+            parts = name.split("/")
+            if (not name or "\x00" in name or "\\" in name or name.startswith("/")
+                    or re.match(r"^[A-Za-z]:", name) or ".." in parts):
                 raise ConvertError("%s contains an unsafe path (%s); refusing to unpack it" % (zpath, name))
             mode = (info.external_attr >> 16) & 0o170000
             if stat.S_ISLNK(mode):
@@ -126,9 +125,9 @@ def convert_uid(text):
 
 def resolve_legacy_path(root, relative):
     """Resolve a package-relative path and reject traversal or symlink escapes."""
-    if not isinstance(relative, str) or not relative or "\\x00" in relative:
+    if not isinstance(relative, str) or not relative or "\x00" in relative:
         return None
-    portable = relative.replace("\\\\", "/")
+    portable = relative.replace("\\", "/")
     if portable.startswith("/") or re.match(r"^[A-Za-z]:", portable) or ".." in portable.split("/"):
         return None
     root_real = os.path.realpath(root)
@@ -176,7 +175,7 @@ def read_legacy(folder):
             rel = fallback
     if full is None:
         raise ConvertError("%s: the plugin binary %r named in plugin-meta.xml is missing or outside the package folder" % (folder, rel))
-    rel = rel.replace("\\\\", "/")
+    rel = rel.replace("\\", "/")
     return {
         "name": name, "manufacturer": vendor, "uid": convert_uid(p.get("uid")),
         "kind": "instrument" if p.get("isInstrument") == "1" else "effect",
