@@ -1,3 +1,10 @@
+## StrattTrack 1.9.38 - sample-rate-aware EQ and colour voicing
+
+- Bypass Pultec HF boost/attenuation, Warmth high shelf, Valve shading and Velvet shading when their selected/nominal corner is above 0.49 × Fs instead of folding it into the audible band.
+- Preserve the original response for representable frequencies and use exact unity for unavailable branches.
+- Add compiled tests for high-frequency bypass, 16 kHz Pultec boost at 44.1 kHz and state recovery.
+- Bump plugin and host-reported version to 1.9.38.
+
 ## StrattTrack 1.9.37 - near-Nyquist low-pass transparency
 
 - Prevented the standard LP and Cleansweep LP from silently clamping above-limit corners down to 0.45 times Fs, which darkened the default 22 kHz setting at 44.1/48 kHz.
