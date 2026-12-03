@@ -308,7 +308,7 @@ assert "csHpOld=ch_[c].csHp" in src and "csLpOld=ch_[c].csLp" in src
 assert "csHpOrderFade_.next(1.0f,sampleSmooth)" in src and "csLpOrderFade_.next(1.0f,sampleSmooth)" in src
 assert "ch_[c].graphic[band].bell(sr_,kGraphicEqFrequencies[band],graphicEqQValues[band],graphicEqGains[band]);" in src
 assert "Graphic EQ: sixteen stereo-linked RBJ peaking/bell biquads" in notes
-assert "Fixed centres: 20 / 31.5 / 50 / 80 / 125 / 200 / 315 / 500 / 800 / 1.25k / 2k / 3.15k / 5k / 8k / 12.5k / 20k Hz" in notes
+assert "Fixed centres: 250 / 315 / 400 / 500 / 630 / 800 / 1k / 1.25k / 1.6k / 2k / 2.5k / 3.15k / 4k / 5k / 6.3k / 8k Hz" in notes
 assert "ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);" in src and "ctx.outputs[1][i]=stratt::dsp::finiteAudioOutput(xR*og);" in src
 assert "fader_" not in src and "kFader" not in src
 # Per-sample controls use a one-sample coefficient; block-rate controls are
