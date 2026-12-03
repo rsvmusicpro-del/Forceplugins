@@ -927,9 +927,9 @@ def legal_filename(s):
 
 def resolve_plugin_binary_path(root, relative):
     """Return an in-folder binary path, rejecting traversal and symlink escapes."""
-    if not isinstance(relative, str) or not relative or "\\x00" in relative:
+    if not isinstance(relative, str) or not relative or "\x00" in relative:
         return None
-    portable = relative.replace("\\\\", "/")
+    portable = relative.replace("\\", "/")
     if portable.startswith("/") or re.match(r"^[A-Za-z]:", portable):
         return None
     if ".." in portable.split("/"):
