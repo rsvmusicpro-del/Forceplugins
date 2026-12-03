@@ -1,3 +1,7 @@
+## StrattTrack 1.9.41 — stereo-linked adaptive Clarity
+
+The Clarity stage now includes an adaptive 3.2 kHz band attenuator after the clean/driven tone blend. A linked peak detector uses the louder of the two channels, so both sides receive the same reduction and the stereo image does not wander when one channel has stronger presence energy. A 1.5 ms attack and 90 ms release preserve normal detail while restraining sustained or transient upper-mid buildup; maximum attenuation is bounded to 22%. At Clarity 0%, the stage leaves finite programme samples unchanged. Filter coefficients are prepared outside the audio callback, the detector is allocation-free, and no parameter IDs, order, presets, Q-Link mappings or latency change. This is a fixed adaptive tone refinement, not a user-adjustable dynamic-EQ band or a claim of mastering-grade de-essing.
+
 ## DSP validation — ADAA spectral regression matrix
 
 The Drive/Circuit alias-rejection regression now sweeps 44.1, 48, 96 and 192 kHz, coherent tones spanning 466 Hz to 9 kHz, and three drive settings. Each case compares the static nonlinear transfer against the first-order ADAA output using non-harmonic FFT energy. The original 465.9 Hz / 0.8-drive reference retains its stricter 0.35 energy-ratio gate; the expanded matrix rejects non-finite results and gross regressions above 0.80. This is a regression screen, not a substitute for a high-rate oversampled reference or target-ARM profiling.
