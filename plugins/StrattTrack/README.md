@@ -1,3 +1,7 @@
+## StrattTrack 1.9.47 — Input pan and Console Fader order
+
+The Input page now contains Preamp, Phase L/R, Invert L-R, Pan L/R and Console Fader, in that order. Console Fader is the final Input control. Pan L/R has moved out of the Imager page. The audio path now applies the dual-input pan matrix before the stereo Console7 stage, matching the page and intended gain staging. Parameter IDs/order, saved presets, automation identities and latency remain unchanged.
+
 ## StrattTrack 1.9.46 — joint multiband Imager safety
 
 The Imager now measures Mid power, neutral-width Side power and recombined three-band Side power. A shared, smoothed gain ceiling is applied after Low/Mid/High width shaping. It permits expansion up to the Mid-power boundary for normally correlated material, while Side-dominant material is not made less mono-compatible than its neutral-width baseline. The guard measures the actual recombined signal, so independent band-width controls cannot each spend the same full-band covariance allowance. It adds no controls, meters, latency, parameter IDs or parameter-order changes; power estimation is allocation-free and uses the existing 64-frame control cadence.

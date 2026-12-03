@@ -1,3 +1,10 @@
+## StrattTrack 1.9.47 — Input pan and Console Fader order
+
+- Move Pan L/R from Imager to Input and place Console Fader as the last Input control.
+- Reorder the actual DSP chain so the dual-input pan matrix precedes Console7; preserve the existing parameter IDs/order, saved preset vectors, automation identity and latency.
+- Add contract assertions for the Input/Imager page layout and the Pan L/R -> Console Fader signal order.
+- Bump plugin and host-reported version to 1.9.47.
+
 ## StrattTrack 1.9.44 — Sampler Taste bypass-state cleanup
 
 - Clear the latency-aligned dry history together with the wet resampler whenever Sampler Taste DSP state resets, preventing stale pre-bypass audio from leaking after rapid bypass/re-enable.

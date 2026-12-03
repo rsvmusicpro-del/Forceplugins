@@ -16,12 +16,6 @@
           "widget": "knob"
         },
         {
-          "param": "Console Fader",
-          "widget": "fader",
-          "polarity": "unipolar",
-          "overlay": "knob"
-        },
-        {
           "param": "Phase L",
           "widget": "switch"
         },
@@ -29,12 +23,26 @@
           "param": "Phase R",
           "widget": "switch"
         },
-        "empty",
         {
           "param": "Invert L-R",
           "widget": "switch"
         },
-        "empty",
+        {
+          "param": "Pan L",
+          "widget": "knob",
+          "polarity": "bipolar"
+        },
+        {
+          "param": "Pan R",
+          "widget": "knob",
+          "polarity": "bipolar"
+        },
+        {
+          "param": "Console Fader",
+          "widget": "fader",
+          "polarity": "unipolar",
+          "overlay": "knob"
+        },
         "empty",
         "empty",
         "empty",
@@ -50,16 +58,6 @@
     {
       "name": "Imager",
       "controls": [
-        {
-          "param": "Pan L",
-          "widget": "knob",
-          "polarity": "bipolar"
-        },
-        {
-          "param": "Pan R",
-          "widget": "knob",
-          "polarity": "bipolar"
-        },
         {
           "param": "Rotation",
           "widget": "knob",
@@ -108,6 +106,8 @@
           "param": "Mono Threshold",
           "widget": "knob"
         },
+        "empty",
+        "empty",
         "empty",
         "empty"
       ],
