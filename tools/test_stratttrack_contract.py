@@ -126,7 +126,7 @@ assert "\\n" not in readme, "README contains literal escaped newlines instead of
 assert "\\n" not in notes, "DSP notes contain literal escaped newlines instead of Markdown line breaks"
 assert "\\n" not in (root.parents[1]/"docs"/"changelog.md").read_text(), "changelog contains literal escaped newlines"
 assert "its legacy low-level ADAA valve voicing remains active internally" in readme
-assert "Bass Mono → Correlation → Mono Compatibility / Mono Threshold → Width" in readme
+assert "Bass Mono → Correlation → Mono Compatibility / Mono Threshold → Stereo Doubler → Width" in readme
 assert "The Auto mono-protection decision acts at its specified Imager position before Width" in readme
 assert "The legacy fixed, low-level ADAA valve voicing is implemented as Circuit Mix's final internal substage" in notes
 assert "complete nonlinear path is parallel-blended, so 0% is true clean bypass" not in notes
@@ -137,7 +137,7 @@ assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","EQ1","EQ2"
 # Keep every requested page's visible parameter order aligned with the signal-flow design.
 expected_page_controls = {
     "Input": ["Preamp", "Console Fader", "Phase L", "Phase R", "Invert L-R"],
-    "Imager": ["Pan L", "Pan R", "Rotation", "Width", "Low Width", "Mid Width", "High Width", "Center", "Depth", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold"],
+    "Imager": ["Stereo Doubler", "Pan L", "Pan R", "Rotation", "Width", "Low Width", "Mid Width", "High Width", "Center", "Depth", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold"],
     "Filters": ["HP Freq", "LP Freq", "CS HP On", "CS HP Freq", "CS HP Ord", "CS LP On", "CS LP Freq", "CS LP Ord"],
     "EQ1": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
     "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp GR", "Comp Makeup"],
@@ -150,7 +150,7 @@ for page in ui["pages"]:
         assert visible == expected_page_controls[page["name"]], (page["name"], visible)
 assert ui["qlinkGroups"] == "rows"
 # Sparse pages are deliberately distributed over the full four-row surface; active controls are centered within each Q-Link row group.
-expected_rows={"Input":[4,1,0,0],"Imager":[4,4,4,1],"Filters":[4,4,0,0],"EQ1":[4,4,0,0],"EQ2":[4,4,4,4],"Dynamics":[4,1,4,2],"Colour":[4,2,0,0],"Output":[2,0,0,0]}
+expected_rows={"Input":[4,1,0,0],"Imager":[4,4,4,2],"Filters":[4,4,0,0],"EQ1":[4,4,0,0],"EQ2":[4,4,4,4],"Dynamics":[4,1,4,2],"Colour":[4,2,0,0],"Output":[2,0,0,0]}
 for page in ui["pages"]:
     assert len(page["controls"])==16, (page["name"],len(page["controls"]))
     if page["name"] in expected_rows:
