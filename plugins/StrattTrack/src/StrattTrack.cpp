@@ -1,7 +1,7 @@
 // StrattTrack — transparent SSL-style stereo channel strip for MPC / Force.
 // SPDX-License-Identifier: MIT
 // Signal flow: preamp -> L/R polarity -> M/S invert -> Console7 fader -> dual input pan ->
-// Bass Mono -> Correlation -> Mono Compatibility -> Width -> HP/LP -> Cleansweep -> Pultec -> graphic EQ ->
+// Bass Mono -> Correlation -> Mono Compatibility -> Stereo Doubler -> Width -> HP/LP -> Cleansweep -> Pultec -> graphic EQ ->
 // gate -> compressor -> Drive -> Warmth -> Clarity -> Circuit Mix -> Sampler Taste -> Valve -> Velvet -> Out Pan -> Output.
 //
 // All clean stages use linear gain and stable cookbook biquads. The Drive/Circuit
