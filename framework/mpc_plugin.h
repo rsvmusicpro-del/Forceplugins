@@ -447,8 +447,18 @@ public:
     AEffect* effect_ = nullptr;
     audioMasterCallback host_ = nullptr;
 
-    void internalSetSampleRate(double sr) { sampleRate_ = sr; prepared_ = false; }
-    void internalSetBlockSize(int bs) { blockSize_ = bs; prepared_ = false; }
+    void internalSetSampleRate(double sr)
+    {
+        if (!std::isfinite(sr) || sr <= 0.0 || !std::isfinite((float)sr)) return;
+        sampleRate_ = sr;
+        prepared_ = false;
+    }
+    void internalSetBlockSize(int bs)
+    {
+        if (bs <= 0) return;
+        blockSize_ = bs;
+        prepared_ = false;
+    }
     void internalResume()
     {
         if (!prepared_) { prepare(sampleRate_, blockSize_); prepared_ = true; }
@@ -789,8 +799,12 @@ inline VstIntPtr dispatcher(AEffect* e, VstInt32 opcode, VstInt32 index, VstIntP
             return 1;
         }
 
-        case effSetSampleRate: p->internalSetSampleRate((double)opt); return 0;
-        case effSetBlockSize: p->internalSetBlockSize((int)value); return 0;
+        case effSetSampleRate:
+            if (!std::isfinite(opt) || opt <= 0.0f) return 0;
+            p->internalSetSampleRate((double)opt); return 0;
+        case effSetBlockSize:
+            if (value <= 0 || value > (VstIntPtr)std::numeric_limits<int>::max()) return 0;
+            p->internalSetBlockSize((int)value); return 0;
         case effMainsChanged: if (value != 0) p->internalResume(); else p->internalSuspend(); return 0;
         case effStartProcess: case effStopProcess: return 0;
         case effSetProcessPrecision: return value == kVstProcessPrecision32 ? 1 : 0;
