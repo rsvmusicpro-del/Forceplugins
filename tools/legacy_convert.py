@@ -29,6 +29,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import struct
 import sys
 import tempfile
@@ -55,7 +56,7 @@ def make_slug(name):
 
 
 def safe_extract(zpath, dest):
-    """Unpack a zip, refusing anything that would land outside dest."""
+    """Unpack a zip, rejecting traversal, platform-specific paths and symlink entries."""
     try:
         z = zipfile.ZipFile(zpath)
     except zipfile.BadZipFile:
@@ -63,9 +64,21 @@ def safe_extract(zpath, dest):
     with z:
         base = os.path.realpath(dest)
         for info in z.infolist():
-            target = os.path.realpath(os.path.join(dest, info.filename))
-            if target != base and not target.startswith(base + os.sep):
-                raise ConvertError("%s contains an unsafe path (%s); refusing to unpack it" % (zpath, info.filename))
+            name = info.filename
+            parts = name.split("/")
+            if (not name or "\x00" in name or "\\" in name or name.startswith("/")
+                    or re.match(r"^[A-Za-z]:", name) or ".." in parts):
+                raise ConvertError("%s contains an unsafe path (%s); refusing to unpack it" % (zpath, name))
+            mode = (info.external_attr >> 16) & 0o170000
+            if stat.S_ISLNK(mode):
+                raise ConvertError("%s contains a symbolic link (%s); refusing to unpack it" % (zpath, name))
+            target = os.path.realpath(os.path.join(base, *parts))
+            try:
+                inside = os.path.commonpath((base, target)) == base
+            except ValueError:
+                inside = False
+            if not inside:
+                raise ConvertError("%s contains an unsafe path (%s); refusing to unpack it" % (zpath, name))
         z.extractall(dest)
 
 
@@ -110,6 +123,23 @@ def convert_uid(text):
     return "0x%08X" % value
 
 
+def resolve_legacy_path(root, relative):
+    """Resolve a package-relative path and reject traversal or symlink escapes."""
+    if not isinstance(relative, str) or not relative or "\x00" in relative:
+        return None
+    portable = relative.replace("\\", "/")
+    if portable.startswith("/") or re.match(r"^[A-Za-z]:", portable) or ".." in portable.split("/"):
+        return None
+    root_real = os.path.realpath(root)
+    full = os.path.realpath(os.path.join(root_real, portable.replace("/", os.sep)))
+    try:
+        if os.path.commonpath((root_real, full)) != root_real:
+            return None
+    except ValueError:
+        return None
+    return full if os.path.isfile(full) else None
+
+
 def read_legacy(folder):
     """Parse plugin-meta.xml (and mpc-plugin.json when there is one). Returns a dict."""
     try:
@@ -137,11 +167,15 @@ def read_legacy(folder):
     file_attr = (p.get("file") or "").replace("\\", "/")
     rel = file_attr.split("/" + os.path.basename(folder) + "/", 1)[1] if ("/" + os.path.basename(folder) + "/") in file_attr \
         else os.path.basename(file_attr)
-    if not rel or not os.path.isfile(os.path.join(folder, rel)):
-        rel = extra.get("so") or rel
-    full = os.path.normpath(os.path.join(folder, rel))
-    if not rel or not full.startswith(os.path.normpath(folder) + os.sep) or not os.path.isfile(full):
-        raise ConvertError("%s: the plugin binary %r named in plugin-meta.xml is missing" % (folder, rel))
+    full = resolve_legacy_path(folder, rel)
+    if full is None:
+        fallback = extra.get("so")
+        full = resolve_legacy_path(folder, fallback)
+        if full is not None:
+            rel = fallback
+    if full is None:
+        raise ConvertError("%s: the plugin binary %r named in plugin-meta.xml is missing or outside the package folder" % (folder, rel))
+    rel = rel.replace("\\", "/")
     return {
         "name": name, "manufacturer": vendor, "uid": convert_uid(p.get("uid")),
         "kind": "instrument" if p.get("isInstrument") == "1" else "effect",
@@ -154,8 +188,13 @@ def read_legacy(folder):
 
 
 def copy_missing(src, dst):
-    """Copy a legacy plugin folder into dst, leaving files that are already there and the installer's own files."""
+    """Copy package resources without following symbolic links outside the source tree."""
+    src_real = os.path.realpath(src)
     for dirpath, dirnames, filenames in os.walk(src):
+        for dirname in dirnames:
+            candidate = os.path.join(dirpath, dirname)
+            if os.path.islink(candidate):
+                raise ConvertError("legacy package contains a symbolic-link directory (%s)" % candidate)
         dirnames[:] = sorted(d for d in dirnames if d != "__MACOSX" and not d.startswith("._"))
         out = os.path.join(dst, os.path.relpath(dirpath, src))
         os.makedirs(out, exist_ok=True)
@@ -164,9 +203,19 @@ def copy_missing(src, dst):
                 continue
             if dirpath == src and fn in LEGACY_ONLY:
                 continue
+            source = os.path.join(dirpath, fn)
+            if os.path.islink(source):
+                raise ConvertError("legacy package contains a symbolic-link file (%s)" % source)
+            source_real = os.path.realpath(source)
+            try:
+                inside = os.path.commonpath((src_real, source_real)) == src_real
+            except ValueError:
+                inside = False
+            if not inside:
+                raise ConvertError("legacy package resource escapes its source folder (%s)" % source)
             target = os.path.join(out, fn)
             if not os.path.exists(target):
-                shutil.copy2(os.path.join(dirpath, fn), target)
+                shutil.copy2(source_real, target)
 
 
 def pad_version(v):
@@ -209,11 +258,14 @@ def convert_folder(legacy, out_dir, created):
 
     # The binary stays where the package had it: these plugins may look for their data next to the .so.
     rel = meta["rel"]
+    source_binary = resolve_legacy_path(legacy, rel)
+    if source_binary is None:
+        raise ConvertError("%s: the plugin binary %r is no longer a safe in-folder file" % (legacy, rel))
     if os.path.exists(os.path.join(dest, rel)):  # the other architecture's build has the same file name
         stem, ext = os.path.splitext(rel)
         rel = "%s-%s%s" % (stem, meta["arch"], ext)
     os.makedirs(os.path.dirname(os.path.join(dest, rel)), exist_ok=True)
-    shutil.copy2(os.path.join(legacy, meta["rel"]), os.path.join(dest, rel))
+    shutil.copy2(source_binary, os.path.join(dest, rel))
     os.chmod(os.path.join(dest, rel), 0o755)
     manifest[key] = rel
     copy_missing(legacy, dest)
