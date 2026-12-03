@@ -1,3 +1,12 @@
+## StrattTrack 1.9.54 — selectable Drive circuits and sampler voicings
+
+- Add six Drive circuit families: Console (legacy transfer), Tube, Klon-style transparent blend, Mid OD, RAT-style harder saturation and Fuzz-style asymmetric saturation. These are original DSP curves inspired by circuit behaviour, not bit-exact hardware or commercial-plugin emulations.
+- Extend the ADAA antiderivative and bounded Gauss-Legendre automation integrator to interpolate both Drive amount and circuit selection, preserving the existing anti-aliasing path and clean 0% identity.
+- Add Drive Bass protection: a 140 Hz one-pole split rejoins the low band cleanly while the selected circuit processes the high band. The control is continuous and zero-default.
+- Add Classic, MPC60-inspired, SP-1200-inspired and S950-inspired Sampler Taste voicings with separate word-length and reconstruction-filter curves. These are musical approximations, not exact converter/sample-rate replicas.
+- Append three parameters only; existing IDs, indices, saved programs, automation and MPC Sample 3+3 Q-Link mapping remain unchanged. The new parameters are available in the Colour page on the MPC full UI.
+- Regression coverage checks each circuit's antiderivative, steady and automated ADAA paths, sampler-profile differences, finite output and exact bypass.
+
 ## StrattTrack 1.9.53 — professional RMS gate detector
 
 - Replace peak-following gate decisions with a stereo-linked, squared-amplitude detector. The detector follows the louder channel, so a hard-panned source still opens both channels without a 3 dB threshold shift.
