@@ -1,6 +1,7 @@
 // Regression tests for host block-size changes, invalid buffers and MIDI event lengths.
 #include "mpc_plugin.h"
 #include <cassert>
+#include <limits>
 class ProcessBoundsPlugin : public mpc::Plugin
 {
 public:
@@ -8,6 +9,8 @@ public:
     void prepare(double, int maxBlockSize) override { preparedBlockSize = maxBlockSize; ++prepareCalls; }
     void process(mpc::ProcessContext& ctx) override { ++processCalls; assert(ctx.numFrames <= preparedBlockSize); }
     int preparedBlockSize = 0; int prepareCalls = 0; int processCalls = 0;
+    double sampleRateValue() const { return sampleRate_; }
+    int blockSizeValue() const { return blockSize_; }
 };
 class MidiBoundsPlugin : public mpc::Plugin
 {
@@ -22,6 +25,19 @@ int main()
     ProcessBoundsPlugin plugin(info);
     plugin.internalSetSampleRate(48000.0); plugin.internalSetBlockSize(64); plugin.internalResume();
     assert(plugin.preparedBlockSize == 64 && plugin.prepareCalls == 1);
+    {
+        AEffect effect{}; effect.object = &plugin;
+        plugin.internalSetSampleRate(std::numeric_limits<double>::quiet_NaN());
+        plugin.internalSetSampleRate(0.0);
+        plugin.internalSetBlockSize(0);
+        plugin.internalSetBlockSize(-1);
+        mpc::detail::dispatcher(&effect, effSetSampleRate, 0, 0, nullptr,
+            std::numeric_limits<float>::quiet_NaN());
+        mpc::detail::dispatcher(&effect, effSetSampleRate, 0, 0, nullptr, 0.0f);
+        mpc::detail::dispatcher(&effect, effSetBlockSize, 0, -1, nullptr, 0.0f);
+        assert(plugin.sampleRateValue() == 48000.0);
+        assert(plugin.blockSizeValue() == 64);
+    }
     float output[128] = {}; float* outputs[] = {output};
     plugin.internalProcess(nullptr, outputs, 128);
     assert(plugin.preparedBlockSize == 128 && plugin.prepareCalls == 2 && plugin.processCalls == 1);
