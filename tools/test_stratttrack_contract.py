@@ -15,6 +15,7 @@ for line in reset_body.splitlines():
     if ".snap(" in line:
         assert any(token in line for token in ("finiteClamp(", "getBool(", "mpc::clamp(", ".snap(1.0f)")), line
 assert "sr_=(std::isfinite(sr)&&sr>=8000.0&&sr<=384000.0)?" in src
+assert "inline float nyquistSafeLowpassAlpha(float sampleRate,float cutoff)" in src
 # Double-precision accumulation at stereo matrix and parallel dry/wet summing points.
 assert '#include "dsp_summing.h"' in src
 assert "stratt::dsp::sumProducts(consoleL,ilL,consoleR,irL)" in src
@@ -88,7 +89,7 @@ assert '#include "tube_colour.h"' in src
 assert "stratt::dsp::TubeColour tubeColour;" in src
 assert "const float nonlinearResidual=shaped-linearReference;" in src
 assert "return tubeColour.process(x,nonlinearResidual,pole,hfAlpha);" in src
-assert "tubeHfAlpha_=onePoleLowpassAlpha(sr_,std::fmin(18000.0f,0.45f*sr_));" in src
+assert "tubeHfAlpha_=nyquistSafeLowpassAlpha(sr_,18000.0f);" in src
 assert "previousTubeDcOutput" not in src
 two_pole_source=(root.parents[1]/"framework"/"dsp"/"two_pole_filter.h").read_text()
 assert "flushDenormal" in two_pole_source
@@ -107,8 +108,8 @@ assert "0.055*d*base*base" in circuit
 assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.37"
-assert "x.version=1937;" in src, "Host PluginInfo version must match manifest 1.9.37"
+assert manifest["version"]=="1.9.38"
+assert "x.version=1938;" in src, "Host PluginInfo version must match manifest 1.9.38"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -198,7 +199,7 @@ assert "z1=z2=0.0f;" in src and "active=false;" in src and "active=true;" in src
 assert "if(!active) return std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1937;" in src
+assert "x.version=1938;" in src
 assert len(ui["pages"])==8  # eight functional pages requested
 output_page=next(p for p in ui["pages"] if p["name"]=="Output")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Output","Out Pan"]
@@ -422,8 +423,8 @@ assert "integrateShortTubeInterval(lo,hi)/(hi-lo)" in src
 assert "if(ax<=1.0/kMediumMuScale && ap<=1.0/kMediumMuScale)" in src
 assert "midpoint+eta*(midpoint*midpoint+d2/12.0)" in src
 assert "residualLowpass_=flushDenormal(residualLowpass_+hfAlpha*(acResidual-residualLowpass_));" in (root/"src"/"tube_colour.h").read_text()
-assert "tubeHfAlpha_=onePoleLowpassAlpha(sr_,std::fmin(18000.0f,0.45f*sr_));" in src
-assert "ptHighAttenAlpha=onePoleLowpassAlpha(sr_,ptHfAttF)" in src
+assert "tubeHfAlpha_=nyquistSafeLowpassAlpha(sr_,18000.0f);" in src
+assert "ptHighAttenAlpha=nyquistSafeLowpassAlpha(sr_,ptHfAttF)" in src
 # The fixed nonlinear-residual and Pultec HF smoothing poles must remain below
 # Nyquist even at the plugin's documented 8 kHz lower preparation boundary.
 for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192200.0):
@@ -433,7 +434,7 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192200.0):
         assert 0.0 < alpha < 1.0
         assert cutoff < 0.5 * sample_rate
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
-assert "x.version=1937;" in src
+assert "x.version=1938;" in src
 assert "stratt::dsp::TubeColour tubeColour;" in src and "tubeColour.reset();" in src
 assert "const float linearReference=hasPreviousTubeInput?0.5f*(x+previous/tubeDrive):x;" in src
 assert "Circuit Mix -> fixed ADAA valve stage -> output balance" not in src
@@ -716,7 +717,7 @@ for sr in (44100,48000,96000):
     for _ in range(round(0.001*sr)):
         gain += alpha*(-1.0-gain)
     assert abs(gain-(-1.0+2.0*math.exp(-1.0)))<0.002
-assert "x.version=1937;" in src
+assert "x.version=1938;" in src
 assert "phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));" in src
 assert "phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);" in src
 assert "phaseWait_[channel]>=phaseWaitLimit_" in src
@@ -943,7 +944,7 @@ assert "Smooth toneWarmth_,toneClarity_,velvetColor_;" in src
 assert src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert src.index("ch_[c].toneWarmthLow.shelf") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)")
 assert all(len(values.split(","))==74 for _,values in programs)
-assert "x.version=1937;" in src
+assert "x.version=1938;" in src
 assert "At 0% both paths are exactly neutral" in readme
 # Independent centre-gain targets for the RBJ peaking sections.
 for amount in (0.0,0.25,0.5,1.0):
@@ -1010,7 +1011,7 @@ assert "const double d=1.0-std::cos(omega);" in src
 assert "return static_cast<float>(std::isfinite(alpha)?" in src
 assert "ptLowBoostAlpha=onePoleLowpassAlpha(sr_,ptLfF)" in src
 assert "ptLowAttenAlpha=onePoleLowpassAlpha(sr_,ptLfF*1.41421356f)" in src
-assert "ptHighAttenAlpha=onePoleLowpassAlpha(sr_,ptHfAttF)" in src
+assert "ptHighAttenAlpha=nyquistSafeLowpassAlpha(sr_,ptHfAttF)" in src
 assert "1.0f-std::exp(-2.0f*kPi*std::fmin(ptHfAttF,0.45f*sr_)/sr_)" not in src
 
 def exact_one_pole_alpha(sample_rate, cutoff):
@@ -1175,8 +1176,8 @@ assert "residualLowpass_+lowpassAlpha*(dc-residualLowpass_)" in velvet_header
 assert "return std::isfinite(output)?output:input;" in velvet_header
 assert "return x+(velvetLowpass-x)*(0.48f*amount);" not in src
 assert "velvetCircuit.process(x,0.28f*amount)" not in src
-assert manifest["version"]=="1.9.37"
-assert "x.version=1937;" in src
+assert manifest["version"]=="1.9.38"
+assert "x.version=1938;" in src
 for sample_rate in (44100.0,48000.0,96000.0,192000.0):
     cutoff=min(13500.0,0.45*sample_rate)
     d=1.0-math.cos(2.0*math.pi*cutoff/sample_rate)
