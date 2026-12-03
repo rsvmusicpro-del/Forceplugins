@@ -332,7 +332,7 @@ assert "kDenormalFloor = 1.0e-30" in (root.parents[1]/"framework"/"dsp"/"airwind
 assert '#include "circuit_adaa.h"' in src and "CircuitAdaa circuit;" in src
 assert "tone.circuit.process(driveInput,drive,driveModel)" in src
 assert "simpsonVariable" in (root.parents[1]/"tools"/"test_stratttrack_circuit_adaa.cpp").read_text()
-assert "if(mix>0.0f && drive>0.0f)" in src and "else tone.circuit.reset();" in src
+assert "if(mix>0.0f && drive>0.0f)" in src and "else { tone.circuit.reset(); tone.driveMidHp.reset(); tone.driveMidLp.reset(); }" in src
 assert "ch_[ch].samplerTaste.process(*samples[ch],samplerTaste,samplerModel)" in src
 assert src.index("ch_[ch].samplerTaste.process(*samples[ch],samplerTaste,samplerModel)") < src.index("tubeStage(*samples[ch]")
 assert src.index("ch_[ch].samplerTaste.process(*samples[ch],samplerTaste,samplerModel)") < src.index("ch_[ch].tape.process(*samples[ch],tapeAmount)") < src.index("tubeStage(*samples[ch]")
