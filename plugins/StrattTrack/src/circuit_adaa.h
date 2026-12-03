@@ -4,7 +4,7 @@
 // is integrated over both the input and smoothed parameter trajectory.
 // Adaptive Gauss-Legendre integration bounds automation cost while retaining
 // accuracy for large signal/parameter excursions. The relative refinement threshold
-// avoids unnecessary subdivisions when the five-point estimate is already converged.
+// avoids unnecessary subdivisions when the eight-point estimate is already converged.
 // SPDX-License-Identifier: MIT
 #pragma once
 #include <algorithm>
@@ -48,7 +48,7 @@ public:
         const double driveScale=std::max(1.0,std::max(std::fabs(d),std::fabs(previousDrive_)));
         double y;
         if(std::fabs(driveDelta)>1.0e-5*driveScale){
-            // Integrate the time-varying transfer with adaptive 5-point
+            // Integrate the time-varying transfer with adaptive 8-point
             // Gauss-Legendre quadrature. Split at x=0, where |x| changes branch.
             y=variableDriveAverage(previous_,x,previousDrive_,d);
         }else{
