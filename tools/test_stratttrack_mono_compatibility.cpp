@@ -51,9 +51,9 @@ int main()
     assert(near(imagerBandSafetyGain(0.25f,1.0f,2.0f,1.0e-9f),std::sqrt(0.5f),2.0e-6f));
     assert(near(imagerBandSafetyGain(0.25f,1.0f,0.50f,1.0e-9f),1.0f));
     assert(near(imagerBandSafetyGain(0.0f,0.0f,0.0f,1.0e-9f),1.0f));
-    assert(near(imagerBandSafetyGain(qnan,1.0f,2.0f,1.0e-9f),1.0f));
+    assert(near(imagerBandSafetyGain(std::numeric_limits<float>::quiet_NaN(),1.0f,2.0f,1.0e-9f),1.0f));
     assert(near(imagerBandSafetyGain(1.0f,-1.0f,2.0f,1.0e-9f),1.0f));
-    assert(near(imagerBandSafetyGain(1.0f,0.0f,pinf,1.0e-9f),1.0f));
+    assert(near(imagerBandSafetyGain(1.0f,0.0f,std::numeric_limits<float>::infinity(),1.0e-9f),1.0f));
     // Cross-band regression: 80 Hz anti-phase Side survives the finite-slope
     // Bass Mono filter, while 1 kHz Mid dominates the HP-only correlation view.
     // The full-band covariance is already negative, so expansion must remain
