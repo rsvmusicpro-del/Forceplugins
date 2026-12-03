@@ -100,7 +100,6 @@
           "param": "Correlation",
           "widget": "knob"
         },
-        "empty",
         {
           "param": "Mono Compatibility",
           "widget": "knob",
@@ -110,6 +109,9 @@
           "param": "Mono Threshold",
           "widget": "knob"
         },
+        "empty",
+        "empty",
+        "empty",
         "empty"
       ],
       "background": "Fond.png"
