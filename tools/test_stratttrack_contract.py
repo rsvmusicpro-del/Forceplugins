@@ -232,6 +232,8 @@ for line in src.splitlines():
         parameter_ids.append("input")
     elif "addParam(compGr)" in line:
         parameter_ids.append("comp_gr")
+    elif "addParam(legacyCompMix)" in line:
+        parameter_ids.append("comp_mix")
     else:
         match=re.search(r'addParam\(mpc::(?:float|log|bool|choice)Param\("([^"]+)"',line)
         if match:
