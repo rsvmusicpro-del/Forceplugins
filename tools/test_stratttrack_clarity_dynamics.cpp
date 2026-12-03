@@ -18,7 +18,7 @@ int main() {
 
     stratt::dsp::ClarityDynamics active;
     active.prepare(48000.0);
-    double inEnergy=0.0,outEnergy=0.0;
+    double inEnergy=0.0,outEnergy=0.0,inLeft=0.0,outLeft=0.0,inRight=0.0,outRight=0.0;
     for(int i=0;i<n;++i) {
         float l=0.8f*std::sin(2.0*pi*3200.0*i/48000.0);
         float r=0.02f*std::sin(2.0*pi*3200.0*i/48000.0);
@@ -27,10 +27,14 @@ int main() {
         if(i>12000) {
             inEnergy+=static_cast<double>(inL)*inL+static_cast<double>(inR)*inR;
             outEnergy+=static_cast<double>(l)*l+static_cast<double>(r)*r;
+            inLeft+=static_cast<double>(inL)*inL; outLeft+=static_cast<double>(l)*l;
+            inRight+=static_cast<double>(inR)*inR; outRight+=static_cast<double>(r)*r;
         }
         assert(std::isfinite(l)&&std::isfinite(r));
     }
     assert(outEnergy<inEnergy*0.90);
+    // The stronger left channel must not drive a different gain on the right.
+    assert(std::fabs(outLeft/inLeft-outRight/inRight)<1.0e-3);
 
     stratt::dsp::ClarityDynamics low;
     low.prepare(48000.0);
