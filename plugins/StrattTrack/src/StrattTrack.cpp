@@ -17,7 +17,7 @@
 #include "sampler_taste.h"
 #include "tube_colour.h"
 #include "mono_compatibility.h"
-#include "stereo_doubler.h"
+
 #include "input_conditioning.h"
 #include "clarity_dynamics.h"
 #include "dsp/airwindows_console7.h"
