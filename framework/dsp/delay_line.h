@@ -23,6 +23,8 @@
 #include <vector>
 #include <cstring>
 #include <cmath>
+#include <limits>
+#include <stdexcept>
 
 namespace mpc {
 namespace dsp {
@@ -33,10 +35,16 @@ public:
     // Allocates. Prepare-time only.
     void prepare(int maxDelaySamples)
     {
-        int size = 16;
-        while (size < maxDelaySamples + 2) size <<= 1;
-        buffer_.assign((size_t)size, 0.0f);
-        mask_ = size - 1;
+        if (maxDelaySamples < 1) maxDelaySamples = 1;
+        const size_t required = (size_t)maxDelaySamples + 2;
+        const size_t maxSize = (size_t)1 << 30; // write_ + 1 must remain representable as int
+        if (required > maxSize)
+            throw std::length_error("DelayLine maximum delay is too large");
+
+        size_t size = 16;
+        while (size < required) size <<= 1;
+        buffer_.assign(size, 0.0f);
+        mask_ = (int)(size - 1);
         maxDelay_ = maxDelaySamples;
         write_ = 0;
         ap_ = 0.0f;
@@ -53,18 +61,22 @@ public:
 
     void write(float x)
     {
+        if (buffer_.empty()) return;
         buffer_[(size_t)write_] = x;
         write_ = (write_ + 1) & mask_;
     }
 
     float readInt(int delaySamples) const
     {
+        if (buffer_.empty()) return 0.0f;
         delaySamples = clampDelay(delaySamples);
         return buffer_[(size_t)((write_ - delaySamples) & mask_)];
     }
 
     float readLinear(float delaySamples) const
     {
+        if (buffer_.empty()) return 0.0f;
+        if (!std::isfinite(delaySamples)) delaySamples = 1.0f;
         if (delaySamples < 1.0f) delaySamples = 1.0f;
         if (delaySamples > (float)maxDelay_) delaySamples = (float)maxDelay_;
         const int   d  = (int)delaySamples;
@@ -78,6 +90,8 @@ public:
     // First-order allpass interpolation (Dattorro). Call once per sample.
     float readAllpass(float delaySamples)
     {
+        if (buffer_.empty()) return 0.0f;
+        if (!std::isfinite(delaySamples)) delaySamples = 1.0f;
         if (delaySamples < 1.0f) delaySamples = 1.0f;
         if (delaySamples > (float)maxDelay_ - 1.0f) delaySamples = (float)maxDelay_ - 1.0f;
         int   d = (int)delaySamples;
