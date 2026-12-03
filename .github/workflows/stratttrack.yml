@@ -8,6 +8,7 @@ on:
       - "tools/test_stratttrack_input_stage.cpp"
       - "tools/test_stratttrack_summing.cpp"
       - "tools/test_stratttrack_input_stage.cpp"
+      - "tools/test_stratttrack_high_frequency_bypass.cpp"
       - "tools/test_stratttrack_biquad_denormals.cpp"
       - "tools/test_stratttrack_filter_denormals.cpp"
       - "tools/test_ui_readout.py"
@@ -136,6 +137,10 @@ jobs:
         run: |
           c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework tools/test_strattpultek_filters.cpp -o /tmp/test_shared_filters
           /tmp/test_shared_filters
+      - name: Verify StrattTrack EQ and colour near-Nyquist bypass
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Wno-error=subobject-linkage -Wno-error=format-truncation -pthread -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_high_frequency_bypass.cpp -o /tmp/test_stratttrack_high_frequency_bypass
+          /tmp/test_stratttrack_high_frequency_bypass
       - name: Build native, ARM32 and ARM64; generate UI and validate
         run: python tools/build.py plugins/StrattTrack
       - name: Exercise host simulator across sample rates and block sizes
