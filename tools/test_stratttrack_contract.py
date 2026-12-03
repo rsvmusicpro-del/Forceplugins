@@ -117,8 +117,8 @@ assert "0.055*d*base*base" in circuit
 assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.43"
-assert "x.version=1943;" in src, "Host PluginInfo version must match manifest 1.9.43"
+assert manifest["version"]=="1.9.44"
+assert "x.version=1944;" in src, "Host PluginInfo version must match manifest 1.9.44"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -284,12 +284,15 @@ assert "get(kLegacyInputSlot)" not in src
 for stage in ["hp.process","lp.process","graphic[band].run","gateGain_","compGain_","circuit.process(","MPC_PLUGIN_ENTRY"]:
     assert stage in src, stage
 assert src.index("x=s.hp.process") < src.index("s.csHp.process") < src.index("s.csLp.process") < src.index("s.ptLowBoostState+=") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("float driven=clean;")
-assert "compressorGainFromRatio(over,ratio)" in src and "compCurve_[curveIndex]" in src
+assert "compressorReductionDbFromOver(over)" in src and "compReductionCurveDb_[curveIndex]" in src
 assert "constexpr float kCompCurveMinOver=0.5f;" in src
 assert "constexpr float kCompCurveMaxOver=8388608.0f;" in src
 assert "constexpr int kCompCurveIntervals=1024;" in src
 assert "std::sqrt(std::sqrt(normalizedOver))*static_cast<float>(kCompCurveIntervals)" in src
-assert "float compCurve_[1025]{};" in src
+assert "float compReductionCurveDb_[kCompCurveIntervals+1]{};" in src
+assert "float compGainDbTable_[kCompGainDbIntervals+1]{};" in src
+assert "buildCompressorTables();" in src
+assert "compRatioCached_" not in src
 assert "constexpr float kneeDb=6.0f;" in src
 assert "gateGain_=gateGainStep(gateGain_,gateTarget,gateAtk,gateRel);" in src
 assert "gateHoldRemaining_=gateHoldSamples;" in src
@@ -943,10 +946,10 @@ for left,right in ((1.0,-1.0),(0.25,-0.75),(-0.3,0.8)):
 # Compressor gain-reduction telemetry is appended, non-automatable and visible in DYNAMICS.
 dynamics_page=next(page for page in ui["pages"] if page["name"]=="Dynamics")
 assert [x["param"] for x in dynamics_page["controls"] if isinstance(x,dict)]==["Gate Thresh","Gate Range","Gate Attack","Gate Hold","Gate Release","Comp Thresh","Comp Ratio","Comp Attack","Comp Release","Comp GR","Comp Makeup"]
-assert 'mpc::floatParam("comp_gr","Comp GR",0,60,0,"dB",1)' in src
+assert 'mpc::floatParam("comp_gr","Comp GR",0,132,0,"dB",1)' in src
 assert "compGr.automatable = false;" in src
 assert "compGrOut_.store(0.0f,std::memory_order_relaxed);" in src
-assert "const float compReductionDb = -20.0f*std::log10(finiteClamp(compGain_,1.0e-3f,1.0f,1.0f));" in src
+assert "const float compReductionDb = -20.0f*std::log10(finiteClamp(compGain_,1.0e-7f,1.0f,1.0f));" in src
 assert src.index("compGain_=targetComp;") < src.index("compGrOut_.store(compReductionDb,std::memory_order_relaxed);")
 assert src.index("compGrOut_.store(compReductionDb,std::memory_order_relaxed);") > src.index("if(ctx.numOutputs==1)")
 assert "std::atomic<float> compGrOut_{0.0f};" in src
@@ -959,12 +962,12 @@ assert src.count("set(kCompGR,")==1
 assert "get(kCompGR)" not in src
 assert "std::this_thread" not in src
 # Positive display magnitude: unity gain is 0 dB GR; a 0.5 gain is 6.0206 dB GR.
-for gain,expected in ((1.0,0.0),(0.5,20.0*math.log10(2.0)),(0.25,20.0*math.log10(4.0)),(0.001,60.0)):
-    displayed=min(60.0,max(0.0,-20.0*math.log10(gain)))
+for gain,expected in ((1.0,0.0),(0.5,20.0*math.log10(2.0)),(0.25,20.0*math.log10(4.0)),(0.001,60.0),(1.0e-6,120.0)):
+    displayed=min(132.0,max(0.0,-20.0*math.log10(gain)))
     assert abs(displayed-expected)<1.0e-10
 
 assert "bool formatValue(int index,float plainValue,std::string& out) override" in src
-assert 'std::snprintf(buffer,sizeof(buffer),"%.1f dB",finiteClamp(plainValue,0.0f,60.0f,0.0f));' in src
+assert 'std::snprintf(buffer,sizeof(buffer),"%.1f dB",finiteClamp(plainValue,0.0f,kCompGainDbMax,0.0f));' in src
 
 assert "bool  transient = false;" in framework
 assert "const float savedPlain = pr.transient ? pr.def : get(i);" in framework
@@ -1224,7 +1227,7 @@ assert "residualLowpass_+lowpassAlpha*(dc-residualLowpass_)" in velvet_header
 assert "return std::isfinite(output)?output:input;" in velvet_header
 assert "return x+(velvetLowpass-x)*(0.48f*amount);" not in src
 assert "velvetCircuit.process(x,0.28f*amount)" not in src
-assert manifest["version"]=="1.9.43"
+assert manifest["version"]=="1.9.44"
 assert "x.version=1943;" in src
 for sample_rate in (44100.0,48000.0,96000.0,192000.0):
     cutoff=min(13500.0,0.45*sample_rate)
