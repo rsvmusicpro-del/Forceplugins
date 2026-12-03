@@ -1,3 +1,7 @@
+## StrattTrack 1.9.52 — denormal-safe Tape colour state
+
+The Tape stage now flushes sub-`1e-30` values after each recursive update in its magnetic-memory, playback-head low-pass and head-bump low-pass states, and at its output boundary. This prevents a quiet or near-silent programme tail from leaving subnormal values in three continuously active colour paths, particularly on ARM64 where the SDK's denormal scope is the final fallback rather than a reason to leave DSP state unbounded. The transfer and coefficient equations are unchanged: `d = 1 + 3a`, `S(x) = x(27 + x²)/(27 + 9x²)`, `m[n] = m[n−1] + αm(S(x[n]) − m[n−1])`, and `z[n] = z[n−1] + α(x[n] − z[n−1])`. A regression feeds a subnormal sample and verifies exact zero output plus clean subsequent state against a fresh instance. No parameters, stage order, presets, Q-Link mappings, latency or normal-level response change.
+
 ## CPU optimization — exact neutral filter bypass
 
 Biquad bell, shelf and resonant-boost design now short-circuits exact zero-dB requests to the existing identity-section path. Graphic-EQ Q calculation is skipped for exact neutral bands. The identity setter clears recurrence state exactly as the previous coefficient path did. No approximation, transfer-function change, parameter/state mapping change, or sample-loop change is introduced.

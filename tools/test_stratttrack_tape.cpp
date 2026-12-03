@@ -70,6 +70,14 @@ int main() {
 
     if(tape.process(std::numeric_limits<float>::quiet_NaN(),0.8f)!=0.0f) return 10;
     if(!std::isfinite(tape.process(0.2f,0.8f))) return 11;
+
+    // Subnormal programme values must not leave denormal recursive state in
+    // the magnetic-memory, playback-head or head-bump paths (ARM64 CPU guard).
+    stratt::dsp::TapeColour subnormal, clean;
+    subnormal.prepare(48000.0f);
+    clean.prepare(48000.0f);
+    if(subnormal.process(1.0e-40f,0.9f)!=0.0f) return 12;
+    if(subnormal.process(0.1f,0.9f)!=clean.process(0.1f,0.9f)) return 13;
     std::printf("StrattTrack Tape: transparent bypass, soft compression, memory reset and sample-rate stability OK (RMS %.4f -> %.4f)\n",inputRms,outputRms);
     return 0;
 }

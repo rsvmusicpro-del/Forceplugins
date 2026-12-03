@@ -1,3 +1,10 @@
+## StrattTrack 1.9.52 — denormal-safe magnetic colour chain
+
+- Flush denormal-sized values from Tape's magnetic-memory, playback-head and low-frequency head-bump recursive states, and from the stage output. This avoids ARM64 denormal slowdowns during quiet tails without changing normal-level tone or the control/parameter contract.
+- Extend the Tape regression with a subnormal-input case and a state-recovery comparison against a freshly prepared instance.
+- The existing Coloration order, parameter IDs/order, presets, Q-Link mappings, latency and all other stage transfers remain unchanged.
+- Formula basis: `d = 1 + 3a`; `S(x) = x(27 + x²)/(27 + 9x²)`; one-pole state update `z[n] = z[n−1] + α(x[n] − z[n−1])`; states below `1e−30` are flushed to zero.
+
 ## StrattTrack 1.9.51 — magnetic Tape coloration
 
 - Add a continuously variable Tape control on the Colour page, immediately after Sampler Taste and before the existing Valve stage.

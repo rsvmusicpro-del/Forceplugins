@@ -3,6 +3,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include "dsp_numerics.h"
 
 namespace stratt { namespace dsp {
 
@@ -41,14 +42,14 @@ public:
         const float bounded = std::max(-3.0f, std::min(3.0f,
             input * drive + magnetisation_ * (0.10f * amount)));
         const float shaped = softSaturate(bounded) / drive;
-        magnetisation_ += memoryAlpha_ * (shaped - magnetisation_);
+        magnetisation_ = flushDenormal(magnetisation_ + memoryAlpha_ * (shaped - magnetisation_));
         if (!std::isfinite(magnetisation_)) magnetisation_ = 0.0f;
 
         // Playback-head loss and a restrained low-frequency head bump.
-        hfState_ += hfAlpha_ * (shaped - hfState_);
-        headState_ += headAlpha_ * (input - headState_);
+        hfState_ = flushDenormal(hfState_ + hfAlpha_ * (shaped - hfState_));
+        headState_ = flushDenormal(headState_ + headAlpha_ * (input - headState_));
         const float output = hfState_ + headState_ * (0.025f * amount);
-        return std::isfinite(output) ? output : input;
+        return std::isfinite(output) ? flushDenormal(output) : input;
     }
 
 private:
