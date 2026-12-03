@@ -1,3 +1,7 @@
+## StrattTrack 1.9.37 - near-Nyquist low-pass transparency
+
+The standard second-order Butterworth LP and the optional 1st-6th-order Cleansweep LP now bypass when the requested corner is at or above 0.49 times Fs. The previous 0.45 times Fs clamp silently moved the default 22 kHz LP to 19.845 kHz at 44.1 kHz and 21.6 kHz at 48 kHz, creating unintended top-end attenuation. Requests below 0.49 times Fs retain the original bilinear-transform Butterworth design; HP cutoff handling is unchanged. Entering or leaving bypass clears recursive memories, so stale filter state cannot create a transient when automation crosses the limit. The bypass path is zero-latency, allocation-free and transparent for finite samples. Regression coverage verifies exact bypass at 44.1 kHz and the -3 dB response at a representable 22 kHz / 48 kHz corner, for Cleansweep orders 1-6.
+
 ## StrattTrack 1.9.36 — Input DC conditioning
 
 The Input page's raw stereo inputs now pass through independent 2 Hz first-order DC blockers before Preamp, Phase L/R and Console7. The coefficient is prepared outside the audio callback, state uses double precision, invalid samples reset only the affected channel's blocker, and recursive memories flush below 1e-30. At 20 Hz the magnitude loss remains below 0.1 dB; steady DC offset decays to numerical silence. This removes converter/interface DC before the +18 dB Preamp and Console7's nonlinear gain-cubed drive. No control, parameter ID, preset, latency or Console7 transfer change is introduced.
