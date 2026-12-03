@@ -126,6 +126,8 @@ notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
 assert "Preamp → Phase L/R → Invert L-R → Pan L/R → Console7 (Console Fader) → Bass Mono" in readme
 assert "dual input Pan L/R matrix; Console7 (Console Fader); Bass Mono;" in notes
+assert "Preamp is the only active user input-gain stage before Console7." in notes
+assert "Preamp is the only active user input-gain stage after Console7." not in notes
 assert "Input (Preamp, Phase L/R, Invert L-R, Pan L/R, Console Fader)" in readme
 assert "\\n" not in readme, "README contains literal escaped newlines instead of Markdown line breaks"
 assert "\\n" not in notes, "DSP notes contain literal escaped newlines instead of Markdown line breaks"
