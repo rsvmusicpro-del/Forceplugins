@@ -1247,6 +1247,7 @@ signal_stages = [
     "stratt::dsp::decodeMidSide(swapMid,swapSide,invertL,invertR);",
     "ch_[0].console.process(pannedL,consoleFader);",
     "float xL=consoleL;",
+    "if(rotation!=0.0f) {",
     "const float bassMid=0.5f*(xL+xR);",
     "const float rho=stratt::dsp::normalizedCorrelation(",
     "stratt::dsp::monoCompatibilityTarget(",
@@ -1274,13 +1275,13 @@ signal_stages = [
 signal_stage_positions = [src.index(stage) for stage in signal_stages]
 assert signal_stage_positions == sorted(signal_stage_positions), (
     "StrattTrack DSP signal order changed: Preamp -> Phase -> Invert L-R -> "
-    "Pan L/R -> Console Fader -> Bass Mono -> Correlation -> Mono Compatibility -> "
+    "Pan L/R -> Console Fader -> Rotation -> Bass Mono -> Correlation -> Mono Compatibility -> "
     "Stereo Doubler -> Width -> HP/LP -> Cleansweep -> Pultec -> Graphic EQ -> Gate -> Comp -> "
     "Drive -> Warmth -> Clarity -> Circuit Mix -> Out Pan -> Output"
 )
 print("StrattTrack requested end-to-end DSP signal order checks OK")
 
-# The mono doubler is a final appended parameter and its UI switch leads the Imager page.
+# The mono doubler remains the final host parameter and follows global Width in the Imager layout.
 assert "kImagerHighWidth, kStereoDoubler, kCount" in src
 assert 'addParam(mpc::boolParam("stereo_doubler","Stereo Doubler",false));' in src
 assert ui["pages"][1]["name"]=="Imager"
