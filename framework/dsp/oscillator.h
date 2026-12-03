@@ -31,20 +31,20 @@ enum class Wave { Sine = 0, Triangle = 1, Saw = 2, Square = 3 };
 class PolyBlepOsc
 {
 public:
-    void setSampleRate(double sr) { sr_ = (float)sr; setFrequency(hz_); }
+    void setSampleRate(double sr) { sr_ = std::isfinite(sr) && sr > 0.0 ? (float)sr : 44100.0f; setFrequency(hz_); }
     void setWave(Wave w) { wave_ = w; }
     void setWave(int choiceIndex) { wave_ = (Wave)clamp(choiceIndex, 0, 3); }
     void setFrequency(float hz)
     {
-        hz_ = hz;
-        inc_ = hz / sr_;
+        hz_ = std::isfinite(hz) ? hz : 0.0f;
+        inc_ = hz_ / sr_;
+        if (!std::isfinite(inc_) || inc_ < 0.0f) inc_ = 0.0f;
         if (inc_ > 0.49f) inc_ = 0.49f;   // never above Nyquist
-        if (inc_ < 0.0f) inc_ = 0.0f;
     }
     void setPulseWidth(float pw) { pw_ = clamp(pw, 0.05f, 0.95f); }
     void resetPhase(float phase01 = 0.0f)
     {
-        phase_ = wrapPhase(phase01);
+        phase_ = std::isfinite(phase01) ? wrapPhase(phase01) : 0.0f;
         tri_ = phase_ < 0.5f ? 4.0f * phase_ - 1.0f : 3.0f - 4.0f * phase_;   // start the integrator where a triangle would be
     }
     float phase() const { return phase_; }
@@ -116,9 +116,15 @@ class WavetableSine
 {
 public:
     WavetableSine() { table(); }   // force table construction outside the audio thread
-    void setSampleRate(double sr) { sr_ = (float)sr; setFrequency(hz_); }
-    void setFrequency(float hz) { hz_ = hz; inc_ = hz / sr_; }
-    void resetPhase(float phase01 = 0.0f) { phase_ = wrapPhase(phase01); }
+    void setSampleRate(double sr) { sr_ = std::isfinite(sr) && sr > 0.0 ? (float)sr : 44100.0f; setFrequency(hz_); }
+    void setFrequency(float hz)
+    {
+        hz_ = std::isfinite(hz) ? hz : 0.0f;
+        inc_ = hz_ / sr_;
+        if (!std::isfinite(inc_) || inc_ < 0.0f) inc_ = 0.0f;
+        if (inc_ > 0.49f) inc_ = 0.49f;
+    }
+    void resetPhase(float phase01 = 0.0f) { phase_ = std::isfinite(phase01) ? wrapPhase(phase01) : 0.0f; }
     float phase() const { return phase_; }
     // Phase modulation input in cycles (FM/PM synthesis): y = sin(2pi (phase + pm)).
     float process(float pm = 0.0f)
@@ -132,6 +138,7 @@ public:
     static float lookup(float phase01)
     {
         const float* tab = table();
+        if (!std::isfinite(phase01)) phase01 = 0.0f;
         const float p = wrapPhase(phase01) * (float)kSize;
         const int i = (int)p;
         const float f = p - (float)i;
@@ -140,16 +147,20 @@ public:
 
 private:
     static const int kSize = 1024;
+    struct Table
+    {
+        float values[kSize + 1];
+        Table()
+        {
+            for (int i = 0; i <= kSize; ++i)
+                values[i] = std::sin(kTwoPi * (float)i / (float)kSize);
+        }
+    };
     static const float* table()
     {
-        static float tab[kSize + 1];
-        static bool built = false;
-        if (!built)
-        {
-            for (int i = 0; i <= kSize; ++i) tab[i] = std::sin(kTwoPi * (float)i / (float)kSize);
-            built = true;
-        }
-        return tab;
+        // C++11 guarantees thread-safe initialization of function-local statics.
+        static const Table shared;
+        return shared.values;
     }
     float sr_ = 44100.0f, hz_ = 440.0f, inc_ = 440.0f / 44100.0f, phase_ = 0.0f;
 };
