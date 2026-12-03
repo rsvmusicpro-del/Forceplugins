@@ -44,7 +44,7 @@ enum P {
     kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,
     kMonoCompatibility, kMonoThreshold,
     kGraphicEq01, kGraphicEq02, kGraphicEq03, kGraphicEq04, kGraphicEq05, kGraphicEq06, kGraphicEq07, kGraphicEq08,
-    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kTape, kCount
+    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCount
 };
 static const float kGraphicEqFrequencies[16] = {250.0f,315.0f,400.0f,500.0f,630.0f,800.0f,1000.0f,1250.0f,1600.0f,2000.0f,2500.0f,3150.0f,4000.0f,5000.0f,6300.0f,8000.0f};
 // Preserve the existing per-band fractional-octave width profile; centre changes do not retune Q.
@@ -379,6 +379,7 @@ struct Channel {
     stratt::dsp::CleansweepButterworth csLp{stratt::dsp::CleansweepButterworth::Mode::Lowpass};
     stratt::dsp::CleansweepButterworth csLpOld{stratt::dsp::CleansweepButterworth::Mode::Lowpass};
     float ptLowBoostState=0,ptLowAttenState=0,ptHighAttenState=0;
+    float driveBassLowState=0.0f;
     float previousTubeInput=0.0f;
     bool hasPreviousTubeInput=false;
     stratt::dsp::TubeColour tubeColour;
@@ -387,6 +388,7 @@ struct Channel {
         toneWarmthLow.reset();toneWarmthHigh.reset();toneClarityLow.reset();toneClarityPresence.reset();
         driveToneWarmthLow.reset();driveToneWarmthHigh.reset();driveToneClarityLow.reset();driveToneClarityPresence.reset();
         ptLowBoostState=ptLowAttenState=ptHighAttenState=0;
+        driveBassLowState=0.0f;
         previousTubeInput=0.0f;
         hasPreviousTubeInput=false;
         tubeColour.reset();}
@@ -556,13 +558,17 @@ public:
         addParam(mpc::boolParam("stereo_doubler","Stereo Doubler",false));
         // Appended to preserve all existing parameter identities and indices.
         addParam(mpc::floatParam("tape","Tape",0,100,0,"%",2));
+        // New controls are appended: existing parameter IDs, automation and MPC Sample mappings stay fixed.
+        addParam(mpc::choiceParam("drive_model","Drive Model",{"Console","Tube","Klon","Mid OD","RAT","Fuzz"},0));
+        addParam(mpc::floatParam("drive_bass_protect","Drive Bass",0,100,0,"%",2));
+        addParam(mpc::choiceParam("sampler_model","Sampler Model",{"Classic","MPC60","SP1200","S950"},0));
         addProgram("Clean", {
             0, 0, 0, 0, -100, 100, 20, 22000, -80, 60, 1, 120,
             0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2,
             0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0,
             0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0,
-            0, 100, 0, 0, 0, 0, 100, 100, 100, 0, 0
+            0, 100, 0, 0, 0, 0, 100, 100, 100, 0, 0, 0, 0, 0
         });
         // Lookup data is immutable and built before the host can start process().
         buildCompressorTables();
@@ -581,6 +587,7 @@ public:
         valveDcCoef_=std::exp(-2.0f*kPi*3.0f/sr_);
         tubeHfAlpha_=nyquistSafeLowpassAlpha(sr_,18000.0f);
         velvetHfAlpha_=nyquistSafeLowpassAlpha(sr_,13500.0f);
+        driveBassAlpha_=onePoleLowpassAlpha(sr_,140.0f);
         phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));
         phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);
         for(auto &c:ch_) { c.inputDc.prepare(sr_,2.0); c.console.prepare(sr_); c.samplerTaste.prepare(sr_); c.tape.prepare(sr_); }
@@ -614,6 +621,8 @@ public:
         compRatio_.snap(finiteClamp(get(kCompRatio),1,20,2));
         compMakeupDb_.snap(finiteClamp(get(kCompMakeup),0,24,0));
         drive_.snap(finiteClamp(get(kDrive),0,100,0)*0.01f);
+        driveModel_.snap(finiteClamp(static_cast<float>(getInt(kDriveModel)),0,5,0));
+        driveBassProtect_.snap(finiteClamp(get(kDriveBassProtect),0,100,0)*0.01f);
         panL_.snap(finiteClamp(get(kPanL),-100,100,-100)*0.01f);
         panR_.snap(finiteClamp(get(kPanR),-100,100,100)*0.01f);
         outPan_.snap(finiteClamp(get(kOutPan),-100,100,0)*0.01f);
@@ -641,6 +650,7 @@ public:
         toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f);
         velvetColor_.snap(finiteClamp(get(kVelvetColor),0,100,0)*0.01f);
         samplerTaste_.snap(finiteClamp(get(kSamplerTaste),0,100,0)*0.01f);
+        samplerModel_.snap(finiteClamp(static_cast<float>(getInt(kSamplerModel)),0,3,0));
         tape_.snap(finiteClamp(get(kTape),0,100,0)*0.01f);
         imagerRotation_.snap(finiteClamp(get(kImagerRotation),-180,180,0));
         imagerCenter_.snap(finiteClamp(get(kImagerCenter),-12,12,0));
@@ -750,6 +760,9 @@ public:
             const float ratio=compRatio_.next(finiteClamp(get(kCompRatio),1,20,2),filterSmooth);
             const float makeup=db(compMakeupDb_.next(finiteClamp(get(kCompMakeup),0,24,0),filterSmooth));
             const float drive=drive_.next(finiteClamp(get(kDrive)*0.01f,0,1,0),filterSmooth);
+            const float driveModel=driveModel_.next(finiteClamp(static_cast<float>(getInt(kDriveModel)),0,5,0),filterSmooth);
+            const float driveBassProtect=driveBassProtect_.next(finiteClamp(get(kDriveBassProtect)*0.01f,0,1,0),filterSmooth);
+            const int samplerModel=mpc::clamp(getInt(kSamplerModel),0,3);
             const float ptLfF=smoothLog(ptLowFreq_.v,ptLowFrequency(getInt(kPtLowFreq)),filterSmooth); ptLowFreq_.snap(ptLfF);
             const float ptLfBoost=ptLowBoost_.next(finiteClamp(get(kPtLowBoost),0,13.5f,0),filterSmooth);
             const float ptLfAtten=ptLowAtten_.next(finiteClamp(get(kPtLowAtten),0,17.5f,0),filterSmooth);
@@ -1071,13 +1084,20 @@ public:
                 // Serial channel-strip compression: no dry/parallel blend.
                 *samples[ch]=compressed;
                 const float clean=*samples[ch];
+                // Drive Bass is a 140 Hz one-pole split: low energy is rejoined cleanly,
+                // while the nonlinear stage sees progressively less sub/bass as protection rises.
+                Channel &tone=ch_[ch];
+                tone.driveBassLowState=stratt::dsp::flushDenormal(tone.driveBassLowState+
+                    driveBassAlpha_*(clean-tone.driveBassLowState));
+                const float protectedLow=tone.driveBassLowState*driveBassProtect;
                 // Drive -> Warmth -> Clarity -> Circuit Mix. Keep parallel dry and
                 // driven tone paths so Circuit Mix=0 preserves independent tone
                 // controls while the blend remains after both tone stages.
                 float driven=clean;
-                if(mix>0.0f && drive>0.0f) driven=ch_[ch].circuit.process(clean,drive);
-                else ch_[ch].circuit.reset();
-                Channel &tone=ch_[ch];
+                if(mix>0.0f && drive>0.0f) {
+                    const float driveInput=clean-protectedLow;
+                    driven=tone.circuit.process(driveInput,drive,driveModel)+protectedLow;
+                } else tone.circuit.reset();
                 float cleanTone=clean;
                 cleanTone=tone.toneWarmthLow.run(cleanTone);
                 cleanTone=tone.toneWarmthHigh.run(cleanTone);
@@ -1096,7 +1116,7 @@ public:
             const float samplerTaste=samplerTaste_.next(samplerTasteTarget,sampleSmooth);
             const float tapeAmount=tape_.next(tapeTarget,sampleSmooth);
             for(int ch=0;ch<2;++ch) {
-                *samples[ch]=ch_[ch].samplerTaste.process(*samples[ch],samplerTaste);
+                *samples[ch]=ch_[ch].samplerTaste.process(*samples[ch],samplerTaste,samplerModel);
                 *samples[ch]=ch_[ch].tape.process(*samples[ch],tapeAmount);
                 // The permanent low-level ADAA Valve follows Sampler Taste. Its transfer
                 // remains unchanged; this insertion only adds the optional
@@ -1174,7 +1194,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1953;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1954;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
@@ -1218,7 +1238,7 @@ private:
     std::thread meterThread_;
     Smooth output_,preamp_,circuitMix_,consoleFader_;
     Smooth csHpEnable_,csHpFreq_,csLpEnable_,csLpFreq_,csHpOrderFade_,csLpOrderFade_;
-    Smooth gateThreshDb_,gateRangeDb_,compThreshDb_,compRatio_,compMakeupDb_,drive_;
+    Smooth gateThreshDb_,gateRangeDb_,compThreshDb_,compRatio_,compMakeupDb_,drive_,driveModel_,driveBassProtect_,samplerModel_;
     Smooth panL_,panR_,outPan_;
     float phaseGain_[2]={1.0f,1.0f}, phaseTarget_[2]={1.0f,1.0f}, phasePrevious_[2]={0.0f,0.0f};
     bool phaseHasPrevious_[2]={false,false};
@@ -1252,6 +1272,7 @@ private:
     float valveDcCoef_=0.999572f;
     float tubeHfAlpha_=0.923f;
     float velvetHfAlpha_=0.85f;
+    float driveBassAlpha_=0.017f;
     float phaseFallbackAlpha_=0.022420575f;
     int phaseWaitLimit_=882;
 };
