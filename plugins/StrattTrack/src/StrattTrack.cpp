@@ -81,10 +81,16 @@ inline float finiteClamp(float x,float lo,float hi,float fallback) {
      if(cutoff>=0.49f*sampleRate) return 1.0f;
      return onePoleLowpassAlpha(sampleRate,cutoff);
  }
-// Smooth proportional-Q law expressed as bandwidth in octaves. Small moves stay broad;
-// full-scale moves converge on each band's actual fractional-octave spacing.
+// Hybrid musical/proportional-Q law in octave bandwidth: retain a broad,
+// low-ripple response through gentle moves, then progressively focus medium
+// and strong corrections toward each band's fractional-octave spacing.
 inline float graphicEqBandwidth(float gainDb,int band,float sr,float frequency) {
-    const float amount=finiteClamp(std::fabs(gainDb)/12.0f,0.0f,1.0f,0.0f);
+    const float magnitude=finiteClamp(std::fabs(gainDb),0.0f,12.0f,0.0f);
+    constexpr float kGraphicEqFocusStartDb=2.0f;
+    constexpr float kGraphicEqFocusEndDb=12.0f;
+    const float amount=finiteClamp(
+        (magnitude-kGraphicEqFocusStartDb)/(kGraphicEqFocusEndDb-kGraphicEqFocusStartDb),
+        0.0f,1.0f,0.0f);
     const float focus=amount*amount*(3.0f-2.0f*amount);
     // Match the graphic-band availability limit below: do not shift an
     // otherwise representable 20 kHz band down to 0.45 * sample rate.
