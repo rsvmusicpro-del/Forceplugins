@@ -102,12 +102,12 @@
           "param": "Correlation",
           "widget": "knob"
         },
+        "empty",
         {
           "param": "Mono Compatibility",
           "widget": "knob",
           "overlay": "menu"
         },
-        "empty",
         {
           "param": "Mono Threshold",
           "widget": "knob"
