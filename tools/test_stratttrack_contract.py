@@ -345,7 +345,7 @@ assert "kPtLowFreq, kPtLowBoost, kPtLowAtten, kPtHighFreq" in src
 assert "ptLowAttenAlpha=onePoleLowpassAlpha(sr_,ptLfF*1.41421356f)" in src
 assert "ptLfF*10.0f" in src and "ptHighBoost.resonantBoost" in src
 assert "ptHfBoost*(0.5f+0.5f*(1.0f-ptBandwidth*0.01f))" in src
-assert "const float phaseL=applyPolarity(finiteClamp(l,-16,16,0)*pg,0,phaseTargetL);" in src and "const float phaseR=applyPolarity(finiteClamp(r,-16,16,0)*pg,1,phaseTargetR);" in src and "panL_.next" in src
+assert "const float phaseL=applyPolarity(conditionedL*pg,0,phaseTargetL);" in src and "const float phaseR=applyPolarity(conditionedR*pg,1,phaseTargetR);" in src and "panL_.next" in src
 assert "phaseHasPrevious_[channel] && phasePrevious_[channel]*x<=0.0f" in src
 assert "phaseHasPrevious_[0]=phaseHasPrevious_[1]=false;" in src
 assert "phaseHasPrevious_[channel]=true;" in src and "phaseWait_[channel]>=phaseWaitLimit_" in src
@@ -1119,6 +1119,8 @@ print("StrattTrack Pultec 20 kHz attenuation corner checks OK")
 # Guard the order of the actual per-sample processing, not just page labels.
 signal_stages = [
     "const float pg=preamp_.next(preampGain,sampleSmooth);",
+    "const float conditionedL=ch_[0].inputDc.process(finiteClamp(l,-16,16,0));",
+    "const float conditionedR=ch_[1].inputDc.process(finiteClamp(r,-16,16,0));",
     "const float phaseL=applyPolarity(",
     "const float swapMid=0.5f*(phaseL+phaseR);",
     "stratt::dsp::decodeMidSide(swapMid,swapSide,invertL,invertR);",
