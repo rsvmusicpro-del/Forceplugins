@@ -360,7 +360,11 @@
           "param": "Comp Release",
           "widget": "knob"
         },
-        "empty",
+        {
+          "param": "Comp Detector",
+          "widget": "knob",
+          "overlay": "menu"
+        },
         {
           "param": "Comp GR",
           "widget": "readout"
