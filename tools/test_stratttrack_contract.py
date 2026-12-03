@@ -157,7 +157,7 @@ for page in ui["pages"]:
         assert visible == expected_page_controls[page["name"]], (page["name"], visible)
 assert ui["qlinkGroups"] == "rows"
 # Sparse pages are deliberately distributed over the full four-row surface; active controls are centered within each Q-Link row group.
-expected_rows={"Input":[4,3,0,0],"Imager":[4,4,4,0],"Filters":[4,4,0,0],"Pultec EQ":[4,4,0,0],"Graphic EQ":[4,4,4,4],"Dynamics":[4,1,4,2],"Colour":[4,3,3,0],"Output":[2,0,0,0]}
+expected_rows={"Input":[4,3,0,0],"Imager":[4,4,4,0],"Filters":[4,4,0,0],"Pultec EQ":[4,4,0,0],"Graphic EQ":[4,4,4,4],"Dynamics":[4,1,4,2],"Colour":[4,4,2,0],"Output":[2,0,0,0]}
 for page in ui["pages"]:
     assert len(page["controls"])==16, (page["name"],len(page["controls"]))
     if page["name"] in expected_rows:
