@@ -86,35 +86,21 @@ private:
         }
         return half*sum;
     }
-    static double driveSegment3(double x0,double dx,double d0,double dd,double ta,double tb){
-        static const double nodes[3]={0.0,0.77459666924148337704,-0.77459666924148337704};
-        static const double weights[3]={0.88888888888888888889,0.55555555555555555556,
-                                        0.55555555555555555556};
-        const double mid=0.5*(ta+tb), half=0.5*(tb-ta);
-        double sum=0.0;
-        for(int i=0;i<3;++i){
-            const double t=mid+half*nodes[i];
-            sum+=weights[i]*staticTransfer(x0+t*dx,d0+t*dd);
-        }
-        return half*sum;
-    }
     static double adaptiveDriveSegment(double x0,double dx,double d0,double dd,
-                                       double ta,double tb,int depth){
-        // A lower-order 3-point estimate is compared with the 5-point result:
-        // smooth intervals need only eight transfer evaluations, rather
-        // than the previous fifteen (coarse 5-point plus two refined 5-point).
-        const double coarse=driveSegment3(x0,dx,d0,dd,ta,tb);
-        const double fine=driveSegment(x0,dx,d0,dd,ta,tb);
-        const double xa=x0+ta*dx, xb=x0+tb*dx;
-        const double tolerance=1.0e-9*(tb-ta)*
-            std::max(1.0,std::max(std::fabs(xa),std::fabs(xb)));
-        // Depth three bounds the worst case to 120 transfer evaluations per
-        // interval (15 nodes in the recursion tree, 3+5 evaluations each).
-        // A zero-crossing split can require two intervals: 240 per channel max.
-        if(depth>=3 || std::fabs(fine-coarse)<=tolerance) return fine;
+                                       double ta,double tb,double coarse,int depth){
         const double mid=0.5*(ta+tb);
-        return adaptiveDriveSegment(x0,dx,d0,dd,ta,mid,depth+1)+
-               adaptiveDriveSegment(x0,dx,d0,dd,mid,tb,depth+1);
+        const double left=driveSegment(x0,dx,d0,dd,ta,mid);
+        const double right=driveSegment(x0,dx,d0,dd,mid,tb);
+        const double fine=left+right;
+        const double xa=x0+ta*dx, xb=x0+tb*dx;
+        const double tolerance=1.0e-7*(tb-ta)*
+            std::max(1.0,std::max(std::fabs(xa),std::fabs(xb)));
+        // At depth three, one interval evaluates at most 155 transfers: 150
+        // in recursive refinements plus its initial coarse estimate. A zero-crossing
+        // split can require two intervals, so the hard worst case is 310 per channel.
+        if(depth>=3 || std::fabs(fine-coarse)<=tolerance) return fine;
+        return adaptiveDriveSegment(x0,dx,d0,dd,ta,mid,left,depth+1)+
+               adaptiveDriveSegment(x0,dx,d0,dd,mid,tb,right,depth+1);
     }
     static double variableDriveAverage(double x0,double x1,double d0,double d1){
         const double dx=x1-x0, dd=d1-d0;
@@ -122,10 +108,13 @@ private:
         // subdividing ordinary low-level automation into a fixed number of slices.
         if((x0<0.0 && x1>0.0)||(x0>0.0 && x1<0.0)){
             const double crossing=-x0/dx;
-            return adaptiveDriveSegment(x0,dx,d0,dd,0.0,crossing,0)+
-                   adaptiveDriveSegment(x0,dx,d0,dd,crossing,1.0,0);
+            return adaptiveDriveSegment(x0,dx,d0,dd,0.0,crossing,
+                       driveSegment(x0,dx,d0,dd,0.0,crossing),0)+
+                   adaptiveDriveSegment(x0,dx,d0,dd,crossing,1.0,
+                       driveSegment(x0,dx,d0,dd,crossing,1.0),0);
         }
-        return adaptiveDriveSegment(x0,dx,d0,dd,0.0,1.0,0);
+        return adaptiveDriveSegment(x0,dx,d0,dd,0.0,1.0,
+            driveSegment(x0,dx,d0,dd,0.0,1.0),0);
     }
     // frexp range reduction keeps |t| <= 1/3; atanh terms through t^13
     // approximate log1p to better than 1.3e-8 across the supported range.
