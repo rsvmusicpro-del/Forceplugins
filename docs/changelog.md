@@ -1,3 +1,11 @@
+## StrattTrack 1.9.54 — selectable Drive circuits and sampler voicings
+
+- Add six interpolated Drive circuit profiles, with ADAA integration of signal, Drive automation and model changes.
+- Add continuous 140 Hz clean-bass protection ahead of the nonlinear Drive stage.
+- Add Classic, MPC60-inspired, SP-1200-inspired and S950-inspired Sampler Taste profiles with precomputed converter/filter voicings.
+- Append three parameter IDs without changing any existing parameter, preset, automation or MPC Sample Q-Link identity.
+- Add independent numerical and runtime regression coverage; bump plugin and host-reported version to 1.9.54.
+
 ## StrattTrack 1.9.51 — magnetic Tape coloration
 
 - Add a zero-default, smoothed Tape control immediately after Sampler Taste and before Valve.
