@@ -28,5 +28,16 @@ int main(){const double rates[]={8000,44100,48000,96000};
  transition.set(48000,120.0f,1); if(transition.order()!=1)return 4;
  transition.set(48000,120.0f,6); if(transition.order()!=6)return 5;
  transition.set(48000,120.0f,6); if(transition.order()!=6)return 6;
+ // Near-Nyquist LP bypass is transparent; representable 22 kHz remains active.
+ for(int order=1;order<=6;++order){
+  stratt::dsp::CleansweepButterworth top(stratt::dsp::CleansweepButterworth::Mode::Lowpass);
+  top.set(44100.0,22000.0f,order);
+  for(int i=0;i<2048;++i){const float x=0.6f*static_cast<float>(std::sin(0.19*i));if(top.process(x)!=x)return 7;}
+  stratt::dsp::CleansweepButterworth active(stratt::dsp::CleansweepButterworth::Mode::Lowpass);
+  active.set(48000.0,22000.0f,order);
+  double in=0.0,out=0.0;
+  for(int i=0;i<24000;++i){const float x=0.1f*static_cast<float>(std::sin(2.0*3.14159265358979323846*22000.0*i/48000.0));const float y=active.process(x);if(i>=16000){in+=x*x;out+=y*y;}}
+  if(std::fabs(std::sqrt(out/in)-0.7071067811865476)>0.02)return 8;
+ }
  std::puts("StrattTrack Cleansweep Butterworth orders 1-6 and order switching OK");return 0;
 }
