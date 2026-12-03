@@ -1,7 +1,7 @@
 ## StrattTrack 1.9.54 — selectable Drive circuits and sampler voicings
 
 - Add six Drive circuit families: Console (legacy transfer), Tube, Klon-style transparent blend, Mid OD, RAT-style harder saturation and Fuzz-style asymmetric saturation. These are original DSP curves inspired by circuit behaviour, not bit-exact hardware or commercial-plugin emulations.
-- Extend the ADAA antiderivative and bounded Gauss-Legendre automation integrator to interpolate both Drive amount and circuit selection, preserving the existing anti-aliasing path and clean 0% identity.
+- Extend the ADAA antiderivative and bounded Gauss-Legendre automation integrator to interpolate both Drive amount and circuit selection, preserving the existing anti-aliasing path and clean 0% identity. Add restrained profile-specific level compensation to reduce misleading loudness jumps while preserving headroom.
 - Add Drive Bass protection: a 140 Hz one-pole split rejoins the low band cleanly while the selected circuit processes the high band. The control is continuous and zero-default.
 - Add Classic, MPC60-inspired, SP-1200-inspired and S950-inspired Sampler Taste voicings with separate word-length and reconstruction-filter curves. These are musical approximations, not exact converter/sample-rate replicas.
 - Append three parameters only; existing IDs, indices, saved programs, automation and MPC Sample 3+3 Q-Link mapping remain unchanged. The new parameters are available in the Colour page on the MPC full UI.
