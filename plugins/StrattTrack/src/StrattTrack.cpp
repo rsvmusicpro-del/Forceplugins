@@ -705,7 +705,7 @@ public:
         // controls shape the audible gain envelope independently.
         const float gateDetectAtk=coeff(1.0f,sr_), gateDetectRel=coeff(5.0f,sr_);
         // Fixed RMS averaging suppresses waveform ripple before the user timing envelope.
-        const float compRmsPowerCoef=coeff(10.0f,sr_);
+        const float compRmsPowerAlpha=1.0f-coeff(10.0f,sr_);
         const float cmix=finiteClamp(get(kCircuitMix)*0.01f,0,1,0);
         const float samplerTasteTarget=finiteClamp(get(kSamplerTaste),0,100,0)*0.01f;
         const float tapeTarget=finiteClamp(get(kTape),0,100,0)*0.01f;
@@ -1051,7 +1051,7 @@ public:
             // Max-channel power preserves threshold calibration for hard-panned sources.
             const float instantPower=std::fmax(compL*compL,compR*compR);
             compRmsDetector_=stratt::dsp::flushDenormal(
-                compRmsDetector_+compRmsPowerCoef*(instantPower-compRmsDetector_));
+                compRmsDetector_+compRmsPowerAlpha*(instantPower-compRmsDetector_));
             const float rmsLevel=std::sqrt(std::fmax(compRmsDetector_,0.0f));
             const float rmsEnvelopeCoef=rmsLevel>compRmsEnvelope_?compAtk:compRel;
             compRmsEnvelope_=stratt::dsp::flushDenormal(
