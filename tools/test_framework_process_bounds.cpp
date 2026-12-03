@@ -47,6 +47,13 @@ int main()
     plugin.internalProcess(nullptr, outputs, 0); assert(plugin.processCalls == 1 && output[0] == 123.0f);
     plugin.internalProcess(nullptr, nullptr, 64); assert(plugin.processCalls == 1 && output[0] == 123.0f);
     {
+        mpc::PluginInfo inputInfo; inputInfo.numInputs = 1; inputInfo.numOutputs = 1;
+        ProcessBoundsPlugin inputPlugin(inputInfo);
+        inputPlugin.internalSetSampleRate(48000.0); inputPlugin.internalSetBlockSize(64); inputPlugin.internalResume();
+        inputPlugin.internalProcess(nullptr, outputs, 64);
+        assert(inputPlugin.processCalls == 0);
+    }
+    {
         MidiBoundsPlugin midiPlugin;
         struct EventList { VstInt32 numEvents; VstIntPtr reserved; VstEvent* events[2]; } list{};
         VstEvent shortEvent{}; shortEvent.type = kVstMidiType; shortEvent.byteSize = (VstInt32)sizeof(VstMidiEvent) - 1;
