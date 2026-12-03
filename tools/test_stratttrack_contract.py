@@ -132,8 +132,8 @@ assert "compDetectorMode_.snap(finiteClamp(static_cast<float>(getInt(kCompDetect
 assert "const float instantPower=std::fmax(compL*compL,compR*compR);" in src
 assert "std::sqrt(std::fmax(compRmsDetector_,0.0f))" in src
 assert "detector_=compRmsDetector_=compRmsEnvelope_=gateDetector_=0.0f;" in src
-assert "const float compRmsPowerCoef=coeff(10.0f,sr_);" in src
-assert "compRmsDetector_+compRmsPowerCoef*(instantPower-compRmsDetector_)" in src
+assert "const float compRmsPowerAlpha=1.0f-coeff(10.0f,sr_);" in src
+assert "compRmsDetector_+compRmsPowerAlpha*(instantPower-compRmsDetector_)" in src
 assert "compRmsEnvelope_=stratt::dsp::flushDenormal(" in src
 
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
