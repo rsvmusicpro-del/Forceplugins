@@ -14,8 +14,11 @@ public:
         const double sr=(std::isfinite(sampleRate)&&sampleRate>=8000.0f)?sampleRate:44100.0;
         ratio_ = sr >= 128000.0 ? 8 : (sr > 64000.0 ? 4 : 2);
         buildPolyphase();
+        static const int bitReduction[4]={4,2,4,3};
         for (int model=0;model<4;++model) for (int i=0;i<=100;++i) {
             const double a=static_cast<double>(i)/100.0;
+            const double bits=12.0-static_cast<double>(bitReduction[model])*a;
+            quantizerScale_[model][i]=static_cast<float>(std::pow(2.0,bits-1.0));
             const double base=model==0?std::fmin(18000.0,sr*0.42):
                 (model==1?std::fmin(16000.0,sr*0.42):(model==2?std::fmin(12000.0,sr*0.38):std::fmin(15000.0,sr*0.40)));
             const double depth=model==0?0.78:(model==1?0.48:(model==2?0.72:0.62));
@@ -31,12 +34,15 @@ public:
         reset();
     }
 
-    float process(float input,float amount,int model=0) {
+    float process(float input,float amount,float model=0.0f) {
         if (!std::isfinite(input)) { reset(); return 0.0f; }
         pushDry(input);
         if (!std::isfinite(amount) || amount<=0.0f) { if (active_) resetDsp(); return input; }
         const int intensity=static_cast<int>(amount>=1.0f?100.0f:amount*100.0f+0.5f);
-        model=std::max(0,std::min(3,model));
+        model=std::isfinite(model)?std::fmax(0.0f,std::fmin(3.0f,model)):0.0f;
+        const int modelLo=static_cast<int>(model);
+        const int modelHi=modelLo<3?modelLo+1:modelLo;
+        const float modelMix=model-static_cast<float>(modelLo);
         if (intensity<=0) { if (active_) resetDsp(); return input; }
         active_=true;
         const float bounded=input>1.0f?1.0f:(input< -1.0f?-1.0f:input);
@@ -64,14 +70,17 @@ public:
 
         // Converter-inspired word-length and analogue reconstruction profiles.
         // 0 retains the original 12->8 bit control law for preset compatibility.
-        static const int bitReduction[4]={4,2,4,3};
-        const int bits=12-(bitReduction[model]*intensity)/100;
-        const float scale=static_cast<float>(1u<<(bits-1));
+        const float scale=quantizerScale_[modelLo][intensity]+
+            (quantizerScale_[modelHi][intensity]-quantizerScale_[modelLo][intensity])*modelMix;
         const float pcm=std::floor(reconstructed*scale+0.5f)/scale;
-        const SvfCoefficients& c=svf_[model][intensity];
+        const SvfCoefficients& c0=svf_[modelLo][intensity];
+        const SvfCoefficients& c1=svf_[modelHi][intensity];
+        const float a1=c0.a1+(c1.a1-c0.a1)*modelMix;
+        const float a2=c0.a2+(c1.a2-c0.a2)*modelMix;
+        const float a3=c0.a3+(c1.a3-c0.a3)*modelMix;
         const float v3=pcm-ic2_;
-        const float v1=c.a1*ic1_+c.a2*v3;
-        const float v2=ic2_+c.a2*ic1_+c.a3*v3;
+        const float v1=a1*ic1_+a2*v3;
+        const float v2=ic2_+a2*ic1_+a3*v3;
         ic1_=flushDenormal(2.0f*v1-ic1_);
         ic2_=flushDenormal(2.0f*v2-ic2_);
         if (!std::isfinite(v2)||!std::isfinite(ic1_)||!std::isfinite(ic2_)) {
@@ -209,6 +218,7 @@ private:
     float decimator_[kTaps]{};
     float interpolator_[kMaxPhases][kHistory]{};
     SvfCoefficients svf_[4][101]{};
+    float quantizerScale_[4][101]{};
     int encoderPredictor_=0,encoderStepIndex_=0,decoderPredictor_=0,decoderStepIndex_=0;
     bool active_=false;
     float ic1_=0.0f,ic2_=0.0f;
