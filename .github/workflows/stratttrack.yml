@@ -33,6 +33,34 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
+      - name: Verify core build and deployment path safety
+        run: python tools/test_core_path_safety.py
+      - name: Verify core archive and validator path safety
+        run: python tools/test_core_archive_validation.py
+      - name: Verify shared oscillator table and frequency bounds
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -Iframework tools/test_framework_oscillators.cpp -o /tmp/test_framework_oscillators
+          /tmp/test_framework_oscillators
+      - name: Verify DelayLine size and read boundaries
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -Iframework tools/test_framework_delay_line.cpp -o /tmp/test_framework_delay_line
+          /tmp/test_framework_delay_line
+      - name: Verify WAV RIFF chunk length boundaries
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -Iframework tools/test_framework_wav_parser.cpp -o /tmp/test_framework_wav_parser
+          /tmp/test_framework_wav_parser
+      - name: Verify MPCP state chunk parser bounds and versions
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -Iframework tools/test_framework_state_chunk.cpp -o /tmp/test_framework_state_chunk
+          /tmp/test_framework_state_chunk
+      - name: Verify framework parameter and program declarations
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -Iframework tools/test_framework_declarations.cpp -o /tmp/test_framework_declarations
+          /tmp/test_framework_declarations
+      - name: Verify process callback block and buffer bounds
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -Iframework tools/test_framework_process_bounds.cpp -o /tmp/test_framework_process_bounds
+          /tmp/test_framework_process_bounds
       - name: Static parameter and DSP contract
         run: python tools/test_stratttrack_contract.py
       - name: Run key DSP regressions with AddressSanitizer and UBSan
@@ -68,7 +96,7 @@ jobs:
           /tmp/test_stratttrack_summing
       - name: Verify StrattTrack mono compatibility M/S transfer
         run: |
-          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iplugins/StrattTrack/src tools/test_stratttrack_mono_compatibility.cpp -o /tmp/test_stratttrack_mono_compatibility
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_mono_compatibility.cpp -o /tmp/test_stratttrack_mono_compatibility
           /tmp/test_stratttrack_mono_compatibility
       - name: Verify live compressor gain-reduction telemetry
         run: |

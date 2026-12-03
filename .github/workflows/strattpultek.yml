@@ -8,7 +8,7 @@ on:
       - "framework/**"
       - "tools/**"
   pull_request:
-    branches: ["main"]
+    branches: ["main", "feature/stratttrack"]
   workflow_dispatch:
 permissions:
   contents: read

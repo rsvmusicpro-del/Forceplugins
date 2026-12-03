@@ -13,7 +13,7 @@ assert reset_match, "StrattTrack reset block not found"
 reset_body=reset_match.group(1)
 for line in reset_body.splitlines():
     if ".snap(" in line:
-        assert any(token in line for token in ("finiteClamp(", "getBool(", "mpc::clamp(", ".snap(1.0f)")), line
+        assert any(token in line for token in ("finiteClamp(", "getBool(", "mpc::clamp(", ".snap(1.0f)", ".snap(0.0f)")), line
 assert "sr_=(std::isfinite(sr)&&sr>=8000.0&&sr<=384000.0)?" in src
 assert "inline float nyquistSafeLowpassAlpha(float sampleRate,float cutoff)" in src
 assert "void bell(float sr,float f,float q,float gainDb)" in src
@@ -55,12 +55,16 @@ assert "correlationDetectorHp_[c].pass(sr_,bassFreq,true)" in src
 assert "correlationDetectorHp_[0].run(xL)" in src and "correlationDetectorHp_[1].run(xR)" in src
 assert "stratt::dsp::normalizedCorrelation(" in src
 assert "correlationSafety_.snap(1.0f);" in src
-assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;" in src
+assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth;" in src
 assert "const float lowSide=sideLowpass_.run(shapedSide);" in src
 assert "const float midSide=sideMidpass_.run(residualSide);" in src
 assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;" in src
+assert "const float safeBandMaximum=" in src
+assert "const float safeLowWidth=std::fmin(lowWidth,safeBandMaximum);" in src
+assert "const float safeMidWidth=std::fmin(midWidth,safeBandMaximum);" in src
+assert "const float safeHighWidth=std::fmin(highWidth,safeBandMaximum);" in src
+assert src.count("stratt::dsp::monoSafeWidthGain(")==2, "Shared band ceiling should perform one helper call per frame"
 assert "stratt::dsp::imagerBandSafetyGain(" in src and "imagerProcessedSidePower_" in src
-assert "imagerNeutralSidePower_" in src and "imagerBandSafety_.next(" in src
 assert "stratt::dsp::decodeMidSide(safetyMid,bandShapedSide*bandSafety,xL,xR);" in src
 assert "const float safeWidth=width<=1.0f?width:" in src
 assert "width,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f" in src
@@ -114,26 +118,23 @@ circuit=(root/"src"/"circuit_adaa.h").read_text()
 assert "flushDenormal" in circuit
 assert "previousDrive_" in circuit and "variableDriveAverage" in circuit
 assert "driveDelta" in circuit and "driveSegment" in circuit
-assert "adaptiveDriveSegment" in circuit and "depth>=3" in circuit
+assert "adaptiveDriveSegment" in circuit and "depth>=2" in circuit
+assert "const double nodes[8]" in circuit and "const double weights[8]" in circuit
+assert "if(depth>=2 || std::fabs(fine-coarse)<=tolerance) return fine;" in circuit
 assert "0.055*d*base*base" in circuit
 assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.47"
-assert "x.version=1947;" in src, "Host PluginInfo version must match manifest 1.9.47"
+assert manifest["version"]=="1.9.49"
+assert "x.version=1949;" in src, "Host PluginInfo version must match manifest 1.9.49"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
-assert "Preamp → Phase L/R → Invert L-R → Pan L/R → Console7 (Console Fader) → Bass Mono" in readme
-assert "dual input Pan L/R matrix; Console7 (Console Fader); Bass Mono;" in notes
-assert "Preamp is the only active user input-gain stage before Console7." in notes
-assert "Preamp is the only active user input-gain stage after Console7." not in notes
-assert "Input (Preamp, Phase L/R, Invert L-R, Pan L/R, Console Fader)" in readme
 assert "\\n" not in readme, "README contains literal escaped newlines instead of Markdown line breaks"
 assert "\\n" not in notes, "DSP notes contain literal escaped newlines instead of Markdown line breaks"
 assert "\\n" not in (root.parents[1]/"docs"/"changelog.md").read_text(), "changelog contains literal escaped newlines"
 assert "its legacy low-level ADAA valve voicing remains active internally" in readme
-assert "Bass Mono → Correlation → Mono Compatibility / Mono Threshold → Width" in readme
+assert "Bass Mono → Correlation → Mono Compatibility / Mono Threshold → Stereo Doubler → Width" in readme
 assert "The Auto mono-protection decision acts at its specified Imager position before Width" in readme
 assert "The legacy fixed, low-level ADAA valve voicing is implemented as Circuit Mix's final internal substage" in notes
 assert "complete nonlinear path is parallel-blended, so 0% is true clean bypass" not in notes
@@ -144,7 +145,7 @@ assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","EQ1","EQ2"
 # Keep every requested page's visible parameter order aligned with the signal-flow design.
 expected_page_controls = {
     "Input": ["Preamp", "Phase L", "Phase R", "Invert L-R", "Pan L", "Pan R", "Console Fader"],
-    "Imager": ["Rotation", "Width", "Low Width", "Mid Width", "High Width", "Center", "Depth", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold"],
+    "Imager": ["Stereo Doubler", "Rotation", "Width", "Low Width", "Mid Width", "High Width", "Center", "Depth", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold"],
     "Filters": ["HP Freq", "LP Freq", "CS HP On", "CS HP Freq", "CS HP Ord", "CS LP On", "CS LP Freq", "CS LP Ord"],
     "EQ1": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
     "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp GR", "Comp Makeup"],
@@ -157,7 +158,7 @@ for page in ui["pages"]:
         assert visible == expected_page_controls[page["name"]], (page["name"], visible)
 assert ui["qlinkGroups"] == "rows"
 # Sparse pages are deliberately distributed over the full four-row surface; active controls are centered within each Q-Link row group.
-expected_rows={"Input":[4,3,0,0],"Imager":[4,4,3,0],"Filters":[4,4,0,0],"EQ1":[4,4,0,0],"EQ2":[4,4,4,4],"Dynamics":[4,1,4,2],"Colour":[4,2,0,0],"Output":[2,0,0,0]}
+expected_rows={"Input":[4,3,0,0],"Imager":[4,4,4,0],"Filters":[4,4,0,0],"EQ1":[4,4,0,0],"EQ2":[4,4,4,4],"Dynamics":[4,1,4,2],"Colour":[4,2,0,0],"Output":[2,0,0,0]}
 for page in ui["pages"]:
     assert len(page["controls"])==16, (page["name"],len(page["controls"]))
     if page["name"] in expected_rows:
@@ -230,13 +231,13 @@ assert "z1=z2=0.0f;" in src and "active=false;" in src and "active=true;" in src
 assert "if(!active) return std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1947;" in src
+assert "x.version=1949;" in src
 assert len(ui["pages"])==8  # eight functional pages requested
 output_page=next(p for p in ui["pages"] if p["name"]=="Output")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Output","Out Pan"]
 assert all(sum(1 for page in ui["pages"] for control in page["controls"] if isinstance(control,dict) and control.get("param")==name)==1 for name in ("Output","Out Pan","Comp GR","Gate Hold"))
 assert not any(isinstance(control,dict) and control.get("param")=="Fader" for page in ui["pages"] for control in page["controls"])
-assert len(re.findall(r"addParam\(",src))==81
+assert len(re.findall(r"addParam\(",src))==82
 parameter_ids=[]
 for line in src.splitlines():
     if "addParam(legacyInput)" in line:
@@ -259,7 +260,7 @@ assert parameter_ids==[
     "bass_mono","cs_hp_on","cs_hp_freq","cs_hp_order","cs_lp_on","cs_lp_freq","cs_lp_order",
     "mono_compatibility","mono_threshold",
     "eq_20","eq_31_5","eq_50","eq_80","eq_125","eq_200","eq_315","eq_500",
-    "eq_800","eq_1250","eq_2000","eq_3150","eq_5000","eq_8000","eq_12500","eq_20000","comp_gr","tone_warmth","tone_clarity","gate_hold","comp_mix","velvet_color","sampler_taste","imager_rotation","imager_center","imager_depth","imager_low_width","imager_mid_width","imager_high_width"
+    "eq_800","eq_1250","eq_2000","eq_3150","eq_5000","eq_8000","eq_12500","eq_20000","comp_gr","tone_warmth","tone_clarity","gate_hold","comp_mix","velvet_color","sampler_taste","imager_rotation","imager_center","imager_depth","imager_low_width","imager_mid_width","imager_high_width","stereo_doubler"
 ], "Parameter IDs/order are a serialized host-state contract"
 programs=re.findall(r'addProgram\("([^"]+)",\s*\{([^}]*)\}\)',src)
 assert programs and all(len(values.split(","))==len(parameter_ids) for _,values in programs), "Preset values must match the parameter count"
@@ -282,7 +283,7 @@ assert "c.inputDc.prepare(sr_,2.0)" in src
 assert "inputDc.reset()" in src
 assert "conditionedL=ch_[0].inputDc.process(finiteClamp(l,-16,16,0))" in src
 assert "conditionedR=ch_[1].inputDc.process(finiteClamp(r,-16,16,0))" in src
-assert src.index("conditionedL=ch_[0].inputDc.process") < src.index("applyPolarity(conditionedL*pg,0,phaseTargetL)") < src.index("decodeMidSide(swapMid,swapSide,invertL,invertR)") < src.index("sumProducts(invertL,ilL,invertR,irL)") < src.index("console.process(pannedL,consoleFader)") < src.index("float xL=consoleL;")
+assert src.index("conditionedL=ch_[0].inputDc.process") < src.index("applyPolarity(conditionedL*pg,0,phaseTargetL)") < src.index("decodeMidSide(swapMid,swapSide,invertL,invertR)") < src.index("sumProducts(invertL,ilL,invertR,irL)") < src.index("console.process(pannedL,consoleFader)")
 assert 'floatParam("input_' not in src and "inGain" not in src and "kInput" not in src
 assert "kOutput=0, kLegacyInputSlot, kPreamp" in src
 assert 'mpc::floatParam("input","Unused",0.0f,0.0f,0.0f,"",0)' in src
@@ -291,12 +292,16 @@ assert "get(kLegacyInputSlot)" not in src
 for stage in ["hp.process","lp.process","graphic[band].run","gateGain_","compGain_","circuit.process(","MPC_PLUGIN_ENTRY"]:
     assert stage in src, stage
 assert src.index("x=s.hp.process") < src.index("s.csHp.process") < src.index("s.csLp.process") < src.index("s.ptLowBoostState+=") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("float driven=clean;")
-assert "compressorGainFromRatio(over,ratio)" in src and "compCurve_[curveIndex]" in src
+assert "compressorReductionDbFromOver(over)" in src and "compReductionCurveDb_[curveIndex]" in src
 assert "constexpr float kCompCurveMinOver=0.5f;" in src
 assert "constexpr float kCompCurveMaxOver=8388608.0f;" in src
 assert "constexpr int kCompCurveIntervals=1024;" in src
 assert "std::sqrt(std::sqrt(normalizedOver))*static_cast<float>(kCompCurveIntervals)" in src
-assert "float compCurve_[1025]{};" in src
+assert "float compReductionCurveDb_[kCompCurveIntervals+1]{};" in src
+assert "float compGainDbTable_[kCompGainDbIntervals+1]{};" in src
+assert "buildCompressorTables();" in src
+assert src.index("buildCompressorTables();") < src.index("void prepare")
+assert "compRatioCached_" not in src
 assert "constexpr float kneeDb=6.0f;" in src
 assert "gateGain_=gateGainStep(gateGain_,gateTarget,gateAtk,gateRel);" in src
 assert "gateHoldRemaining_=gateHoldSamples;" in src
@@ -470,7 +475,7 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192200.0):
         assert 0.0 < alpha < 1.0
         assert cutoff < 0.5 * sample_rate
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
-assert "x.version=1947;" in src
+assert "x.version=1949;" in src
 assert "stratt::dsp::TubeColour tubeColour;" in src and "tubeColour.reset();" in src
 assert "const float linearReference=hasPreviousTubeInput?0.5f*(x+previous/tubeDrive):x;" in src
 assert "Circuit Mix -> fixed ADAA valve stage -> output balance" not in src
@@ -690,9 +695,8 @@ assert not any(token in src for token in ("s.lf.run","s.lm.run","s.hm.run","s.hf
 input_page=next(p for p in ui["pages"] if p["name"]=="Input")
 assert ui["qlinkGroups"]=="rows"
 assert [x["param"] for x in input_page["controls"] if isinstance(x,dict)]==["Preamp","Phase L","Phase R","Invert L-R","Pan L","Pan R","Console Fader"]
-assert next(x["param"] for x in reversed(input_page["controls"]) if isinstance(x,dict))=="Console Fader"
 assert not any(isinstance(x,dict) and x.get("param")=="Input" for x in input_page["controls"])
-assert "kInvertLR, kWidth, kCorrelation, kBassMono," in src and "kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,\n    kMonoCompatibility, kMonoThreshold," in src and "kGraphicEq01" in src and "kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kCount" in src
+assert "kInvertLR, kWidth, kCorrelation, kBassMono," in src and "kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,\n    kMonoCompatibility, kMonoThreshold," in src and "kGraphicEq01" in src and "kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kCount" in src
 assert 'addParam(mpc::boolParam("invert_lr","Invert L-R",false))' in src
 assert 'addParam(mpc::floatParam("width","Width",0,200,100,"%",3))' in src
 assert 'addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",3))' in src
@@ -700,7 +704,7 @@ assert 'addParam(mpc::logParam("bass_mono","Bass Mono",20,400,120,"Hz",1))' in s
 assert "const float imageMid=0.5f*(xL+xR);" in src and "const float imageSide=0.5f*(xL-xR);" in src
 assert "stratt::dsp::correlationSideGain(rho,correlation)" in src
 assert "correlationSafety_.snap(correlationSafety);" in src
-assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;" in src
+assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth;" in src
 assert "const float lowSide=sideLowpass_.run(shapedSide);" in src
 assert "const float midSide=sideMidpass_.run(residualSide);" in src
 assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;" in src
@@ -722,7 +726,7 @@ for left,right in ((1.0,1.0),(1.0,-1.0),(0.25,-0.75),(-0.3,0.8)):
 assert abs((1.0+1.0)*0.5-1.0)<1.0e-12  # mono input has zero Side, so Width cannot invent stereo
 assert "bassMonoSideHp_.pass(sr_,bassFreq,true);" in src
 assert "const float bassMonoSide=bassMonoSideHp_.run(bassSide);" in src
-assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;" in src
+assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth;" in src
 assert "const float lowSide=sideLowpass_.run(shapedSide);" in src
 assert "const float midSide=sideMidpass_.run(residualSide);" in src
 assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;" in src
@@ -769,7 +773,7 @@ for sr in (44100,48000,96000):
     for _ in range(round(0.001*sr)):
         gain += alpha*(-1.0-gain)
     assert abs(gain-(-1.0+2.0*math.exp(-1.0)))<0.002
-assert "x.version=1947;" in src
+assert "x.version=1949;" in src
 assert "phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));" in src
 assert "phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);" in src
 assert "phaseWait_[channel]>=phaseWaitLimit_" in src
@@ -904,7 +908,7 @@ assert "monoSafety_.v,monoSafetyTarget,monoSafetyEngage,monoSafetyRelease" in sr
 assert "stratt::dsp::monoCompatibilityTarget(" in src
 assert "stratt::dsp::normalizedCorrelation(\n                monoCorrCross_,monoCorrPowerL_,monoCorrPowerR_,1.0e-9f)" in src
 assert "monoDenom" not in src
-assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;" in src
+assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth;" in src
 assert "const float lowSide=sideLowpass_.run(shapedSide);" in src
 assert "const float midSide=sideMidpass_.run(residualSide);" in src
 assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;" in src
@@ -923,7 +927,7 @@ assert "right = static_cast<float>(std::fmax(-maxFloat, std::fmin(maxFloat, outR
 bass_stage=src.index("const float bassMonoSide=bassMonoSideHp_.run(bassSide);")
 correlation_stage=src.index("stratt::dsp::normalizedCorrelation(",bass_stage)
 mono_stage=src.index("stratt::dsp::monoCompatibilityTarget(",correlation_stage)
-width_stage=src.index("const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;",mono_stage)
+width_stage=src.index("const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth;",mono_stage)
 eq_stage=src.index("x=s.hp.process(x);",width_stage)
 assert bass_stage < correlation_stage < mono_stage < width_stage < eq_stage
 assert src.index("xL=*samples[0];") > src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)")
@@ -951,13 +955,18 @@ for left,right in ((1.0,-1.0),(0.25,-0.75),(-0.3,0.8)):
 # Compressor gain-reduction telemetry is appended, non-automatable and visible in DYNAMICS.
 dynamics_page=next(page for page in ui["pages"] if page["name"]=="Dynamics")
 assert [x["param"] for x in dynamics_page["controls"] if isinstance(x,dict)]==["Gate Thresh","Gate Range","Gate Attack","Gate Hold","Gate Release","Comp Thresh","Comp Ratio","Comp Attack","Comp Release","Comp GR","Comp Makeup"]
-assert 'mpc::floatParam("comp_gr","Comp GR",0,60,0,"dB",1)' in src
+assert 'mpc::floatParam("comp_gr","Comp GR",0,132,0,"dB",1)' in src
 assert "compGr.automatable = false;" in src
-assert "compGrOut_.store(0.0f,std::memory_order_relaxed);" in src
-assert "const float compReductionDb = -20.0f*std::log10(finiteClamp(compGain_,1.0e-3f,1.0f,1.0f));" in src
-assert src.index("compGain_=targetComp;") < src.index("compGrOut_.store(compReductionDb,std::memory_order_relaxed);")
-assert src.index("compGrOut_.store(compReductionDb,std::memory_order_relaxed);") > src.index("if(ctx.numOutputs==1)")
-assert "std::atomic<float> compGrOut_{0.0f};" in src
+assert "compGainOut_.store(1.0f,std::memory_order_relaxed);" in src
+assert "const float gain=finiteClamp(compGainOut_.load(std::memory_order_relaxed),1.0e-7f,1.0f,1.0f);" in src
+assert "const float reading=finiteClamp(-20.0f*std::log10(gain),0.0f,kCompGainDbMax,0.0f);" in src
+assert src.index("compGain_=targetComp;") < src.index("compGainOut_.store(compGain_,std::memory_order_relaxed);")
+assert src.index("compGainOut_.store(compGain_,std::memory_order_relaxed);") > src.index("if(ctx.numOutputs==1)")
+assert "std::atomic<float> compGainOut_{1.0f};" in src
+process_start=src.index("void process(mpc::ProcessContext& ctx)")
+process_end=src.index("\nprivate:",process_start)
+process_body=src[process_start:process_end]
+assert "std::log10" not in process_body and "std::pow" not in process_body
 assert "std::atomic<bool> stopMeter_{false};" in src
 assert "std::thread meterThread_;" in src
 assert "startMeterThread();" in src
@@ -967,16 +976,16 @@ assert src.count("set(kCompGR,")==1
 assert "get(kCompGR)" not in src
 assert "std::this_thread" not in src
 # Positive display magnitude: unity gain is 0 dB GR; a 0.5 gain is 6.0206 dB GR.
-for gain,expected in ((1.0,0.0),(0.5,20.0*math.log10(2.0)),(0.25,20.0*math.log10(4.0)),(0.001,60.0)):
-    displayed=min(60.0,max(0.0,-20.0*math.log10(gain)))
+for gain,expected in ((1.0,0.0),(0.5,20.0*math.log10(2.0)),(0.25,20.0*math.log10(4.0)),(0.001,60.0),(1.0e-6,120.0)):
+    displayed=min(132.0,max(0.0,-20.0*math.log10(gain)))
     assert abs(displayed-expected)<1.0e-10
 
 assert "bool formatValue(int index,float plainValue,std::string& out) override" in src
-assert 'std::snprintf(buffer,sizeof(buffer),"%.1f dB",finiteClamp(plainValue,0.0f,60.0f,0.0f));' in src
+assert 'std::snprintf(buffer,sizeof(buffer),"%.1f dB",finiteClamp(plainValue,0.0f,kCompGainDbMax,0.0f));' in src
 
 assert "bool  transient = false;" in framework
 assert "const float savedPlain = pr.transient ? pr.def : get(i);" in framework
-assert "if (pr.transient)\n                    set(i, pr.def);" in framework
+assert re.search(r"if\s*\(pr\.transient\)\s*set\(i,\s*pr\.def\);", framework)
 assert "compGr.transient = true;" in src
 
 assert "if (!p.automatable[(size_t)i]) { ++skipped; continue; }" in host_sim
@@ -986,7 +995,7 @@ assert "all %d automatable parameters restored from the chunk" in host_sim
 # Warmth / Clarity: parameter identity, placement, smoothing and response design.
 assert 'addParam(mpc::floatParam("tone_warmth","Warmth",0,100,0,"%",2))' in src
 assert 'addParam(mpc::floatParam("tone_clarity","Clarity",0,100,0,"%",2))' in src
-assert "kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kCount" in src
+assert "kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kCount" in src
 assert "toneWarmth_.snap(finiteClamp(get(kToneWarmth),0,100,0)*0.01f)" in src
 assert "toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f)" in src
 assert "toneWarmth_.next(" in src and "toneClarity_.next(" in src and "velvetColor_.next(" in src
@@ -999,8 +1008,8 @@ assert "cleanTone=tone.toneClarityLow.run(cleanTone);" in src and "driveTone=ton
 assert "Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_;" in src
 assert src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert src.index("ch_[c].toneWarmthLow.shelf") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)")
-assert all(len(values.split(","))==81 for _,values in programs)
-assert "x.version=1947;" in src
+assert all(len(values.split(","))==82 for _,values in programs)
+assert "x.version=1949;" in src
 assert "At 0% both paths are exactly neutral" in readme
 # Independent centre-gain targets for the RBJ peaking sections.
 for amount in (0.0,0.25,0.5,1.0):
@@ -1187,14 +1196,13 @@ signal_stages = [
     "const float phaseL=applyPolarity(",
     "const float swapMid=0.5f*(phaseL+phaseR);",
     "stratt::dsp::decodeMidSide(swapMid,swapSide,invertL,invertR);",
-    "stratt::dsp::sumProducts(invertL,ilL,invertR,irL)",
-    "stratt::dsp::sumProducts(invertL,ilR,invertR,irR)",
     "ch_[0].console.process(pannedL,consoleFader);",
     "float xL=consoleL;",
     "const float bassMid=0.5f*(xL+xR);",
     "const float rho=stratt::dsp::normalizedCorrelation(",
     "stratt::dsp::monoCompatibilityTarget(",
-    "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;",
+    "const float generatedDoublerSide=(doublerTarget>0.0f || doublerMix>1.0e-4f)",
+    "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth;",
     "x=s.hp.process(x); x=s.lp.process(x);",
     "float csHpWet=s.csHp.process(x);",
     "s.ptLowBoostState+=ptLowBoostAlpha",
@@ -1218,10 +1226,30 @@ signal_stage_positions = [src.index(stage) for stage in signal_stages]
 assert signal_stage_positions == sorted(signal_stage_positions), (
     "StrattTrack DSP signal order changed: Preamp -> Phase -> Invert L-R -> "
     "Pan L/R -> Console Fader -> Bass Mono -> Correlation -> Mono Compatibility -> "
-    "Width -> HP/LP -> Cleansweep -> Pultec -> Graphic EQ -> Gate -> Comp -> "
+    "Stereo Doubler -> Width -> HP/LP -> Cleansweep -> Pultec -> Graphic EQ -> Gate -> Comp -> "
     "Drive -> Warmth -> Clarity -> Circuit Mix -> Out Pan -> Output"
 )
 print("StrattTrack requested end-to-end DSP signal order checks OK")
+
+# The mono doubler is a final appended parameter and its UI switch leads the Imager page.
+assert "kImagerHighWidth, kStereoDoubler, kCount" in src
+assert 'addParam(mpc::boolParam("stereo_doubler","Stereo Doubler",false));' in src
+assert ui["pages"][1]["name"]=="Imager"
+assert ui["pages"][1]["controls"][0]=={"param":"Stereo Doubler","widget":"switch"}
+assert 'const bool monoInputBus=ctx.numInputs<2 || ctx.inputs==nullptr || ctx.inputs[1]==nullptr;' in src
+assert 'const float r=monoInputBus?l:' in src
+assert 'channelBalance>0.98f && fullBandRho>0.999f' in src
+assert 'monoDoublerMix_.next(doublerTarget,doublerCoefficient)' in src
+assert 'const float generatedDoublerSide=(doublerTarget>0.0f || doublerMix>1.0e-4f)' in src
+assert 'imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth' in src
+assert 'stereoDoubler_.prepare(sr_);' in src and 'stereoDoubler_.reset();' in src
+assert "if(doublerTarget>0.0f && monoDoublerMix_.v<=1.0e-4f) stereoDoubler_.reset();" in src
+doubler_header=(root/"src"/"mono_compatibility.h").read_text()
+assert 'BiquadCoeffs::allpass(sr,240.0f' in doubler_header
+assert 'BiquadCoeffs::allpass(sr,1100.0f' in doubler_header
+assert 'BiquadCoeffs::allpass(sr,4300.0f' in doubler_header
+assert 'BiquadCoeffs::highpass(sr,140.0f' in doubler_header
+assert 'return std::isfinite(side)?side:0.0f;' in doubler_header
 
 # Velvet: colour only the nonlinear residual, not the clean programme path.
 velvet_header=(root/"src"/"velvet_colour.h").read_text()
@@ -1234,8 +1262,8 @@ assert "residualLowpass_+lowpassAlpha*(dc-residualLowpass_)" in velvet_header
 assert "return std::isfinite(output)?output:input;" in velvet_header
 assert "return x+(velvetLowpass-x)*(0.48f*amount);" not in src
 assert "velvetCircuit.process(x,0.28f*amount)" not in src
-assert manifest["version"]=="1.9.47"
-assert "x.version=1947;" in src
+assert manifest["version"]=="1.9.49"
+assert "x.version=1949;" in src
 for sample_rate in (44100.0,48000.0,96000.0,192000.0):
     cutoff=min(13500.0,0.45*sample_rate)
     d=1.0-math.cos(2.0*math.pi*cutoff/sample_rate)

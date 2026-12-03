@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "mono_compatibility.h"
+#include "dsp_summing.h"
+#include <cstdint>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -40,7 +42,9 @@ int main()
     assert(near(monoSafeWidthGain(2.0f,1.0f,1.0f,-0.5f,1.0e-9f),1.0f));
     assert(near(monoSafeWidthGain(2.0f,1.0f,1.0f,0.0f,1.0e-9f),1.0f));
     assert(near(monoSafeWidthGain(2.0f,1.0f,1.0f,-1.0f,1.0e-9f),1.0f));
-    // Joint multiband guard evaluates the recombined Side after all three width controls.
+    // Joint multiband imager guard: all three shaped Side bands are checked
+    // after recombination. Expansion may reach the Mid-power boundary for
+    // correlated content, but must not worsen Side-dominant source material.
     using stratt::dsp::imagerBandSafetyGain;
     assert(near(imagerBandSafetyGain(1.0f,0.25f,0.50f,1.0e-9f),1.0f));
     assert(near(imagerBandSafetyGain(1.0f,0.25f,2.0f,1.0e-9f),std::sqrt(0.5f),2.0e-6f));
@@ -275,6 +279,61 @@ int main()
             assert(near(0.5f * (left + right), mid));
             assert(near(0.5f * (left - right), side * gain));
         }
+    }
+
+    // Mono doubler: a decorrelated Side widens stereo, while L/R folding
+    // returns the original Mid at unity for every supported sample rate.
+    const double rates[]={8000.0,44100.0,48000.0,96000.0,192000.0,384000.0};
+    for(double sr:rates) {
+        stratt::dsp::StereoDoubler doubler;
+        doubler.prepare(sr);
+        const int frames=static_cast<int>(sr*0.5);
+        double inputPower=0.0,sidePower=0.0,leftPower=0.0,rightPower=0.0,cross=0.0,monoPower=0.0;
+        std::uint32_t noise=0x6d2b79f5u;
+        for(int i=0;i<frames;++i) {
+            noise^=noise<<13; noise^=noise>>17; noise^=noise<<5;
+            const float mid=(static_cast<float>(noise)/2147483648.0f-1.0f)*0.25f;
+            const float side=doubler.process(mid);
+            float left=0.0f,right=0.0f;
+            stratt::dsp::decodeMidSide(mid,side,left,right);
+            const float folded=stratt::dsp::monoFoldDown(left,right);
+            assert(std::isfinite(side)&&std::isfinite(left)&&std::isfinite(right));
+            assert(std::fabs(folded-mid)<2.0e-7f);
+            inputPower+=static_cast<double>(mid)*mid;
+            sidePower+=static_cast<double>(side)*side;
+            leftPower+=static_cast<double>(left)*left;
+            rightPower+=static_cast<double>(right)*right;
+            cross+=static_cast<double>(left)*right;
+            monoPower+=static_cast<double>(folded)*folded;
+        }
+        const double inputRms=std::sqrt(inputPower/frames);
+        const double sideRms=std::sqrt(sidePower/frames);
+        const double rho=cross/std::sqrt(leftPower*rightPower);
+        assert(inputRms>0.01);
+        assert(sideRms>inputRms*0.08);
+        assert(rho<0.99);
+        assert(std::fabs(std::sqrt(monoPower/frames)-inputRms)<1.0e-7);
+    }
+
+    // At 40 Hz the generated Side remains strongly attenuated.
+    {
+        stratt::dsp::StereoDoubler doubler;
+        doubler.prepare(44100.0);
+        double inputPower=0.0,sidePower=0.0;
+        for(int i=0;i<44100;++i) {
+            const float x=0.25f*std::sin(2.0*3.14159265358979323846*40.0*i/44100.0);
+            const float side=doubler.process(x);
+            if(i>22050) { inputPower+=static_cast<double>(x)*x; sidePower+=static_cast<double>(side)*side; }
+        }
+        assert(std::sqrt(sidePower/inputPower)<0.08);
+    }
+
+    // OFF is a zero-Side decode: both outputs equal the source, without loss.
+    for(int i=-1000;i<=1000;++i) {
+        const float mid=static_cast<float>(i)*0.001f;
+        float left=0.0f,right=0.0f;
+        stratt::dsp::decodeMidSide(mid,0.0f,left,right);
+        assert(left==mid&&right==mid&&stratt::dsp::monoFoldDown(left,right)==mid);
     }
 
     std::puts("StrattTrack mono compatibility DSP checks OK");

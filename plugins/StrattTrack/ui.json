@@ -59,6 +59,10 @@
       "name": "Imager",
       "controls": [
         {
+          "param": "Stereo Doubler",
+          "widget": "switch"
+        },
+        {
           "param": "Rotation",
           "widget": "knob",
           "polarity": "bipolar"
@@ -105,7 +109,6 @@
           "param": "Mono Threshold",
           "widget": "knob"
         },
-        "empty",
         "empty",
         "empty",
         "empty",

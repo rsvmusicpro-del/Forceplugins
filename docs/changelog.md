@@ -1,3 +1,11 @@
+## StrattTrack 1.9.49 — lower-cost variable-Drive ADAA
+
+- Replace the five-point recursive automation quadrature with eight-point Gauss-Legendre integration and bounded depth-two refinement.
+- Reduce worst-case evaluations from 310 to 112 per channel for a zero-crossing input interval while preserving the independent full-range ADAA accuracy contract.
+- Leave steady-drive transfer, plugin identity, parameter/state compatibility, presets, Q-Link mappings and latency unchanged.
+- Bump plugin and host-reported version to 1.9.49.
+
+
 ## StrattTrack 1.9.47 — Input pan and Console Fader order
 
 - Move Pan L/R from Imager to Input and place Console Fader as the last Input control.
@@ -5,11 +13,17 @@
 - Add contract assertions for the Input/Imager page layout and the Pan L/R -> Console Fader signal order.
 - Bump plugin and host-reported version to 1.9.47.
 
-## StrattTrack 1.9.44 — Sampler Taste bypass-state cleanup
+## StrattTrack 1.9.45 — mono-compatible stereo doubler
 
-- Clear the latency-aligned dry history together with the wet resampler whenever Sampler Taste DSP state resets, preventing stale pre-bypass audio from leaking after rapid bypass/re-enable.
-- Add a compiled regression for rapid bypass/re-enable while the input is silent.
-- Preserve parameter IDs/order, presets, Q-Link mappings, latency and the Sampler Taste transfer while active.
+Add a one-switch mono-to-stereo doubler at the beginning of the Imager stage. One-channel host buses are centred; stereo buses are processed only when the full-band detector identifies balanced dual-mono material. A parallel three-band all-pass decorrelator creates a high-passed Side signal, encoded as Mid ± Side so the immediate mono fold-down preserves the original Mid at unity gain. Engage/release is smoothed, the stage adds no latency, and existing stereo programme remains unchanged by the doubler. No historical parameter IDs/order, UID, presets or MPC Sample knob mappings change; the new boolean is appended and defaults OFF.
+
+## StrattTrack 1.9.44 — compressor precision and Gain Reduction range
+
+- Replace ratio-dependent curve reconstruction in the 64-frame audio control loop with ratio-independent soft-knee reduction and 0.05 dB gain lookup tables built once during plugin construction; move the GR logarithm to the 30 Hz meter worker.
+- Keep the 6 dB soft knee, fourth-power overdrive grid, smooth ratio automation, linked-stereo detector, and the same attack/release detector envelope.
+- Extend the transient, non-automatable Comp GR telemetry/display range from 60 dB to 132 dB; retain its existing parameter ID, index, UI slot and state exclusion.
+- Add runtime audio-output regressions below/inside/above the knee, for equal stereo-linked gain under asymmetric channel levels, and for real compressor attack/release timing.
+- Bump plugin and host-reported version to 1.9.44.
 
 ## StrattTrack 1.9.43 — finite-safe precision summing
 
