@@ -1352,6 +1352,7 @@ assert "driveBassAlpha_=onePoleLowpassAlpha(sr_,140.0f);" in src
 assert "driveMidHp.pass(sr_,720.0f,true)" in src and "driveMidLp.pass(sr_,5200.0f,false)" in src
 assert "midDriveWeight=finiteClamp(1.0f-std::fabs(driveModel-3.0f)" in src
 assert "samplerTaste.process(*samples[ch],samplerTaste,samplerModel)" in src
+assert "samplerModel_.next(" in src
 assert "const double curvature[6]" in (root/"src"/"circuit_adaa.h").read_text()
 assert "previousModel_" in (root/"src"/"circuit_adaa.h").read_text()
 sampler_profiles=(root/"src"/"sampler_taste.h").read_text()
