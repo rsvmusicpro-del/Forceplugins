@@ -1,3 +1,7 @@
+## DSP validation — ADAA spectral regression matrix
+
+The Drive/Circuit alias-rejection regression now sweeps 44.1, 48, 96 and 192 kHz, coherent tones spanning 466 Hz to 9 kHz, and three drive settings. Each case compares the static nonlinear transfer against the first-order ADAA output using non-harmonic FFT energy. The original 465.9 Hz / 0.8-drive reference retains its stricter 0.35 energy-ratio gate; the expanded matrix rejects non-finite results and gross regressions above 0.80. This is a regression screen, not a substitute for a high-rate oversampled reference or target-ARM profiling.
+
 ## StrattTrack 1.9.40 - live cutoff automation during Cleansweep order transitions
 
 The outgoing HP/LP filter now follows cutoff automation throughout the 10 ms order crossfade. Coefficients are refreshed at the existing 64-frame control cadence while preserving the outgoing filter's recursive history, preventing the old branch from temporarily retaining a stale cutoff during simultaneous frequency/order automation. Initial unconfigured filters remain a neutral bypass. No parameter IDs, ranges, presets, Q-Link mappings, latency or steady-state filter responses change.
