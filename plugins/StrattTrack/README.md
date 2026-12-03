@@ -1,3 +1,7 @@
+## StrattTrack 1.9.39 - sample-rate-aware graphic EQ
+
+The 16-band graphic EQ now bypasses a band when its centre frequency is at or above 0.49 × Fs. Previously an unavailable high band was clamped down to the last representable frequency, potentially stacking several upper bands around 3.9 kHz in an 8 kHz session. Representable bands retain their original bell response. Bypass transitions clear the recursive state. No parameter IDs, band frequencies, presets, Q-Link mappings or latency change.
+
 ## StrattTrack 1.9.38 - sample-rate-aware EQ and colour voicing
 
 The Pultec HF boost/attenuation, Warmth high shelf, Valve top shading and Velvet top shading now bypass when their selected/nominal corner is above the 0.49 × Fs design margin. Previously those controls could be clamped into the audible band at low sample rates, causing a selected 10-20 kHz setting to alter the 3-4 kHz region. Representable high-frequency choices retain their existing response. This also keeps low-rate presets from becoming unexpectedly dark or resonant. No parameter, preset, Q-Link mapping or latency change.
