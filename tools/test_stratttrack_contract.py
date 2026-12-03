@@ -1284,7 +1284,7 @@ print("StrattTrack requested end-to-end DSP signal order checks OK")
 assert "kImagerHighWidth, kStereoDoubler, kCount" in src
 assert 'addParam(mpc::boolParam("stereo_doubler","Stereo Doubler",false));' in src
 assert ui["pages"][1]["name"]=="Imager"
-assert [x["param"] for x in ui["pages"][1]["controls"] if isinstance(x,dict)]==["Bass Mono","Correlation","Mono Compatibility","Mono Threshold","Stereo Doubler","Rotation","Width","Low Width","Mid Width","High Width","Center","Depth"]
+assert [x["param"] for x in ui["pages"][1]["controls"] if isinstance(x,dict)]==["Rotation","Bass Mono","Correlation","Mono Compatibility","Mono Threshold","Width","Stereo Doubler","Low Width","Mid Width","High Width","Center","Depth"]
 assert 'const bool monoInputBus=ctx.numInputs<2 || ctx.inputs==nullptr || ctx.inputs[1]==nullptr;' in src
 assert 'const float r=monoInputBus?l:' in src
 assert 'channelBalance>0.98f && fullBandRho>0.999f' in src
