@@ -4,6 +4,7 @@
 // to the audible bass band. Coefficients are prepared off the audio thread.
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
