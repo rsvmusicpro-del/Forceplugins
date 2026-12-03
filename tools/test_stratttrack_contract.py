@@ -949,11 +949,16 @@ dynamics_page=next(page for page in ui["pages"] if page["name"]=="Dynamics")
 assert [x["param"] for x in dynamics_page["controls"] if isinstance(x,dict)]==["Gate Thresh","Gate Range","Gate Attack","Gate Hold","Gate Release","Comp Thresh","Comp Ratio","Comp Attack","Comp Release","Comp GR","Comp Makeup"]
 assert 'mpc::floatParam("comp_gr","Comp GR",0,132,0,"dB",1)' in src
 assert "compGr.automatable = false;" in src
-assert "compGrOut_.store(0.0f,std::memory_order_relaxed);" in src
-assert "const float compReductionDb = -20.0f*std::log10(finiteClamp(compGain_,1.0e-7f,1.0f,1.0f));" in src
-assert src.index("compGain_=targetComp;") < src.index("compGrOut_.store(compReductionDb,std::memory_order_relaxed);")
-assert src.index("compGrOut_.store(compReductionDb,std::memory_order_relaxed);") > src.index("if(ctx.numOutputs==1)")
-assert "std::atomic<float> compGrOut_{0.0f};" in src
+assert "compGainOut_.store(1.0f,std::memory_order_relaxed);" in src
+assert "const float gain=finiteClamp(compGainOut_.load(std::memory_order_relaxed),1.0e-7f,1.0f,1.0f);" in src
+assert "const float reading=finiteClamp(-20.0f*std::log10(gain),0.0f,kCompGainDbMax,0.0f);" in src
+assert src.index("compGain_=targetComp;") < src.index("compGainOut_.store(compGain_,std::memory_order_relaxed);")
+assert src.index("compGainOut_.store(compGain_,std::memory_order_relaxed);") > src.index("if(ctx.numOutputs==1)")
+assert "std::atomic<float> compGainOut_{1.0f};" in src
+process_start=src.index("void process(mpc::ProcessContext& ctx)")
+process_end=src.index("\\nprivate:",process_start)
+process_body=src[process_start:process_end]
+assert "std::log10" not in process_body and "std::pow" not in process_body
 assert "std::atomic<bool> stopMeter_{false};" in src
 assert "std::thread meterThread_;" in src
 assert "startMeterThread();" in src
