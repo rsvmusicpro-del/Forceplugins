@@ -447,7 +447,7 @@ assert "compRatio_.snap(finiteClamp(get(kCompRatio)" in src
 assert "const float filterSmooth=1.0f-std::exp(-static_cast<float>(blockFrames)/(0.010f*" in src
 assert "float detector_=0.0f, gateDetector_=0.0f, gateGain_=1.0f, compGain_=1.0f;" in src  # independent linked envelopes
 assert "const float gateDetectCoef=gateInstantPower>gateDetector_?gateDetectAtk:gateDetectRel;" in src
-assert "gateDetector_=flushDenormal(gateDetectCoef*gateDetector_+" in src
+assert "gateDetector_=stratt::dsp::flushDenormal(gateDetectCoef*gateDetector_+" in src
 assert "const float gateInstantPower=std::fmax(gateL*gateL,gateR*gateR);" in src
 assert "const float gateThresholdPower=gateThreshold*gateThreshold;" in src
 assert "const float gateClosePower=gateThresholdPower*db(-6.0f);" in src
@@ -1196,7 +1196,7 @@ assert src.index("correlationSafety*monoStageGain*safeWidth") < mono_lock
 post_eq=src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x);")
 peak=src.index("const float peak=std::fmax(std::fabs(*samples[0]),std::fabs(*samples[1]));")
 comp_env=src.index("detector_=envCoef*detector_+(1.0f-envCoef)*peak;")
-gate_env=src.index("gateDetector_=flushDenormal(gateDetectCoef*gateDetector_+")
+gate_env=src.index("gateDetector_=stratt::dsp::flushDenormal(gateDetectCoef*gateDetector_+")
 assert post_eq < peak < comp_env < gate_env
 assert "const float peak=std::fmax(std::fabs(xL),std::fabs(xR));" not in src
 # A downstream detector must see level changes introduced by the EQ: a -12 dB
