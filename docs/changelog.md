@@ -1,7 +1,7 @@
 ## StrattTrack 1.9.55 — selectable peak / RMS compressor detection
 
 - Add a Dynamics-page Peak/RMS selector, retaining Peak as the default for backward-compatible sessions.
-- Add a parallel stereo-linked power envelope and smoothed detector selection; RMS compares the square root of averaged max-channel power against the existing amplitude threshold.
+- Add a parallel stereo-linked 10 ms power average and a separate user-timed attack/release envelope; RMS compares the square root of averaged max-channel power against the existing amplitude threshold.
 - Bound samples before squaring and flush denormal power state. Hard-panned signals retain threshold calibration.
 - Append one parameter; preserve prior parameter identities/order and the MPC Sample Knob FX mapping.
 
