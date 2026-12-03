@@ -1,3 +1,12 @@
+## StrattTrack 1.9.37 - near-Nyquist low-pass transparency
+
+- Prevented the standard LP and Cleansweep LP from silently clamping above-limit corners down to 0.45 times Fs, which darkened the default 22 kHz setting at 44.1/48 kHz.
+- Added transparent bypass at/above 0.49 times Fs while preserving active Butterworth corners below that limit and leaving HP behavior unchanged.
+- Clear recursive state on bypass transitions to prevent stale filter memory from leaking back into the signal.
+- Added exact-bypass and representable 22 kHz corner regressions for the standard LP and Cleansweep orders 1-6.
+- Corrected the Imager audio-simulation model to match the production covariance ceiling for nonzero sub-floor Side energy.
+- Bump plugin and host-reported version to 1.9.37.
+
 ## StrattTrack 1.9.36 — Input DC conditioning
 
 - Added independent 2 Hz DC blockers before Preamp on both input channels.
