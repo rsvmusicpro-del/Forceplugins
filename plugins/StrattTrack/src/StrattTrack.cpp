@@ -977,9 +977,15 @@ public:
             const float residualSide=shapedSide-lowSide;
             const float midSide=sideMidpass_.run(residualSide);
             const float highSide=residualSide-midSide;
-            const float safeLowWidth=(lowWidth<=1.0f||widthPowerL_<=1.0e-9f||widthPowerR_<=1.0e-9f)?std::fmin(lowWidth,1.0f):stratt::dsp::monoSafeWidthGain(lowWidth,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f);
-            const float safeMidWidth=(midWidth<=1.0f||widthPowerL_<=1.0e-9f||widthPowerR_<=1.0e-9f)?std::fmin(midWidth,1.0f):stratt::dsp::monoSafeWidthGain(midWidth,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f);
-            const float safeHighWidth=(highWidth<=1.0f||widthPowerL_<=1.0e-9f||widthPowerR_<=1.0e-9f)?std::fmin(highWidth,1.0f):stratt::dsp::monoSafeWidthGain(highWidth,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f);
+            // All three bands share the same covariance ceiling. Compute its
+            // square root once, then clamp each requested width independently.
+            // This preserves the per-sample safety response while removing two
+            // redundant double-precision square roots from the audio hot path.
+            const float safeBandMaximum=(widthPowerL_<=1.0e-9f||widthPowerR_<=1.0e-9f)
+                ?1.0f:stratt::dsp::monoSafeWidthGain(2.0f,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f);
+            const float safeLowWidth=std::fmin(lowWidth,safeBandMaximum);
+            const float safeMidWidth=std::fmin(midWidth,safeBandMaximum);
+            const float safeHighWidth=std::fmin(highWidth,safeBandMaximum);
             const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;
             const float safetyMid=imageMid*centerGain;
             const float neutralSide=shapedSide*depthGain;
@@ -1164,7 +1170,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1946;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1948;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
