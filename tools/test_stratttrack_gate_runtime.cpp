@@ -189,7 +189,7 @@ void checkSerialCompression()
     const double fullRms = fullLevel.gated;
     if (!(zeroRms < dryRms * 0.60 && std::isfinite(zeroRms) &&
           std::fabs(zeroRms-fullRms) < dryRms*1.0e-5)) {
-        std::fprintf(stderr, "serial compressor / inert legacy mix mismatch: dry %.4f mix-0 %.4f mix-100 %.4f\\n",
+        std::fprintf(stderr, "serial compressor / inert legacy mix mismatch: dry %.4f mix-0 %.4f mix-100 %.4f\n",
                      dryRms, zeroRms, fullRms);
         std::exit(1);
     }
