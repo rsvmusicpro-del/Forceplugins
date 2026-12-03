@@ -273,7 +273,7 @@ int main()
     // returns the original Mid at unity for every supported sample rate.
     const double rates[]={8000.0,44100.0,48000.0,96000.0,192000.0,384000.0};
     for(double sr:rates) {
-        StereoDoubler doubler;
+        stratt::dsp::StereoDoubler doubler;
         doubler.prepare(sr);
         const int frames=static_cast<int>(sr*0.5);
         double inputPower=0.0,sidePower=0.0,leftPower=0.0,rightPower=0.0,cross=0.0,monoPower=0.0;
@@ -283,8 +283,8 @@ int main()
             const float mid=(static_cast<float>(noise)/2147483648.0f-1.0f)*0.25f;
             const float side=doubler.process(mid);
             float left=0.0f,right=0.0f;
-            decodeMidSide(mid,side,left,right);
-            const float folded=monoFoldDown(left,right);
+            stratt::dsp::decodeMidSide(mid,side,left,right);
+            const float folded=stratt::dsp::monoFoldDown(left,right);
             assert(std::isfinite(side)&&std::isfinite(left)&&std::isfinite(right));
             assert(std::fabs(folded-mid)<2.0e-7f);
             inputPower+=static_cast<double>(mid)*mid;
@@ -305,7 +305,7 @@ int main()
 
     // At 40 Hz the generated Side remains strongly attenuated.
     {
-        StereoDoubler doubler;
+        stratt::dsp::StereoDoubler doubler;
         doubler.prepare(44100.0);
         double inputPower=0.0,sidePower=0.0;
         for(int i=0;i<44100;++i) {
@@ -320,8 +320,8 @@ int main()
     for(int i=-1000;i<=1000;++i) {
         const float mid=static_cast<float>(i)*0.001f;
         float left=0.0f,right=0.0f;
-        decodeMidSide(mid,0.0f,left,right);
-        assert(left==mid&&right==mid&&monoFoldDown(left,right)==mid);
+        stratt::dsp::decodeMidSide(mid,0.0f,left,right);
+        assert(left==mid&&right==mid&&stratt::dsp::monoFoldDown(left,right)==mid);
     }
 
     std::puts("StrattTrack mono compatibility DSP checks OK");
