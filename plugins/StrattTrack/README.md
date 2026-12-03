@@ -1,3 +1,7 @@
+## StrattTrack 1.9.36 — transparent input DC conditioning
+
+The Input page now removes subsonic DC offset with a 2 Hz first-order blocker before Preamp, polarity and Console7. This prevents converter/input DC from being amplified and driven into the nonlinear console stage. The blocker is per-channel, double-precision internally, sample-rate aware, denormal-safe and transparent within 0.1 dB at 20 Hz. No new parameter, latency, preset change or host mapping is introduced.
+
 ## StrattTrack 1.9.35 — near-mono covariance-safe Width expansion
 
 The Width ceiling now bounds every nonzero Side-energy window, including Side power below the detector floor. Previously, a near-mono but still active signal could take the low-Side early return and allow a 200% expansion to turn a small positive covariance negative. Exact zero Side remains safe at any Width; truly silent stereo windows retain their existing neutral behavior. The change adds no DSP work, parameters, latency, preset/state changes or Q-Link changes. A numerical regression checks the sub-floor Side case against the covariance inequality.
