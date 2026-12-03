@@ -3,14 +3,16 @@
 
 This is an SDK-package integrity gate, not the Open-MPC catalog validator.
 It checks archive safety, checksums, manifest paths, required UI/install files,
-and the ARM ELF class/machine of both shipped device binaries.
+and the ARM ELF class/machine plus GLIBC symbol-version ceilings of both device binaries.
 """
 import hashlib
 import json
 import os
-import re
+import struct
 import sys
 import zipfile
+
+from validate import Elf, ElfError, version_tuple
 
 
 def fail(message):
@@ -23,12 +25,23 @@ def elf_arch(data, bits, machine):
             int.from_bytes(data[18:20], "little") == machine)
 
 
-def elf_glibc_max(data):
-    versions = [
-        (int(match.group(1)), int(match.group(2)), int(match.group(3) or 0))
-        for match in re.finditer(rb"GLIBC_(\d+)\.(\d+)(?:\.(\d+))?", data)
-    ]
+def max_glibc_version(names):
+    versions = []
+    for name in names:
+        if not name.startswith("GLIBC_"):
+            continue
+        parsed = version_tuple(name[len("GLIBC_"):], 3)
+        if parsed:
+            versions.append(parsed + (0,) * (3 - len(parsed)))
     return max(versions) if versions else None
+
+
+def elf_glibc_max(data):
+    try:
+        names = Elf(data).required_versions()
+    except (ElfError, struct.error) as error:
+        fail("cannot parse ELF symbol-version requirements: %s" % error)
+    return max_glibc_version(names)
 
 
 def version_text(version):
@@ -36,9 +49,9 @@ def version_text(version):
 
 
 def main(project):
-    if (elf_glibc_max(b"GLIBC_2.17 GLIBC_2.32") != (2, 32, 0) or
-            elf_glibc_max(b"GLIBC_2.39.1") != (2, 39, 1) or
-            elf_glibc_max(b"no version tags") is not None):
+    if (max_glibc_version(["GLIBC_2.17", "GLIBC_2.32"]) != (2, 32, 0) or
+            max_glibc_version(["GLIBC_2.39.1"]) != (2, 39, 1) or
+            max_glibc_version(["GLIBC_PRIVATE", "not-a-version"]) is not None):
         fail("GLIBC version parser regression")
 
     manifest_path = os.path.join(project, "plugin.json")
