@@ -73,6 +73,27 @@ class BuildError(Exception):
     pass
 
 
+def resolve_build_output_path(root, relative):
+    """Resolve a manifest binary path without allowing writes outside the output folder."""
+    if not isinstance(relative, str) or not relative or "\\x00" in relative:
+        raise BuildError("plugin.json binary path must be a non-empty relative path")
+    portable = relative.replace("\\\\", "/")
+    if portable.startswith("/") or re.match(r"^[A-Za-z]:", portable):
+        raise BuildError("plugin.json binary path must be relative to the output folder: %r" % relative)
+    if ".." in portable.split("/"):
+        raise BuildError("plugin.json binary path must not contain '..': %r" % relative)
+
+    root_real = os.path.realpath(root)
+    target = os.path.realpath(os.path.join(root_real, portable.replace("/", os.sep)))
+    try:
+        inside = os.path.commonpath((root_real, target)) == root_real
+    except ValueError:
+        inside = False
+    if not inside:
+        raise BuildError("plugin.json binary path escapes the output folder: %r" % relative)
+    return target
+
+
 VERBOSE = False
 WARNINGS = []
 
@@ -854,7 +875,7 @@ def main(argv=None):
             if not isinstance(rel, str) or not rel.strip():
                 rel = "VST/" + slug + suffix
                 warn("plugin.json has no \"%s\"; using \"%s\" (add it to plugin.json so the MPC finds the library)" % (key, rel))
-            output = os.path.normpath(os.path.join(out_dir, rel.replace("/", os.sep)))
+            output = resolve_build_output_path(out_dir, rel)
             builder.build_arm(target, output)
 
         if not arm_targets:
