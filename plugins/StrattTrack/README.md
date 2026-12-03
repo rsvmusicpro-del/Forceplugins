@@ -420,4 +420,4 @@ The optional Sampler Taste control adds a restrained vintage sampler-converter c
 
 ### Tape verification
 
-The deterministic regression is `tools/test_stratttrack_tape.cpp`. It checks exact 0% bypass, level-dependent saturation, magnetic-memory history and reset, non-finite input recovery, and finite output from 8 kHz through 192 kHz. The project CI runs it with C++11, optimization and warnings-as-errors before the SDK's native/ARM32/ARM64 build and host-simulator checks.
+The deterministic regression is `tools/test_stratttrack_tape.cpp`. It checks exact 0% bypass, level-dependent saturation, magnetic-memory history and reset, non-finite input recovery, and finite output from 8 kHz through 192 kHz. The project CI runs it with C++11, optimization and warnings-as-errors before the SDK's native/ARM32/ARM64 build, UI generation, host-simulator matrix and package validation.
