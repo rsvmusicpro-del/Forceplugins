@@ -94,6 +94,19 @@ int main()
         }
     }
 
+    // Above the 0.49 Fs LP design margin, bypass instead of lowering the corner.
+    {
+        TwoPoleButterworth topEnd(TwoPoleButterworth::Mode::Lowpass);
+        topEnd.setCutoff(44100.0, 22000.0f);
+        for (int i = 0; i < 2048; ++i) {
+            const float x = static_cast<float>(0.7 * std::sin(0.31 * i));
+            if (check(topEnd.process(x) == x, "Near-Nyquist LP should bypass transparently", 44100.0, 22000.0)) return 19;
+        }
+        const double activeCorner = response(TwoPoleButterworth::Mode::Lowpass, 48000.0, 22000.0, 22000.0);
+        if (check(std::fabs(activeCorner - 0.70710678) < 0.02,
+                  "Representable 22 kHz LP corner mismatch", 48000.0, 22000.0)) return 20;
+    }
+
     TwoPoleButterworth recovery(TwoPoleButterworth::Mode::Lowpass);
     recovery.setCutoff(44100.0, 1000.0f);
     if (check(recovery.process(std::numeric_limits<float>::quiet_NaN()) == 0.0f,
