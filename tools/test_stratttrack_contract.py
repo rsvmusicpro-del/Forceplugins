@@ -124,8 +124,8 @@ assert "0.055*d*base*base" in circuit
 assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.53"
-assert "x.version=1953;" in src, "Host PluginInfo version must match manifest 1.9.53"
+assert manifest["version"]=="1.9.54"
+assert "x.version=1954;" in src, "Host PluginInfo version must match manifest 1.9.54"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -148,7 +148,7 @@ expected_page_controls = {
     "Filters": ["HP Freq", "LP Freq", "CS HP On", "CS HP Freq", "CS HP Ord", "CS LP On", "CS LP Freq", "CS LP Ord"],
     "Pultec EQ": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
     "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp GR", "Comp Makeup"],
-    "Colour": ["Drive", "Warmth", "Clarity", "Circuit Mix", "Velvet", "Sampler Taste", "Tape"],
+    "Colour": ["Drive", "Warmth", "Clarity", "Circuit Mix", "Velvet", "Sampler Taste", "Tape", "Drive Model", "Drive Bass", "Sampler Model"],
     "Output": ["Out Pan", "Output"],
 }
 for page in ui["pages"]:
@@ -157,7 +157,7 @@ for page in ui["pages"]:
         assert visible == expected_page_controls[page["name"]], (page["name"], visible)
 assert ui["qlinkGroups"] == "rows"
 # Sparse pages are deliberately distributed over the full four-row surface; active controls are centered within each Q-Link row group.
-expected_rows={"Input":[4,3,0,0],"Imager":[4,4,4,0],"Filters":[4,4,0,0],"Pultec EQ":[4,4,0,0],"Graphic EQ":[4,4,4,4],"Dynamics":[4,1,4,2],"Colour":[4,3,0,0],"Output":[2,0,0,0]}
+expected_rows={"Input":[4,3,0,0],"Imager":[4,4,4,0],"Filters":[4,4,0,0],"Pultec EQ":[4,4,0,0],"Graphic EQ":[4,4,4,4],"Dynamics":[4,1,4,2],"Colour":[4,3,3,0],"Output":[2,0,0,0]}
 for page in ui["pages"]:
     assert len(page["controls"])==16, (page["name"],len(page["controls"]))
     if page["name"] in expected_rows:
@@ -230,13 +230,13 @@ assert "z1=z2=0.0f;" in src and "active=false;" in src and "active=true;" in src
 assert "if(!active) return std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1953;" in src
+assert "x.version=1954;" in src
 assert len(ui["pages"])==8  # eight functional pages requested
 output_page=next(p for p in ui["pages"] if p["name"]=="Output")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
 assert all(sum(1 for page in ui["pages"] for control in page["controls"] if isinstance(control,dict) and control.get("param")==name)==1 for name in ("Output","Out Pan","Comp GR","Gate Hold"))
 assert not any(isinstance(control,dict) and control.get("param")=="Fader" for page in ui["pages"] for control in page["controls"])
-assert len(re.findall(r"addParam\(",src))==71
+assert len(re.findall(r"addParam\(",src))==74
 parameter_ids=[]
 for line in src.splitlines():
     if "addParam(compGr)" in line:
@@ -316,7 +316,10 @@ assert parameter_ids==[
     "imager_mid_width",
     "imager_high_width",
     "stereo_doubler",
-    "tape"
+    "tape",
+    "drive_model",
+    "drive_bass_protect",
+    "sampler_model"
 ], "Parameter IDs/order are a serialized host-state contract"
 programs=re.findall(r'addProgram\("([^"]+)",\s*\{([^}]*)\}\)',src)
 assert programs and all(len(values.split(","))==len(parameter_ids) for _,values in programs), "Preset values must match the parameter count"
@@ -327,11 +330,11 @@ assert [(x["parameter"],x["label"]) for x in manifest["shiftKnobs"]]==[(1,"Pream
 assert "console.process(" in src and "kConsoleFader" in src
 assert "kDenormalFloor = 1.0e-30" in (root.parents[1]/"framework"/"dsp"/"airwindows_console7.h").read_text()
 assert '#include "circuit_adaa.h"' in src and "CircuitAdaa circuit;" in src
-assert "ch_[ch].circuit.process(clean,drive)" in src
+assert "tone.circuit.process(driveInput,drive,driveModel)" in src
 assert "simpsonVariable" in (root.parents[1]/"tools"/"test_stratttrack_circuit_adaa.cpp").read_text()
-assert "if(mix>0.0f && drive>0.0f)" in src and "else ch_[ch].circuit.reset();" in src
-assert "ch_[ch].samplerTaste.process(*samples[ch],samplerTaste)" in src
-assert src.index("ch_[ch].samplerTaste.process(*samples[ch],samplerTaste)") < src.index("tubeStage(*samples[ch]")
+assert "if(mix>0.0f && drive>0.0f)" in src and "else tone.circuit.reset();" in src
+assert "ch_[ch].samplerTaste.process(*samples[ch],samplerTaste,samplerModel)" in src
+assert src.index("ch_[ch].samplerTaste.process(*samples[ch],samplerTaste,samplerModel)") < src.index("tubeStage(*samples[ch]")
 assert src.index("ch_[ch].samplerTaste.process(*samples[ch],samplerTaste)") < src.index("ch_[ch].tape.process(*samples[ch],tapeAmount)") < src.index("tubeStage(*samples[ch]")
 tape_header=(root/"src"/"tape_colour.h").read_text()
 assert '#include "tape_colour.h"' in src and "stratt::dsp::TapeColour tape;" in src
@@ -342,7 +345,7 @@ assert 'addParam(mpc::floatParam("tape","Tape",0,100,0,"%",2))' in src
 assert "softSaturate(float x)" in tape_header and "magnetisation_ * (0.10f * amount)" in tape_header
 assert "hfState_ = flushDenormal(hfState_ + hfAlpha_ * (shaped - hfState_))" in tape_header
 assert "headState_ = flushDenormal(headState_ + headAlpha_ * (input - headState_))" in tape_header
-assert src.index("float driven=clean;") < src.index("if(mix>0.0f && drive>0.0f)") < src.index("ch_[ch].circuit.process(clean,drive)") < src.index("float cleanTone=clean;") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("float driveTone=driven;") < src.index("driveTone=tone.driveToneWarmthLow.run(driveTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
+assert src.index("float driven=clean;") < src.index("if(mix>0.0f && drive>0.0f)") < src.index("tone.circuit.process(driveInput,drive,driveModel)") < src.index("float cleanTone=clean;") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("float driveTone=driven;") < src.index("driveTone=tone.driveToneWarmthLow.run(driveTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert any(control.get("param")=="Console Fader" for page in ui["pages"] for control in page["controls"] if isinstance(control,dict))
 assert "stratt::dsp::InputDcBlocker inputDc;" in src
 assert "c.inputDc.prepare(sr_,2.0)" in src
@@ -539,7 +542,7 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192200.0):
         assert 0.0 < alpha < 1.0
         assert cutoff < 0.5 * sample_rate
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
-assert "x.version=1953;" in src
+assert "x.version=1954;" in src
 assert "stratt::dsp::TubeColour tubeColour;" in src and "tubeColour.reset();" in src
 assert "const float linearReference=hasPreviousTubeInput?0.5f*(x+previous/tubeDrive):x;" in src
 assert "Circuit Mix -> fixed ADAA valve stage -> output balance" not in src
@@ -836,7 +839,7 @@ for sr in (44100,48000,96000):
     for _ in range(round(0.001*sr)):
         gain += alpha*(-1.0-gain)
     assert abs(gain-(-1.0+2.0*math.exp(-1.0)))<0.002
-assert "x.version=1953;" in src
+assert "x.version=1954;" in src
 assert "phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));" in src
 assert "phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);" in src
 assert "phaseWait_[channel]>=phaseWaitLimit_" in src
@@ -1058,7 +1061,7 @@ assert "all %d automatable parameters restored from the chunk" in host_sim
 # Warmth / Clarity: parameter identity, placement, smoothing and response design.
 assert 'addParam(mpc::floatParam("tone_warmth","Warmth",0,100,0,"%",2))' in src
 assert 'addParam(mpc::floatParam("tone_clarity","Clarity",0,100,0,"%",2))' in src
-assert "kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kTape, kCount" in src
+assert "kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCount" in src
 assert "toneWarmth_.snap(finiteClamp(get(kToneWarmth),0,100,0)*0.01f)" in src
 assert "toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f)" in src
 assert "toneWarmth_.next(" in src and "toneClarity_.next(" in src and "velvetColor_.next(" in src
@@ -1071,8 +1074,8 @@ assert "cleanTone=tone.toneClarityLow.run(cleanTone);" in src and "driveTone=ton
 assert "Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_,tape_;" in src
 assert src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert src.index("ch_[c].toneWarmthLow.shelf") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)")
-assert all(len(values.split(","))==71 for _,values in programs)
-assert "x.version=1953;" in src
+assert all(len(values.split(","))==74 for _,values in programs)
+assert "x.version=1954;" in src
 assert "At 0% both paths are exactly neutral" in readme
 # Independent centre-gain targets for the RBJ peaking sections.
 for amount in (0.0,0.25,0.5,1.0):
@@ -1326,14 +1329,34 @@ assert "residualLowpass_+lowpassAlpha*(dc-residualLowpass_)" in velvet_header
 assert "return std::isfinite(output)?output:input;" in velvet_header
 assert "return x+(velvetLowpass-x)*(0.48f*amount);" not in src
 assert "velvetCircuit.process(x,0.28f*amount)" not in src
-assert manifest["version"]=="1.9.53"
-assert "x.version=1953;" in src
+assert manifest["version"]=="1.9.54"
+assert "x.version=1954;" in src
 for sample_rate in (44100.0,48000.0,96000.0,192000.0):
     cutoff=min(13500.0,0.45*sample_rate)
     d=1.0-math.cos(2.0*math.pi*cutoff/sample_rate)
     alpha=math.sqrt(d*d+2.0*d)-d
     magnitude=alpha/math.sqrt(alpha*alpha+2.0*(1.0-alpha)*d)
     assert abs(magnitude-1.0/math.sqrt(2.0))<1.0e-12
+
+# Drive: model curves, smoothed profile selection, low-band protection and sampler voicing.
+assert 'addParam(mpc::choiceParam("drive_model","Drive Model",{"Console","Tube","Klon","Mid OD","RAT","Fuzz"},0))' in src
+assert 'addParam(mpc::floatParam("drive_bass_protect","Drive Bass",0,100,0,"%",2))' in src
+assert 'addParam(mpc::choiceParam("sampler_model","Sampler Model",{"Classic","MPC60","SP1200","S950"},0))' in src
+assert "driveModel_.next(" in src and "driveBassProtect_.next(" in src
+assert "tone.driveBassLowState= stratt::dsp::flushDenormal" not in src
+assert "tone.driveBassLowState=stratt::dsp::flushDenormal" in src
+assert "const float protectedLow=tone.driveBassLowState*driveBassProtect;" in src
+assert "const float driveInput=clean-protectedLow;" in src
+assert "driven=tone.circuit.process(driveInput,drive,driveModel)+protectedLow;" in src
+assert "driveBassAlpha_=onePoleLowpassAlpha(sr_,140.0f);" in src
+assert "samplerTaste.process(*samples[ch],samplerTaste,samplerModel)" in src
+assert "const double curvature[6]" in (root/"src"/"circuit_adaa.h").read_text()
+assert "previousModel_" in (root/"src"/"circuit_adaa.h").read_text()
+sampler_profiles=(root/"src"/"sampler_taste.h").read_text()
+assert "SvfCoefficients svf_[4][101]" in sampler_profiles
+assert "bitReduction[4]={4,2,4,3}" in sampler_profiles
+
+print("StrattTrack Drive circuit profiles, bass protection and sampler voicing contracts OK")
 print("StrattTrack Velvet residual-only transfer and exact top-shading corner checks OK")
 
 
