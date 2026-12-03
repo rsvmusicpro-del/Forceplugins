@@ -43,7 +43,7 @@ public:
                 if (index<0) index+=kTaps;
                 decimated+=inputHistory_[index]*decimator_[i];
             }
-            const int pcm=static_cast<int>(std::floor(decimated*32767.0f+(decimated>=0.0f?0.5f:-0.5f)));
+            const int pcm=static_cast<int>(std::floor(decimated*32767.0f+0.5f));
             const int16_t decoded=decodeIma(encodeIma(clamp16(pcm)));
             pushLowRate(static_cast<float>(decoded)*(1.0f/32768.0f));
         }
@@ -59,7 +59,7 @@ public:
         // Historical PCM word length follows the knob (12-bit down to 8-bit).
         const int bits=12-(4*intensity)/100;
         const float scale=static_cast<float>(1u<<(bits-1));
-        const float pcm=std::floor(reconstructed*scale+(reconstructed>=0.0f?0.5f:-0.5f))/scale;
+        const float pcm=std::floor(reconstructed*scale+0.5f)/scale;
         const SvfCoefficients& c=svf_[intensity];
         const float v3=pcm-ic2_;
         const float v1=c.a1*ic1_+c.a2*v3;
