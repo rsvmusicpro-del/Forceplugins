@@ -117,15 +117,15 @@ assert "complete nonlinear path is parallel-blended, so 0% is true clean bypass"
 assert manifest["uid"]=="S4X3" and manifest["numInputs"]==2 and manifest["numOutputs"]==2
 assert len(manifest["knobs"])==3 and len(manifest["shiftKnobs"])==3
 assert all(0<=x["parameter"]<41 for x in manifest["knobs"]+manifest["shiftKnobs"])
-assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","EQ1","EQ2","Dynamics","Coloration","Output"]
+assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","EQ1","EQ2","Dynamics","Colour","Output"]
 # Keep every requested page's visible parameter order aligned with the signal-flow design.
 expected_page_controls = {
-    "Input": ["Preamp", "Phase L", "Phase R", "Invert L-R", "Console Fader"],
+    "Input": ["Preamp", "Console Fader", "Phase L", "Phase R", "Invert L-R"],
     "Imager": ["Pan L", "Pan R", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold", "Width"],
     "Filters": ["HP Freq", "LP Freq", "CS HP On", "CS HP Freq", "CS HP Ord", "CS LP On", "CS LP Freq", "CS LP Ord"],
     "EQ1": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
     "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp Mix", "Comp GR", "Comp Makeup"],
-    "Coloration": ["Drive", "Warmth", "Clarity", "Circuit Mix", "Velvet"],
+    "Colour": ["Drive", "Warmth", "Clarity", "Circuit Mix", "Velvet"],
     "Output": ["Out Pan", "Output"],
 }
 for page in ui["pages"]:
@@ -134,7 +134,7 @@ for page in ui["pages"]:
         assert visible == expected_page_controls[page["name"]], (page["name"], visible)
 assert ui["qlinkGroups"] == "rows"
 # Sparse pages are deliberately distributed over the full four-row surface; active controls are centered within each Q-Link row group.
-expected_rows={"Input":[1,2,1,1],"Imager":[2,2,2,1],"Filters":[2,3,3,0],"EQ1":[2,2,2,2],"EQ2":[4,4,4,4],"Dynamics":[4,1,4,3],"Coloration":[4,1,0,0],"Output":[0,2,0,0]}
+expected_rows={"Input":[4,1,0,0],"Imager":[4,3,0,0],"Filters":[4,4,0,0],"EQ1":[4,4,0,0],"EQ2":[4,4,4,4],"Dynamics":[4,1,4,3],"Colour":[4,1,0,0],"Output":[2,0,0,0]}
 for page in ui["pages"]:
     assert len(page["controls"])==16, (page["name"],len(page["controls"]))
     if page["name"] in expected_rows:
