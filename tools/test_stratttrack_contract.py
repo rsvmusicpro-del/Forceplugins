@@ -685,6 +685,7 @@ assert not any(token in src for token in ("s.lf.run","s.lm.run","s.hm.run","s.hf
 input_page=next(p for p in ui["pages"] if p["name"]=="Input")
 assert ui["qlinkGroups"]=="rows"
 assert [x["param"] for x in input_page["controls"] if isinstance(x,dict)]==["Preamp","Phase L","Phase R","Invert L-R","Pan L","Pan R","Console Fader"]
+assert next(x["param"] for x in reversed(input_page["controls"]) if isinstance(x,dict))=="Console Fader"
 assert not any(isinstance(x,dict) and x.get("param")=="Input" for x in input_page["controls"])
 assert "kInvertLR, kWidth, kCorrelation, kBassMono," in src and "kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,\n    kMonoCompatibility, kMonoThreshold," in src and "kGraphicEq01" in src and "kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kCount" in src
 assert 'addParam(mpc::boolParam("invert_lr","Invert L-R",false))' in src
