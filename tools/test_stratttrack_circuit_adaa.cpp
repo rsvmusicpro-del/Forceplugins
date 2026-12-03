@@ -118,6 +118,14 @@ int main(){
         const double expected=simpsonProfile(std::min(p,x),std::max(p,x),d,model);
         if(std::fabs(actual-expected)>2.0e-5) return 14;
         if(stratt::dsp::CircuitAdaa::staticTransfer(0.7,0.0,model)!=0.7) return 15;
+        double inputPower=0.0,outputPower=0.0;
+        for(int n=0;n<8192;++n){
+            const double sample=0.5*std::sin(2.0*3.14159265358979323846*997.0*n/48000.0);
+            const double shaped=stratt::dsp::CircuitAdaa::staticTransfer(sample,1.0,model);
+            inputPower+=sample*sample; outputPower+=shaped*shaped;
+        }
+        const double rmsRatio=std::sqrt(outputPower/inputPower);
+        if(!std::isfinite(rmsRatio)||rmsRatio<0.45||rmsRatio>0.95) return 17;
     }
     // Changing Drive model and amount is integrated across the parameter trajectory.
     {
