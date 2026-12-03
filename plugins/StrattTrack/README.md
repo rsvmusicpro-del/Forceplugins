@@ -1,3 +1,10 @@
+## StrattTrack 1.9.51 — magnetic Tape coloration
+
+- Add a continuously variable Tape control on the Colour page, immediately after Sampler Taste and before the existing Valve stage.
+- Model tape-style soft-knee compression/saturation with a unity-slope rational transfer, bounded magnetic-memory feedback, high-frequency head-loss shading and a restrained low-frequency head bump.
+- Keep the new parameter appended after all existing parameters so prior automation, saved projects and parameter indices remain stable. The Tape stage is zero-default and state-reset safe.
+- DSP is original MIT-licensed code; it does not copy proprietary UAD or Airwindows implementations.
+
 ## StrattTrack 1.9.50 — EQ cleanup and host automation
 
 - Remove the obsolete four-band EQ parameters and the unused `input` / `comp_mix` slots entirely.
