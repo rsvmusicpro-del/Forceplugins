@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include <cmath>
 #include <limits>
+#include "dsp/biquad.h"
 // Small, allocation-free M/S compatibility primitives shared with unit tests.
 #pragma once
 
@@ -165,6 +166,48 @@ inline void applyMonoSideGain(float& left, float& right, float sideGain)
     left = static_cast<float>(std::fmax(-maxFloat, std::fmin(maxFloat, outL)));
     right = static_cast<float>(std::fmax(-maxFloat, std::fmin(maxFloat, outR)));
 }
+
+
+ // Mono-to-stereo decorrelator. The generated Side is always encoded as
+ // L = Mid + Side, R = Mid - Side, so the immediate mono fold-down is Mid.
+ // Parallel all-pass differences spread the effect across several bands;
+ // the Side high-pass keeps low frequencies centred.
+ class StereoDoubler
+ {
+ public:
+     void prepare(double sampleRate)
+     {
+         const double sr=std::isfinite(sampleRate)&&sampleRate>=8000.0?sampleRate:44100.0;
+         allpass_[0].setCoeffs(mpc::dsp::BiquadCoeffs::allpass(sr,240.0f,0.7071f));
+         allpass_[1].setCoeffs(mpc::dsp::BiquadCoeffs::allpass(sr,1100.0f,0.7071f));
+         allpass_[2].setCoeffs(mpc::dsp::BiquadCoeffs::allpass(sr,4300.0f,0.7071f));
+         sideHighpass_.setCoeffs(mpc::dsp::BiquadCoeffs::highpass(sr,140.0f,0.7071f));
+         reset();
+     }
+
+     void reset()
+     {
+         for(int i=0;i<3;++i) allpass_[i].reset();
+         sideHighpass_.reset();
+     }
+
+     // Fixed-cost, allocation-free sample processing. Coefficients are only
+     // designed in prepare(); malformed input cannot poison recursive state.
+     float process(float mid)
+     {
+         if(!std::isfinite(mid)) mid=0.0f;
+         const float d0=allpass_[0].process(mid);
+         const float d1=allpass_[1].process(mid);
+         const float d2=allpass_[2].process(mid);
+         const float difference=((mid-d0)+(mid-d1)+(mid-d2))*(1.0f/3.0f);
+         const float side=sideHighpass_.process(0.60f*difference);
+         return std::isfinite(side)?side:0.0f;
+     }
+
+ private:
+     mpc::dsp::Biquad allpass_[3];
+     mpc::dsp::Biquad sideHighpass_;
+ };
 
 } // namespace dsp
 } // namespace stratt

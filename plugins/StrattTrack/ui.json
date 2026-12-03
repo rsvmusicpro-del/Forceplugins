@@ -51,6 +51,10 @@
       "name": "Imager",
       "controls": [
         {
+          "param": "Stereo Doubler",
+          "widget": "switch"
+        },
+        {
           "param": "Pan L",
           "widget": "knob",
           "polarity": "bipolar"
@@ -98,17 +102,16 @@
           "param": "Correlation",
           "widget": "knob"
         },
+        "empty",
         {
           "param": "Mono Compatibility",
           "widget": "knob",
           "overlay": "menu"
         },
-        "empty",
         {
           "param": "Mono Threshold",
           "widget": "knob"
         },
-        "empty",
         "empty"
       ],
       "background": "Fond.png"

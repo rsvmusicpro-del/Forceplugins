@@ -96,7 +96,7 @@ jobs:
           /tmp/test_stratttrack_summing
       - name: Verify StrattTrack mono compatibility M/S transfer
         run: |
-          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iplugins/StrattTrack/src tools/test_stratttrack_mono_compatibility.cpp -o /tmp/test_stratttrack_mono_compatibility
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_mono_compatibility.cpp -o /tmp/test_stratttrack_mono_compatibility
           /tmp/test_stratttrack_mono_compatibility
       - name: Verify live compressor gain-reduction telemetry
         run: |

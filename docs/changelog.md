@@ -1,3 +1,7 @@
+## StrattTrack 1.9.45 — mono-compatible stereo doubler
+
+Add a one-switch mono-to-stereo doubler at the beginning of the Imager stage. One-channel host buses are centred; stereo buses are processed only when the full-band detector identifies balanced dual-mono material. A parallel three-band all-pass decorrelator creates a high-passed Side signal, encoded as Mid ± Side so the immediate mono fold-down preserves the original Mid at unity gain. Engage/release is smoothed, the stage adds no latency, and existing stereo programme remains unchanged by the doubler. No historical parameter IDs/order, UID, presets or MPC Sample knob mappings change; the new boolean is appended and defaults OFF.
+
 ## StrattTrack 1.9.44 — compressor precision and Gain Reduction range
 
 - Replace ratio-dependent curve reconstruction in the 64-frame audio control loop with ratio-independent soft-knee reduction and 0.05 dB gain lookup tables built once during plugin construction; move the GR logarithm to the 30 Hz meter worker.
