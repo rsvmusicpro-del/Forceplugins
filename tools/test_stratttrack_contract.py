@@ -557,7 +557,7 @@ precision_ids = [
     "gate_thresh", "gate_range", "gate_attack", "gate_release", "comp_thresh", "comp_ratio",
     "comp_attack", "comp_release", "comp_makeup", "drive", "circuit_mix",
     "pt_lf_boost", "pt_lf_atten", "pt_hf_boost", "pt_bandwidth", "pt_hf_atten",
-    "tone_warmth", "tone_clarity", "gate_hold", "comp_mix", "velvet_color",
+    "tone_warmth", "tone_clarity", "gate_hold", "velvet_color",
 ]
 for param_id in precision_ids:
     pattern = r'addParam\(mpc::floatParam\("' + re.escape(param_id) + r'"[^\n]*,2\)\);'
