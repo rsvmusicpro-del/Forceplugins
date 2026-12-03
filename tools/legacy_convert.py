@@ -188,8 +188,13 @@ def read_legacy(folder):
 
 
 def copy_missing(src, dst):
-    """Copy a legacy plugin folder into dst, leaving files that are already there and the installer's own files."""
+    """Copy package resources without following symbolic links outside the source tree."""
+    src_real = os.path.realpath(src)
     for dirpath, dirnames, filenames in os.walk(src):
+        for dirname in dirnames:
+            candidate = os.path.join(dirpath, dirname)
+            if os.path.islink(candidate):
+                raise ConvertError("legacy package contains a symbolic-link directory (%s)" % candidate)
         dirnames[:] = sorted(d for d in dirnames if d != "__MACOSX" and not d.startswith("._"))
         out = os.path.join(dst, os.path.relpath(dirpath, src))
         os.makedirs(out, exist_ok=True)
@@ -198,9 +203,19 @@ def copy_missing(src, dst):
                 continue
             if dirpath == src and fn in LEGACY_ONLY:
                 continue
+            source = os.path.join(dirpath, fn)
+            if os.path.islink(source):
+                raise ConvertError("legacy package contains a symbolic-link file (%s)" % source)
+            source_real = os.path.realpath(source)
+            try:
+                inside = os.path.commonpath((src_real, source_real)) == src_real
+            except ValueError:
+                inside = False
+            if not inside:
+                raise ConvertError("legacy package resource escapes its source folder (%s)" % source)
             target = os.path.join(out, fn)
             if not os.path.exists(target):
-                shutil.copy2(os.path.join(dirpath, fn), target)
+                shutil.copy2(source_real, target)
 
 
 def pad_version(v):
