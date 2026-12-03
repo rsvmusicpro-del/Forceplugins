@@ -292,6 +292,7 @@ assert "std::sqrt(std::sqrt(normalizedOver))*static_cast<float>(kCompCurveInterv
 assert "float compReductionCurveDb_[kCompCurveIntervals+1]{};" in src
 assert "float compGainDbTable_[kCompGainDbIntervals+1]{};" in src
 assert "buildCompressorTables();" in src
+assert src.index("buildCompressorTables();") < src.index("void prepare")
 assert "compRatioCached_" not in src
 assert "constexpr float kneeDb=6.0f;" in src
 assert "gateGain_=gateGainStep(gateGain_,gateTarget,gateAtk,gateRel);" in src
