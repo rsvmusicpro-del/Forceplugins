@@ -552,6 +552,7 @@ console_fader=next(x for x in ui["pages"][0]["controls"] if isinstance(x,dict) a
 assert console_fader["widget"]=="fader" and console_fader["polarity"]=="unipolar" and console_fader["overlay"]=="knob"
 assert 'mpc::floatParam("console_fader","Console Fader",0,1,0.772f,"",4)' in src
 # General continuous controls retain two-decimal value text.
+# The legacy comp_mix slot is intentionally non-automatable and parsed separately.
 precision_ids = [
     "output", "preamp", "lf_gain", "lm_gain", "hm_gain", "hf_gain",
     "gate_thresh", "gate_range", "gate_attack", "gate_release", "comp_thresh", "comp_ratio",
