@@ -117,8 +117,8 @@ assert "0.055*d*base*base" in circuit
 assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.43"
-assert "x.version=1943;" in src, "Host PluginInfo version must match manifest 1.9.43"
+assert manifest["version"]=="1.9.44"
+assert "x.version=1944;" in src, "Host PluginInfo version must match manifest 1.9.44"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -223,7 +223,7 @@ assert "z1=z2=0.0f;" in src and "active=false;" in src and "active=true;" in src
 assert "if(!active) return std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1943;" in src
+assert "x.version=1944;" in src
 assert len(ui["pages"])==8  # eight functional pages requested
 output_page=next(p for p in ui["pages"] if p["name"]=="Output")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Output","Out Pan"]
@@ -284,12 +284,16 @@ assert "get(kLegacyInputSlot)" not in src
 for stage in ["hp.process","lp.process","graphic[band].run","gateGain_","compGain_","circuit.process(","MPC_PLUGIN_ENTRY"]:
     assert stage in src, stage
 assert src.index("x=s.hp.process") < src.index("s.csHp.process") < src.index("s.csLp.process") < src.index("s.ptLowBoostState+=") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("float driven=clean;")
-assert "compressorGainFromRatio(over,ratio)" in src and "compCurve_[curveIndex]" in src
+assert "compressorReductionDbFromOver(over)" in src and "compReductionCurveDb_[curveIndex]" in src
 assert "constexpr float kCompCurveMinOver=0.5f;" in src
 assert "constexpr float kCompCurveMaxOver=8388608.0f;" in src
 assert "constexpr int kCompCurveIntervals=1024;" in src
 assert "std::sqrt(std::sqrt(normalizedOver))*static_cast<float>(kCompCurveIntervals)" in src
-assert "float compCurve_[1025]{};" in src
+assert "float compReductionCurveDb_[kCompCurveIntervals+1]{};" in src
+assert "float compGainDbTable_[kCompGainDbIntervals+1]{};" in src
+assert "buildCompressorTables();" in src
+assert src.index("buildCompressorTables();") < src.index("void prepare")
+assert "compRatioCached_" not in src
 assert "constexpr float kneeDb=6.0f;" in src
 assert "gateGain_=gateGainStep(gateGain_,gateTarget,gateAtk,gateRel);" in src
 assert "gateHoldRemaining_=gateHoldSamples;" in src
@@ -463,7 +467,7 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192200.0):
         assert 0.0 < alpha < 1.0
         assert cutoff < 0.5 * sample_rate
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
-assert "x.version=1943;" in src
+assert "x.version=1944;" in src
 assert "stratt::dsp::TubeColour tubeColour;" in src and "tubeColour.reset();" in src
 assert "const float linearReference=hasPreviousTubeInput?0.5f*(x+previous/tubeDrive):x;" in src
 assert "Circuit Mix -> fixed ADAA valve stage -> output balance" not in src
@@ -761,7 +765,7 @@ for sr in (44100,48000,96000):
     for _ in range(round(0.001*sr)):
         gain += alpha*(-1.0-gain)
     assert abs(gain-(-1.0+2.0*math.exp(-1.0)))<0.002
-assert "x.version=1943;" in src
+assert "x.version=1944;" in src
 assert "phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));" in src
 assert "phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);" in src
 assert "phaseWait_[channel]>=phaseWaitLimit_" in src
@@ -943,13 +947,18 @@ for left,right in ((1.0,-1.0),(0.25,-0.75),(-0.3,0.8)):
 # Compressor gain-reduction telemetry is appended, non-automatable and visible in DYNAMICS.
 dynamics_page=next(page for page in ui["pages"] if page["name"]=="Dynamics")
 assert [x["param"] for x in dynamics_page["controls"] if isinstance(x,dict)]==["Gate Thresh","Gate Range","Gate Attack","Gate Hold","Gate Release","Comp Thresh","Comp Ratio","Comp Attack","Comp Release","Comp GR","Comp Makeup"]
-assert 'mpc::floatParam("comp_gr","Comp GR",0,60,0,"dB",1)' in src
+assert 'mpc::floatParam("comp_gr","Comp GR",0,132,0,"dB",1)' in src
 assert "compGr.automatable = false;" in src
-assert "compGrOut_.store(0.0f,std::memory_order_relaxed);" in src
-assert "const float compReductionDb = -20.0f*std::log10(finiteClamp(compGain_,1.0e-3f,1.0f,1.0f));" in src
-assert src.index("compGain_=targetComp;") < src.index("compGrOut_.store(compReductionDb,std::memory_order_relaxed);")
-assert src.index("compGrOut_.store(compReductionDb,std::memory_order_relaxed);") > src.index("if(ctx.numOutputs==1)")
-assert "std::atomic<float> compGrOut_{0.0f};" in src
+assert "compGainOut_.store(1.0f,std::memory_order_relaxed);" in src
+assert "const float gain=finiteClamp(compGainOut_.load(std::memory_order_relaxed),1.0e-7f,1.0f,1.0f);" in src
+assert "const float reading=finiteClamp(-20.0f*std::log10(gain),0.0f,kCompGainDbMax,0.0f);" in src
+assert src.index("compGain_=targetComp;") < src.index("compGainOut_.store(compGain_,std::memory_order_relaxed);")
+assert src.index("compGainOut_.store(compGain_,std::memory_order_relaxed);") > src.index("if(ctx.numOutputs==1)")
+assert "std::atomic<float> compGainOut_{1.0f};" in src
+process_start=src.index("void process(mpc::ProcessContext& ctx)")
+process_end=src.index("\nprivate:",process_start)
+process_body=src[process_start:process_end]
+assert "std::log10" not in process_body and "std::pow" not in process_body
 assert "std::atomic<bool> stopMeter_{false};" in src
 assert "std::thread meterThread_;" in src
 assert "startMeterThread();" in src
@@ -959,12 +968,12 @@ assert src.count("set(kCompGR,")==1
 assert "get(kCompGR)" not in src
 assert "std::this_thread" not in src
 # Positive display magnitude: unity gain is 0 dB GR; a 0.5 gain is 6.0206 dB GR.
-for gain,expected in ((1.0,0.0),(0.5,20.0*math.log10(2.0)),(0.25,20.0*math.log10(4.0)),(0.001,60.0)):
-    displayed=min(60.0,max(0.0,-20.0*math.log10(gain)))
+for gain,expected in ((1.0,0.0),(0.5,20.0*math.log10(2.0)),(0.25,20.0*math.log10(4.0)),(0.001,60.0),(1.0e-6,120.0)):
+    displayed=min(132.0,max(0.0,-20.0*math.log10(gain)))
     assert abs(displayed-expected)<1.0e-10
 
 assert "bool formatValue(int index,float plainValue,std::string& out) override" in src
-assert 'std::snprintf(buffer,sizeof(buffer),"%.1f dB",finiteClamp(plainValue,0.0f,60.0f,0.0f));' in src
+assert 'std::snprintf(buffer,sizeof(buffer),"%.1f dB",finiteClamp(plainValue,0.0f,kCompGainDbMax,0.0f));' in src
 
 assert "bool  transient = false;" in framework
 assert "const float savedPlain = pr.transient ? pr.def : get(i);" in framework
@@ -992,7 +1001,7 @@ assert "Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_;" in src
 assert src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert src.index("ch_[c].toneWarmthLow.shelf") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)")
 assert all(len(values.split(","))==81 for _,values in programs)
-assert "x.version=1943;" in src
+assert "x.version=1944;" in src
 assert "At 0% both paths are exactly neutral" in readme
 # Independent centre-gain targets for the RBJ peaking sections.
 for amount in (0.0,0.25,0.5,1.0):
@@ -1224,8 +1233,8 @@ assert "residualLowpass_+lowpassAlpha*(dc-residualLowpass_)" in velvet_header
 assert "return std::isfinite(output)?output:input;" in velvet_header
 assert "return x+(velvetLowpass-x)*(0.48f*amount);" not in src
 assert "velvetCircuit.process(x,0.28f*amount)" not in src
-assert manifest["version"]=="1.9.43"
-assert "x.version=1943;" in src
+assert manifest["version"]=="1.9.44"
+assert "x.version=1944;" in src
 for sample_rate in (44100.0,48000.0,96000.0,192000.0):
     cutoff=min(13500.0,0.45*sample_rate)
     d=1.0-math.cos(2.0*math.pi*cutoff/sample_rate)

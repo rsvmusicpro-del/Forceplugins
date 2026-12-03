@@ -419,7 +419,24 @@ inline float coeff(float ms,float sr) {
     ms=finiteClamp(ms,0.1f,2000.0f,10.0f);
     return std::exp(-1.0f/(0.001f*ms*sr));
 }
-// Fixed 6 dB soft knee, calculated only when rebuilding the gain-reduction LUT.
+// Ratio-independent compressor tables are prepared before audio starts.
+constexpr float kCompCurveMinOver=0.5f;
+constexpr float kCompCurveMaxOver=8388608.0f;
+constexpr int kCompCurveIntervals=1024;
+constexpr float kCompGainDbStep=0.05f;
+constexpr float kCompGainDbMax=132.0f;
+constexpr int kCompGainDbIntervals=2640;
+inline float compressorReductionDbFromOver(float linearOver) {
+    const float over=finiteClamp(linearOver,0.0f,1.0e12f,0.0f);
+    const float overDb=20.0f*std::log10(std::fmax(over,1.0e-12f));
+    if(overDb>=3.0f) return overDb;
+    if(overDb>-3.0f) {
+        const float kneePosition=overDb+3.0f;
+        return kneePosition*kneePosition/12.0f;
+    }
+    return 0.0f;
+}
+// Reference transfer retained for regression checks; process() uses prepared tables.
 inline float compressorGainFromRatio(float linearOver,float ratio) {
     const float over=finiteClamp(linearOver,0.0f,1.0e12f,0.0f);
     ratio=finiteClamp(ratio,1.0f,20.0f,1.0f);
@@ -529,7 +546,7 @@ public:
         addParam(mpc::floatParam("eq_12500","6.3 kHz",-12,12,0,"dB",2));
         addParam(mpc::floatParam("eq_20000","8 kHz",-12,12,0,"dB",2));
         // Non-automatable host telemetry: positive dB magnitude of compressor gain reduction.
-        mpc::Param compGr = mpc::floatParam("comp_gr","Comp GR",0,60,0,"dB",1);
+        mpc::Param compGr = mpc::floatParam("comp_gr","Comp GR",0,132,0,"dB",1);
         compGr.automatable = false;
         compGr.transient = true;
         addParam(compGr);
@@ -555,12 +572,14 @@ public:
         addParam(mpc::floatParam("imager_high_width","High Width",0,200,100,"%",1));
         addProgram("Clean", {0, 0, 0, 0, 0, -100, 100, 20, 22000, 100, 0, 400, 0, 1, 2500, 0, 1, 12000, 0, -80, 60, 1, 120, 0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100, 0, 0, 0, 0, 100, 100, 100});
         addProgram("Vocal", {0, 0, 0, 0, 0, -100, 100, 80, 18000, 120, 1, 350, -2, 1.2f, 3200, 2, 1.1f, 12000, 1, -45, 35, 1, 100, -18, 3, 8, 90, 2, 12, 25, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100, 0, 0, 0, 0, 0, 100, 100, 100});
+        // Lookup data is immutable and built before the host can start process().
+        buildCompressorTables();
     }
     // Host-facing text formatter; called by the UI, not the real-time audio callback.
     bool formatValue(int index,float plainValue,std::string& out) override {
         if(index!=kCompGR) return false;
         char buffer[24];
-        std::snprintf(buffer,sizeof(buffer),"%.1f dB",finiteClamp(plainValue,0.0f,60.0f,0.0f));
+        std::snprintf(buffer,sizeof(buffer),"%.1f dB",finiteClamp(plainValue,0.0f,kCompGainDbMax,0.0f));
         out=buffer;
         return true;
     }
@@ -584,8 +603,8 @@ public:
     }
     void reset() override {
         for(auto &c:ch_) c.reset();
-        detector_=gateDetector_=0.0f; gateGain_=compGain_=1.0f; gateOpen_=true; gateHoldRemaining_=0; compRatioCached_=-1.0f;
-        compGrOut_.store(0.0f,std::memory_order_relaxed);
+        detector_=gateDetector_=0.0f; gateGain_=compGain_=1.0f; gateOpen_=true; gateHoldRemaining_=0;
+        compGainOut_.store(1.0f,std::memory_order_relaxed);
         // Host state can be restored before prepare/reset. Never seed a smoother
         // with NaN/Inf: one invalid initial value would otherwise poison it forever.
         output_.snap(db(finiteClamp(get(kOutput),-24,24,0)));
@@ -717,18 +736,6 @@ public:
             const float ratio=compRatio_.next(finiteClamp(get(kCompRatio),1,20,2),filterSmooth);
             const float makeup=db(compMakeupDb_.next(finiteClamp(get(kCompMakeup),0,24,0),filterSmooth));
             const float drive=drive_.next(finiteClamp(get(kDrive)*0.01f,0,1,0),filterSmooth);
-            constexpr float kCompCurveMinOver=0.5f;
-            constexpr float kCompCurveMaxOver=8388608.0f;
-            constexpr int kCompCurveIntervals=1024;
-            if(ratio!=compRatioCached_) {
-                for(int i=0;i<=kCompCurveIntervals;++i) {
-                    const float position=static_cast<float>(i)*(1.0f/static_cast<float>(kCompCurveIntervals));
-                    const float position2=position*position;
-                    const float over=kCompCurveMinOver+(kCompCurveMaxOver-kCompCurveMinOver)*position2*position2;
-                    compCurve_[i]=compressorGainFromRatio(over,ratio);
-                }
-                compRatioCached_=ratio;
-            }
             const float ptLfF=smoothLog(ptLowFreq_.v,ptLowFrequency(getInt(kPtLowFreq)),filterSmooth); ptLowFreq_.snap(ptLfF);
             const float ptLfBoost=ptLowBoost_.next(finiteClamp(get(kPtLowBoost),0,13.5f,0),filterSmooth);
             const float ptLfAtten=ptLowAtten_.next(finiteClamp(get(kPtLowAtten),0,17.5f,0),filterSmooth);
@@ -976,7 +983,16 @@ public:
             const float curvePos=std::sqrt(std::sqrt(normalizedOver))*static_cast<float>(kCompCurveIntervals);
             const int curveIndex=static_cast<int>(curvePos);
             const float curveFrac=curvePos-static_cast<float>(curveIndex);
-            const float targetComp=compCurve_[curveIndex]+(compCurve_[curveIndex<kCompCurveIntervals?curveIndex+1:kCompCurveIntervals]-compCurve_[curveIndex])*curveFrac;
+            const float baseReductionDb=compReductionCurveDb_[curveIndex]+
+                (compReductionCurveDb_[curveIndex<kCompCurveIntervals?curveIndex+1:kCompCurveIntervals]-
+                 compReductionCurveDb_[curveIndex])*curveFrac;
+            const float reductionDb=finiteClamp(baseReductionDb*(1.0f-1.0f/ratio),0.0f,kCompGainDbMax,0.0f);
+            const float gainPosition=reductionDb*(1.0f/kCompGainDbStep);
+            const int gainIndex=mpc::clamp(static_cast<int>(gainPosition),0,kCompGainDbIntervals);
+            const float gainFraction=gainPosition-static_cast<float>(gainIndex);
+            const float targetComp=compGainDbTable_[gainIndex]+
+                (compGainDbTable_[gainIndex<kCompGainDbIntervals?gainIndex+1:kCompGainDbIntervals]-
+                 compGainDbTable_[gainIndex])*gainFraction;
             // The compressor envelope already supplies the specified attack/release.
             // Applying a second identical smoother to gain would double its timing.
             compGain_=targetComp;
@@ -1052,13 +1068,24 @@ public:
             }
             // Publish once per 64-frame UI refresh, never inside the per-sample loop.
             // This is compressor-only reduction; gate attenuation and makeup are excluded.
-            const float compReductionDb = -20.0f*std::log10(finiteClamp(compGain_,1.0e-3f,1.0f,1.0f));
-            // The audio thread publishes only an atomic snapshot. Host callbacks
-            // and parameter/UI notifications are handled by the 30 Hz worker.
-            compGrOut_.store(compReductionDb,std::memory_order_relaxed);
+            // Publish linear compressor gain only; all logarithms and host/UI
+            // notifications run on the 30 Hz worker, never on the audio thread.
+            compGainOut_.store(compGain_,std::memory_order_relaxed);
         }
     }
 private:
+    void buildCompressorTables() {
+        // prepare() runs before audio starts. The transfer no longer depends
+        // on ratio, so ratio automation performs no table rebuild or pow/log work.
+        for(int i=0;i<=kCompCurveIntervals;++i) {
+            const float position=static_cast<float>(i)*(1.0f/static_cast<float>(kCompCurveIntervals));
+            const float position2=position*position;
+            const float over=kCompCurveMinOver+(kCompCurveMaxOver-kCompCurveMinOver)*position2*position2;
+            compReductionCurveDb_[i]=compressorReductionDbFromOver(over);
+        }
+        for(int i=0;i<=kCompGainDbIntervals;++i)
+            compGainDbTable_[i]=db(-static_cast<float>(i)*kCompGainDbStep);
+    }
     void startMeterThread() {
         if(meterThread_.joinable()) return;
         stopMeter_.store(false,std::memory_order_release);
@@ -1077,8 +1104,9 @@ private:
                 return stopMeter_.load(std::memory_order_acquire);
             });
             if(stopMeter_.load(std::memory_order_acquire)) break;
-            const float reading=finiteClamp(compGrOut_.load(std::memory_order_relaxed),0.0f,60.0f,0.0f);
-            const int tenths=mpc::clamp(static_cast<int>(std::lround(reading*10.0f)),0,600);
+            const float gain=finiteClamp(compGainOut_.load(std::memory_order_relaxed),1.0e-7f,1.0f,1.0f);
+            const float reading=finiteClamp(-20.0f*std::log10(gain),0.0f,kCompGainDbMax,0.0f);
+            const int tenths=mpc::clamp(static_cast<int>(std::lround(reading*10.0f)),0,1320);
             if(tenths==lastTenths) continue;
             lastTenths=tenths;
             lock.unlock();
@@ -1089,7 +1117,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1943;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1944;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
@@ -1126,7 +1154,7 @@ private:
         return x*phaseGain_[channel];
     }
     Channel ch_[2]; float sr_=44100;
-    std::atomic<float> compGrOut_{0.0f};
+    std::atomic<float> compGainOut_{1.0f};
     std::atomic<bool> stopMeter_{false};
     std::mutex meterMutex_;
     std::condition_variable meterWake_;
@@ -1159,8 +1187,8 @@ private:
     float detector_=0.0f, gateDetector_=0.0f, gateGain_=1.0f, compGain_=1.0f;
     int gateHoldRemaining_=0;
     bool gateOpen_=true;
-    float compCurve_[1025]{};
-    float compRatioCached_=-1.0f;
+    float compReductionCurveDb_[kCompCurveIntervals+1]{};
+    float compGainDbTable_[kCompGainDbIntervals+1]{};
     float valveDcCoef_=0.999572f;
     float tubeHfAlpha_=0.923f;
     float velvetHfAlpha_=0.85f;

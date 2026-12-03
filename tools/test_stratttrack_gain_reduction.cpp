@@ -215,6 +215,135 @@ void checkDynamicsTransferQuality()
        std::fabs(closing-std::exp(-1.0f))>0.003f) std::exit(1);
 }
 
+struct CompressorRms {
+    double leftDbfs;
+    double rightDbfs;
+    float gainReductionDb;
+};
+
+CompressorRms measureCompressorRms(float leftAmplitude,float rightAmplitude,
+                                   float thresholdDb,float ratio)
+{
+    StrattTrack plugin;
+    plugin.set(kOutput,0.0f);
+    plugin.set(kPreamp,0.0f);
+    plugin.set(kGateThresh,-80.0f);
+    plugin.set(kCompThresh,thresholdDb);
+    plugin.set(kCompRatio,ratio);
+    plugin.set(kCompAttack,0.1f);
+    plugin.set(kCompRelease,100.0f);
+    plugin.set(kCompMakeup,0.0f);
+    plugin.set(kDrive,0.0f);
+    plugin.set(kCircuitMix,0.0f);
+    plugin.prepare(48000.0,128);
+
+    constexpr int blockFrames=128;
+    constexpr int totalFrames=48000;
+    constexpr int measureStart=24000;
+    constexpr double twoPi=6.28318530717958647692;
+    float inL[blockFrames],inR[blockFrames],outL[blockFrames],outR[blockFrames];
+    const float* inputs[2]={inL,inR};
+    float* outputs[2]={outL,outR};
+    double phase=0.0,sumL=0.0,sumR=0.0;
+    int measured=0;
+    for(int offset=0;offset<totalFrames;offset+=blockFrames) {
+        for(int i=0;i<blockFrames;++i) {
+            const float sine=static_cast<float>(std::sin(phase));
+            inL[i]=leftAmplitude*sine;
+            inR[i]=rightAmplitude*sine;
+            phase+=twoPi*997.0/48000.0;
+            if(phase>=twoPi) phase-=twoPi;
+        }
+        mpc::ProcessContext context;
+        context.inputs=inputs; context.outputs=outputs;
+        context.numInputs=2; context.numOutputs=2;
+        context.numFrames=blockFrames; context.sampleRate=48000.0;
+        plugin.process(context);
+        for(int i=0;i<blockFrames;++i) {
+            if(!std::isfinite(outL[i])||!std::isfinite(outR[i])) {
+                std::fprintf(stderr,"compressor audio response became non-finite\n");
+                std::exit(1);
+            }
+            if(offset+i>=measureStart) {
+                sumL+=static_cast<double>(outL[i])*outL[i];
+                sumR+=static_cast<double>(outR[i])*outR[i];
+                ++measured;
+            }
+        }
+    }
+    // The host-facing meter is refreshed asynchronously at 30 Hz.
+    std::this_thread::sleep_for(std::chrono::milliseconds(45));
+    return {
+        10.0*std::log10(sumL/static_cast<double>(measured)),
+        10.0*std::log10(sumR/static_cast<double>(measured)),
+        plugin.get(kCompGR)
+    };
+}
+
+double expectedSoftKneeReductionDb(double amplitude,float thresholdDb,float ratio)
+{
+    const double threshold=std::pow(10.0,static_cast<double>(thresholdDb)/20.0);
+    const double overDb=20.0*std::log10(static_cast<double>(amplitude)/threshold);
+    const double slope=1.0-1.0/static_cast<double>(ratio);
+    if(overDb>=3.0) return slope*overDb;
+    if(overDb>-3.0) {
+        const double kneePosition=overDb+3.0;
+        return slope*kneePosition*kneePosition/12.0;
+    }
+    return 0.0;
+}
+
+void checkCompressorAudioAccuracy()
+{
+    const float threshold=-24.0f;
+    const CompressorRms belowUnity=measureCompressorRms(0.0316228f,0.0316228f,threshold,1.0f);
+    const CompressorRms belowCompressed=measureCompressorRms(0.0316228f,0.0316228f,threshold,4.0f);
+    if(!nearDb(belowUnity.leftDbfs-belowCompressed.leftDbfs,0.0,0.12)) {
+        std::fprintf(stderr,"compressor must remain transparent below the soft knee: %.3f dB\n",
+                     belowUnity.leftDbfs-belowCompressed.leftDbfs);
+        std::exit(1);
+    }
+
+    const float atThreshold=static_cast<float>(std::pow(10.0,static_cast<double>(threshold)/20.0));
+    const CompressorRms kneeUnity=measureCompressorRms(atThreshold,atThreshold,threshold,1.0f);
+    const CompressorRms kneeCompressed=measureCompressorRms(atThreshold,atThreshold,threshold,4.0f);
+    const double kneeMeasured=kneeUnity.leftDbfs-kneeCompressed.leftDbfs;
+    const double kneeExpected=expectedSoftKneeReductionDb(atThreshold,threshold,4.0f);
+    if(!nearDb(kneeMeasured,kneeExpected,0.18)) {
+        std::fprintf(stderr,"compressor soft-knee output mismatch: expected %.3f dB, got %.3f dB\n",
+                     kneeExpected,kneeMeasured);
+        std::exit(1);
+    }
+
+    const float aboveKnee=0.2f;
+    const CompressorRms aboveUnity=measureCompressorRms(aboveKnee,aboveKnee,threshold,1.0f);
+    const CompressorRms aboveCompressed=measureCompressorRms(aboveKnee,aboveKnee,threshold,4.0f);
+    const double aboveMeasured=aboveUnity.leftDbfs-aboveCompressed.leftDbfs;
+    const double aboveExpected=expectedSoftKneeReductionDb(aboveKnee,threshold,4.0f);
+    // The raw test amplitude is upstream of the console/input gain stages,
+    // so the ideal transfer prediction has a small signal-path tolerance.
+    if(!nearDb(aboveMeasured,aboveExpected,0.40)) {
+        std::fprintf(stderr,"compressor steady-state ratio mismatch: expected %.3f dB, got %.3f dB\n",
+                     aboveExpected,aboveMeasured);
+        std::exit(1);
+    }
+    if(!nearDb(aboveMeasured,aboveCompressed.gainReductionDb,0.12)) {
+        std::fprintf(stderr,"Comp GR does not match the measured audio gain change: audio %.3f dB, meter %.3f dB\n",
+                     aboveMeasured,aboveCompressed.gainReductionDb);
+        std::exit(1);
+    }
+
+    const CompressorRms stereoUnity=measureCompressorRms(0.8f,0.1f,threshold,1.0f);
+    const CompressorRms stereoCompressed=measureCompressorRms(0.8f,0.1f,threshold,4.0f);
+    const double leftReduction=stereoUnity.leftDbfs-stereoCompressed.leftDbfs;
+    const double rightReduction=stereoUnity.rightDbfs-stereoCompressed.rightDbfs;
+    if(!nearDb(leftReduction,rightReduction,0.12)) {
+        std::fprintf(stderr,"compressor stereo link mismatch: L %.3f dB, R %.3f dB\n",
+                     leftReduction,rightReduction);
+        std::exit(1);
+    }
+}
+
 void checkToneReset()
 {
     StrattTrack plugin;
@@ -704,6 +833,7 @@ void checkStereoControlIntegration()
 
 int main()
 {
+    checkCompressorAudioAccuracy();
     // RBJ Pultec/shelf designs must retain stable, accurate responses at the
     // supported sample-rate boundaries, including controls close to Nyquist.
     for(double sr : {8000.0,44100.0,48000.0,96000.0,192000.0,384000.0}) {
@@ -815,7 +945,7 @@ int main()
     plugin.host_=&telemetryHostCallback;
     plugin.prepare(48000.0, kFrames);
     const mpc::Param& compGrParam=plugin.param(kCompGR);
-    if (plugin.numParams() != 81 || compGrParam.automatable || !compGrParam.transient) {
+    if (plugin.numParams() != 81 || compGrParam.automatable || !compGrParam.transient || compGrParam.max != 132.0f) {
         std::fprintf(stderr, "Comp GR telemetry contract: params=%d index=%d automatable=%d transient=%d\n", plugin.numParams(), kCompGR, compGrParam.automatable?1:0, compGrParam.transient?1:0);
         return 1;
     }
@@ -860,6 +990,26 @@ int main()
         std::fprintf(stderr, "Comp GR display must include dB units: %s\n", display.c_str());
         return 1;
     }
+
+    // Exercise the upper meter range with real post-EQ programme level. The
+    // old 60 dB clamp concealed valid reductions above the former readout limit.
+    plugin.set(kCompThresh,-40.0f);
+    plugin.set(kCompRatio,20.0f);
+    plugin.set(kPreamp,18.0f);
+    plugin.set(kGraphicEq01+5,12.0f);
+    plugin.set(kGraphicEq01+6,12.0f);
+    plugin.set(kGraphicEq01+7,12.0f);
+    render(plugin,0.8f,400,phase);
+    if(!waitForTelemetry(plugin,132.0f,60.1f)) {
+        std::fprintf(stderr,"Comp GR telemetry clipped at the old 60 dB ceiling: %.3f dB\n",plugin.get(kCompGR));
+        return 1;
+    }
+    const std::string highDisplay=plugin.displayText(kCompGR);
+    if(highDisplay.find("dB")==std::string::npos) {
+        std::fprintf(stderr,"high Comp GR readout lost its dB unit: %s\n",highDisplay.c_str());
+        return 1;
+    }
+
     render(plugin, 0.0f, 500, phase);
     if (!waitForTelemetry(plugin,0.2f,0.0f)) {
         std::fprintf(stderr, "compressor release telemetry did not return to zero\n");
