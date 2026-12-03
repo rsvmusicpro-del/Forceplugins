@@ -948,6 +948,9 @@ public:
             // Correlation safety -> Mono Compatibility -> Width on the live Side.
             const float imageMid=0.5f*(xL+xR);
             const float imageSide=0.5f*(xL-xR);
+            // Do not spend four biquad sections when the switch is off or
+            // the input is stereo. Reset once on re-engage after the release tail.
+            if(doublerTarget>0.0f && monoDoublerMix_.v<=1.0e-4f) stereoDoubler_.reset();
             const float doublerCoefficient=doublerTarget>monoDoublerMix_.v?doublerEngage:doublerRelease;
             const float doublerMix=monoDoublerMix_.next(doublerTarget,doublerCoefficient);
             // The added Side is antisymmetric by construction. It bypasses the
@@ -958,7 +961,8 @@ public:
             // Off remains untouched; the general Correlation control stays separate.
             const float monoStageGain=stratt::dsp::monoCompatibilityStageGain(
                 monoMode,monoSafety);
-            const float generatedDoublerSide=stereoDoubler_.process(imageMid)*doublerMix;
+            const float generatedDoublerSide=(doublerTarget>0.0f || doublerMix>1.0e-4f)
+                ? stereoDoubler_.process(imageMid)*doublerMix : 0.0f;
             const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth;
             // Exact residual reconstruction splits Side into LOW (<250 Hz), MID (250 Hz–2.5 kHz) and HIGH (>2.5 kHz); unity gains sum back to the original Side with no crossover gap.
             const float lowSide=sideLowpass_.run(shapedSide);
