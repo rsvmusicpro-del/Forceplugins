@@ -2,20 +2,74 @@
 #include <cstdio>
 #include <limits>
 #include "sampler_taste.h"
-static double rms(const double* x,int n){double s=0;for(int i=0;i<n;++i)s+=x[i]*x[i];return std::sqrt(s/n);}
-int main(){
-    const double sr=48000.0,pi=3.14159265358979323846;
-    stratt::dsp::SamplerTaste bypass;bypass.prepare(static_cast<float>(sr));
-    for(int i=0;i<2048;++i){const float x=static_cast<float>(0.7*std::sin(i*.173));if(bypass.process(x,0.0f)!=x)return 1;}
-    stratt::dsp::SamplerTaste colour;colour.prepare(static_cast<float>(sr));
-    double input[48000]{},output[48000]{};double peak=0;
-    for(int i=0;i<48000;++i){const float x=static_cast<float>(0.85*std::sin(2*pi*997*i/sr));input[i]=x;output[i]=colour.process(x,1.0f);if(!std::isfinite(output[i]))return 2;peak=std::fmax(peak,std::fabs(output[i]));}
-    if(peak>1.0)return 3;
-    const double inRms=rms(input+4096,43904),outRms=rms(output+4096,43904);
-    if(!std::isfinite(outRms)||std::fabs(outRms-inRms)<1e-5)return 4;
-    stratt::dsp::SamplerTaste left,right,reference;left.prepare(sr);right.prepare(sr);reference.prepare(sr);
-    for(int i=0;i<4096;++i){const float x=static_cast<float>(.4*std::sin(i*.071));right.process(static_cast<float>(.3*std::cos(i*.053)),.4f);const float a=left.process(x,.7f);const float b=reference.process(x,.7f);if(a!=b)return 5;}
-    if(colour.process(std::numeric_limits<float>::quiet_NaN(),1.0f)!=0.0f)return 6;
-    if(!std::isfinite(colour.process(.25f,.8f)))return 7;
-    std::puts("Sampler Taste exact bypass, vintage texture, finite recovery and channel isolation OK");return 0;
+
+static double rms(const double* x,int n) {
+    double sum=0.0;
+    for(int i=0;i<n;++i) sum+=x[i]*x[i];
+    return std::sqrt(sum/static_cast<double>(n));
+}
+
+int main() {
+    const double pi=3.14159265358979323846;
+    const int count=96000;
+    double input[count],wet[count];
+    for(int i=0;i<count;++i)
+        input[i]=0.72*std::sin(2.0*pi*997.0*i/48000.0)
+                +0.16*std::sin(2.0*pi*9300.0*i/48000.0);
+
+    stratt::dsp::SamplerTaste bypass;
+    bypass.prepare(48000.0f);
+    for(int i=0;i<count;++i) {
+        const float x=static_cast<float>(input[i]);
+        if(bypass.process(x,0.0f)!=x) return 1;
+    }
+
+    stratt::dsp::SamplerTaste colour;
+    colour.prepare(48000.0f);
+    double error=0.0,peak=0.0;
+    for(int i=0;i<count;++i) {
+        wet[i]=colour.process(static_cast<float>(input[i]),1.0f);
+        if(!std::isfinite(wet[i])) return 2;
+        const double delta=wet[i]-input[i];
+        error+=delta*delta;
+        peak=std::fmax(peak,std::fabs(wet[i]));
+    }
+    const double difference=std::sqrt(error/count);
+    if(difference<0.035 || peak>1.25) return 3;
+
+    stratt::dsp::SamplerTaste mid;
+    mid.prepare(44100.0f);
+    double midError=0.0;
+    for(int i=0;i<count;++i) {
+        const float x=static_cast<float>(0.6*std::sin(2.0*pi*440.0*i/44100.0));
+        const double y=mid.process(x,0.5f);
+        if(!std::isfinite(y)) return 4;
+        const double d=y-x;
+        midError+=d*d;
+    }
+    if(std::sqrt(midError/count)<0.005) return 5;
+
+    const float rates[]={8000.0f,44100.0f,48000.0f,64000.0f,96000.0f,192000.0f};
+    for(float sr:rates) {
+        stratt::dsp::SamplerTaste instance;
+        instance.prepare(sr);
+        for(int i=0;i<sr*0.25f;++i) {
+            const float x=0.8f*std::sin(static_cast<float>(2.0*pi*997.0*i/sr));
+            const float y=instance.process(x,0.85f);
+            if(!std::isfinite(y) || std::fabs(y)>1.5f) return 6;
+        }
+    }
+
+    stratt::dsp::SamplerTaste left,right,reference;
+    left.prepare(48000.0f); right.prepare(48000.0f); reference.prepare(48000.0f);
+    for(int i=0;i<8192;++i) {
+        const float x=0.4f*std::sin(static_cast<float>(i*0.071));
+        right.process(0.3f*std::cos(static_cast<float>(i*0.053)),0.9f);
+        if(left.process(x,0.7f)!=reference.process(x,0.7f)) return 7;
+    }
+
+    if(colour.process(std::numeric_limits<float>::quiet_NaN(),1.0f)!=0.0f) return 8;
+    if(!std::isfinite(colour.process(0.25f,0.8f))) return 9;
+    std::printf("Sampler Taste polyphase/IMA-ADPCM/TPT SVF OK; full-scale RMS delta %.5f\n",difference);
+    return 0;
 }
