@@ -1,11 +1,14 @@
 {
-  "kit": "mpc-red",
+  "kit": {
+    "theme": "mpc-red",
+    "accent": "ff20a8ff"
+  },
   "qlinkGroups": "rows",
   "style": {
     "background": "ff1e1d1e",
-    "accent": "ff123b70",
+    "accent": "ff20a8ff",
     "text": "ffffffff",
-    "muted": "ff85878a"
+    "muted": "ffe6e8eb"
   },
   "pages": [
     {
@@ -59,17 +62,34 @@
       "name": "Imager",
       "controls": [
         {
-          "param": "Stereo Doubler",
-          "widget": "switch"
-        },
-        {
           "param": "Rotation",
           "widget": "knob",
           "polarity": "bipolar"
         },
         {
+          "param": "Bass Mono",
+          "widget": "knob"
+        },
+        {
+          "param": "Correlation",
+          "widget": "knob"
+        },
+        {
+          "param": "Mono Compatibility",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono Threshold",
+          "widget": "knob"
+        },
+        {
           "param": "Width",
           "widget": "knob"
+        },
+        {
+          "param": "Stereo Doubler",
+          "widget": "switch"
         },
         {
           "param": "Low Width",
@@ -90,23 +110,6 @@
         },
         {
           "param": "Depth",
-          "widget": "knob"
-        },
-        {
-          "param": "Bass Mono",
-          "widget": "knob"
-        },
-        {
-          "param": "Correlation",
-          "widget": "knob"
-        },
-        {
-          "param": "Mono Compatibility",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mono Threshold",
           "widget": "knob"
         },
         "empty",
@@ -165,7 +168,7 @@
       "background": "Fond.png"
     },
     {
-      "name": "EQ1",
+      "name": "Pultec EQ",
       "controls": [
         {
           "param": "Low Frequency",
@@ -214,7 +217,7 @@
       "background": "Fond.png"
     },
     {
-      "name": "EQ2",
+      "name": "Graphic EQ",
       "controls": [
         {
           "param": "250 Hz",
@@ -389,7 +392,6 @@
           "param": "Circuit Mix",
           "widget": "knob"
         },
-        "empty",
         {
           "param": "Velvet",
           "widget": "knob"
@@ -398,10 +400,25 @@
           "param": "Sampler Taste",
           "widget": "knob"
         },
+        {
+          "param": "Tape",
+          "widget": "knob"
+        },
+        {
+          "param": "Drive Model",
+          "widget": "knob",
+          "overlay": "menu"
+        },
         "empty",
-        "empty",
-        "empty",
-        "empty",
+        {
+          "param": "Drive Bass",
+          "widget": "knob"
+        },
+        {
+          "param": "Sampler Model",
+          "widget": "knob",
+          "overlay": "menu"
+        },
         "empty",
         "empty",
         "empty",
@@ -415,13 +432,13 @@
       "controls": [
         "empty",
         {
-          "param": "Output",
-          "widget": "knob"
-        },
-        {
           "param": "Out Pan",
           "widget": "knob",
           "polarity": "bipolar"
+        },
+        {
+          "param": "Output",
+          "widget": "knob"
         },
         "empty",
         "empty",

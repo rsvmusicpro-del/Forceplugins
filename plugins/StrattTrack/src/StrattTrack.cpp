@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Signal flow: preamp -> L/R polarity -> M/S invert -> dual input pan -> Console7 fader ->
 // Bass Mono -> Correlation -> Mono Compatibility -> Stereo Doubler -> Width -> HP/LP -> Cleansweep -> Pultec -> graphic EQ ->
-// gate -> compressor -> Drive -> Warmth -> Clarity -> Circuit Mix -> Sampler Taste -> Valve -> Velvet -> Out Pan -> Output.
+// gate -> compressor -> selectable ADAA Drive / clean-bass protection -> Warmth -> Clarity -> Circuit Mix -> Sampler Taste model -> Tape -> Valve -> Velvet -> Out Pan -> Output.
 //
 // All clean stages use linear gain and stable cookbook biquads. The Drive/Circuit
 // control affects only its parallel colour path; the fixed Valve remains
@@ -15,6 +15,7 @@
 #include "circuit_adaa.h"
 #include "velvet_colour.h"
 #include "sampler_taste.h"
+#include "tape_colour.h"
 #include "tube_colour.h"
 #include "mono_compatibility.h"
 
@@ -33,10 +34,8 @@
 
 namespace {
 enum P {
-    kOutput=0, kLegacyInputSlot, kPreamp, kPhaseL, kPhaseR, kPanL, kPanR,
+    kOutput=0, kPreamp, kPhaseL, kPhaseR, kPanL, kPanR,
     kHpFreq, kLpFreq,
-    kLfFreq, kLfGain, kLmFreq, kLmGain, kLmQ,
-    kHmFreq, kHmGain, kHmQ, kHfFreq, kHfGain,
     kGateThresh, kGateRange, kGateAttack, kGateRelease,
     kCompThresh, kCompRatio, kCompAttack, kCompRelease, kCompMakeup,
     kDrive, kCircuitMix, kOutPan,
@@ -45,7 +44,7 @@ enum P {
     kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,
     kMonoCompatibility, kMonoThreshold,
     kGraphicEq01, kGraphicEq02, kGraphicEq03, kGraphicEq04, kGraphicEq05, kGraphicEq06, kGraphicEq07, kGraphicEq08,
-    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kCount
+    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCount
 };
 static const float kGraphicEqFrequencies[16] = {250.0f,315.0f,400.0f,500.0f,630.0f,800.0f,1000.0f,1250.0f,1600.0f,2000.0f,2500.0f,3150.0f,4000.0f,5000.0f,6300.0f,8000.0f};
 // Preserve the existing per-band fractional-octave width profile; centre changes do not retune Q.
@@ -369,24 +368,29 @@ struct Channel {
     Biquad graphic[16],ptHighBoost,ptLfInteraction;
     Biquad toneWarmthLow,toneWarmthHigh,toneClarityLow,toneClarityPresence;
     Biquad driveToneWarmthLow,driveToneWarmthHigh,driveToneClarityLow,driveToneClarityPresence;
+    Biquad driveMidHp,driveMidLp;
     stratt::dsp::InputDcBlocker inputDc;
     stratt::dsp::Console7Channel console;
     stratt::dsp::CircuitAdaa circuit;
     stratt::dsp::VelvetColour velvet;
     stratt::dsp::SamplerTaste samplerTaste;
+    stratt::dsp::TapeColour tape;
     stratt::dsp::CleansweepButterworth csHp{stratt::dsp::CleansweepButterworth::Mode::Highpass};
     stratt::dsp::CleansweepButterworth csHpOld{stratt::dsp::CleansweepButterworth::Mode::Highpass};
     stratt::dsp::CleansweepButterworth csLp{stratt::dsp::CleansweepButterworth::Mode::Lowpass};
     stratt::dsp::CleansweepButterworth csLpOld{stratt::dsp::CleansweepButterworth::Mode::Lowpass};
     float ptLowBoostState=0,ptLowAttenState=0,ptHighAttenState=0;
+    float driveBassLowState=0.0f;
     float previousTubeInput=0.0f;
     bool hasPreviousTubeInput=false;
     stratt::dsp::TubeColour tubeColour;
-    void reset(){inputDc.reset();console.reset();circuit.reset();velvet.reset();samplerTaste.reset();hp.reset();lp.reset();csHp.reset();csHpOld.reset();csLp.reset();csLpOld.reset();for(int i=0;i<16;++i) graphic[i].reset();
+    void reset(){inputDc.reset();console.reset();circuit.reset();velvet.reset();samplerTaste.reset();tape.reset();hp.reset();lp.reset();csHp.reset();csHpOld.reset();csLp.reset();csLpOld.reset();for(int i=0;i<16;++i) graphic[i].reset();
         ptHighBoost.reset();ptLfInteraction.reset();
         toneWarmthLow.reset();toneWarmthHigh.reset();toneClarityLow.reset();toneClarityPresence.reset();
         driveToneWarmthLow.reset();driveToneWarmthHigh.reset();driveToneClarityLow.reset();driveToneClarityPresence.reset();
+        driveMidHp.reset();driveMidLp.reset();
         ptLowBoostState=ptLowAttenState=ptHighAttenState=0;
+        driveBassLowState=0.0f;
         previousTubeInput=0.0f;
         hasPreviousTubeInput=false;
         tubeColour.reset();}
@@ -471,10 +475,6 @@ class StrattTrack : public mpc::Plugin {
 public:
     StrattTrack():mpc::Plugin(makeInfo()) {
         addParam(mpc::floatParam("output","Output",-24,24,0,"dB",2));
-        // Retired Input slot: inert compatibility tombstone; preserve all later VST parameter indices and saved-state IDs.
-        mpc::Param legacyInput=mpc::floatParam("input","Unused",0.0f,0.0f,0.0f,"",0);
-        legacyInput.automatable=false;
-        addParam(legacyInput);
         addParam(mpc::floatParam("preamp","Preamp",-18,18,0,"dB",2));
         addParam(mpc::boolParam("phase_l","Phase L",false));
         addParam(mpc::boolParam("phase_r","Phase R",false));
@@ -482,16 +482,6 @@ public:
         addParam(mpc::floatParam("pan_r","Pan R",-100,100,100,"%",3));
         addParam(mpc::logParam("hp_freq","HP Freq",20,1000,20,"Hz",0));
         addParam(mpc::logParam("lp_freq","LP Freq",1000,22000,22000,"Hz",0));
-        addParam(mpc::logParam("lf_freq","LF Freq",30,450,100,"Hz",0));
-        addParam(mpc::floatParam("lf_gain","LF Gain",-15,15,0,"dB",2));
-        addParam(mpc::logParam("lm_freq","LM Freq",100,2000,400,"Hz",0));
-        addParam(mpc::floatParam("lm_gain","LM Gain",-15,15,0,"dB",2));
-        addParam(mpc::floatParam("lm_q","LM Q",0.4f,4.0f,1.0f,"Q",2));
-        addParam(mpc::logParam("hm_freq","HM Freq",500,8000,2500,"Hz",0));
-        addParam(mpc::floatParam("hm_gain","HM Gain",-15,15,0,"dB",2));
-        addParam(mpc::floatParam("hm_q","HM Q",0.4f,4.0f,1.0f,"Q",2));
-        addParam(mpc::logParam("hf_freq","HF Freq",2000,20000,12000,"Hz",0));
-        addParam(mpc::floatParam("hf_gain","HF Gain",-15,15,0,"dB",2));
         addParam(mpc::floatParam("gate_thresh","Gate Thresh",-80,0,-80,"dB",2));
         addParam(mpc::floatParam("gate_range","Gate Range",0,80,60,"dB",2));
         addParam(mpc::floatParam("gate_attack","Gate Attack",0.1f,100,1,"ms",2));
@@ -504,7 +494,7 @@ public:
         addParam(mpc::floatParam("drive","Drive",0,100,0,"%",2));
         addParam(mpc::floatParam("circuit_mix","Circuit Mix",0,100,0,"%",2));
         addParam(mpc::floatParam("out_pan","Out Pan",-100,100,0,"%",3));
-        // Pulse Techniques EQP-1A controls appended after the original stable IDs.
+        // Pulse Techniques EQP-1A equalizer controls.
         addParam(mpc::choiceParam("pt_lf_freq","Low Frequency",{"20","30","60","100"},2));
         addParam(mpc::floatParam("pt_lf_boost","LF Boost",0,13.5f,0,"dB",2));
         addParam(mpc::floatParam("pt_lf_atten","LF Attenuation",0,17.5f,0,"dB",2));
@@ -514,7 +504,7 @@ public:
         addParam(mpc::choiceParam("pt_hf_atten_freq","HF Attenuation Frequency",{"5k","10k","20k"},1));
         addParam(mpc::floatParam("pt_hf_atten","HF Attenuation",0,16,0,"dB",2));
         addParam(mpc::floatParam("console_fader","Console Fader",0,1,0.772f,"",4));
-        // Appended controls preserve every existing parameter ID and index.
+        // Input-channel stereo controls.
         addParam(mpc::boolParam("invert_lr","Invert L-R",false));
         addParam(mpc::floatParam("width","Width",0,200,100,"%",3));
         addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",3));
@@ -526,10 +516,10 @@ public:
         addParam(mpc::boolParam("cs_lp_on","CS LP On",false));
         addParam(mpc::logParam("cs_lp_freq","CS LP Freq",20,22000,22000,"Hz",0));
         addParam(mpc::choiceParam("cs_lp_order","CS LP Ord",{"1","2","3","4","5","6"},0));
-        // Appended mono-protection controls preserve all existing parameter indices.
+        // Mono-protection controls.
         addParam(mpc::choiceParam("mono_compatibility","Mono Compatibility",{"Off","Auto","Full"},0));
         addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",3));
-        // New fixed-frequency graphic EQ controls are appended after the 52 legacy slots.
+        // Fixed-frequency 16-band graphic EQ controls.
         addParam(mpc::floatParam("eq_20","250 Hz",-12,12,0,"dB",2));
         addParam(mpc::floatParam("eq_31_5","315 Hz",-12,12,0,"dB",2));
         addParam(mpc::floatParam("eq_50","400 Hz",-12,12,0,"dB",2));
@@ -551,30 +541,37 @@ public:
         compGr.automatable = false;
         compGr.transient = true;
         addParam(compGr);
-        // Appended broad tone-shaping controls; neutral defaults preserve legacy audio.
+        // Broad tone-shaping controls; neutral defaults keep the signal transparent.
         addParam(mpc::floatParam("tone_warmth","Warmth",0,100,0,"%",2));
         addParam(mpc::floatParam("tone_clarity","Clarity",0,100,0,"%",2));
-        // Appended controls preserve every historical parameter index and host mapping.
         addParam(mpc::floatParam("gate_hold","Gate Hold",0,250,40,"ms",2));
-        // Legacy serialized slot retained for old sessions; compression is now always serial.
-        mpc::Param legacyCompMix = mpc::floatParam("comp_mix","Legacy Comp Mix",0,100,100,"%",2);
-        legacyCompMix.automatable = false;
-        addParam(legacyCompMix);
-        // Appended Airwindows-inspired subtle warm/shaded colour; zero is a true bypass.
+        // Airwindows-inspired subtle warm/shaded colour; zero is a true bypass.
         addParam(mpc::floatParam("velvet_color","Velvet",0,100,0,"%",2));
-        // Appended vintage-sampler texture control; default zero preserves legacy audio.
+        // Vintage-sampler texture control; default zero preserves a clean signal.
         addParam(mpc::floatParam("sampler_taste","Sampler Taste",0,100,0,"%",2));
-        // Imager controls are appended to preserve every existing host parameter index.
+        // Stereo-image controls.
         addParam(mpc::floatParam("imager_rotation","Rotation",-180,180,0,"deg",1));
         addParam(mpc::floatParam("imager_center","Center",-12,12,0,"dB",1));
         addParam(mpc::floatParam("imager_depth","Depth",0,100,0,"%",1));
         addParam(mpc::floatParam("imager_low_width","Low Width",0,200,100,"%",1));
         addParam(mpc::floatParam("imager_mid_width","Mid Width",0,200,100,"%",1));
         addParam(mpc::floatParam("imager_high_width","High Width",0,200,100,"%",1));
-        // Appended mono-to-stereo switch; all historical parameter indices remain stable.
+        // Optional mono-to-stereo enhancement.
         addParam(mpc::boolParam("stereo_doubler","Stereo Doubler",false));
-        addProgram("Clean", {0, 0, 0, 0, 0, -100, 100, 20, 22000, 100, 0, 400, 0, 1, 2500, 0, 1, 12000, 0, -80, 60, 1, 120, 0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100, 0, 0, 0, 0, 100, 100, 100, 0});
-        addProgram("Vocal", {0, 0, 0, 0, 0, -100, 100, 80, 18000, 120, 1, 350, -2, 1.2f, 3200, 2, 1.1f, 12000, 1, -45, 35, 1, 100, -18, 3, 8, 90, 2, 12, 25, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100, 0, 0, 0, 0, 0, 100, 100, 100, 0});
+        // Appended to preserve all existing parameter identities and indices.
+        addParam(mpc::floatParam("tape","Tape",0,100,0,"%",2));
+        // New controls are appended: existing parameter IDs, automation and MPC Sample mappings stay fixed.
+        addParam(mpc::choiceParam("drive_model","Drive Model",{"Console","Tube","Klon","Mid OD","RAT","Fuzz"},0));
+        addParam(mpc::floatParam("drive_bass_protect","Drive Bass",0,100,0,"%",2));
+        addParam(mpc::choiceParam("sampler_model","Sampler Model",{"Classic","MPC60","SP1200","S950"},0));
+        addProgram("Clean", {
+            0, 0, 0, 0, -100, 100, 20, 22000, -80, 60, 1, 120,
+            0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2,
+            0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0,
+            0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0,
+            0, 100, 0, 0, 0, 0, 100, 100, 100, 0, 0, 0, 0, 0
+        });
         // Lookup data is immutable and built before the host can start process().
         buildCompressorTables();
     }
@@ -592,9 +589,10 @@ public:
         valveDcCoef_=std::exp(-2.0f*kPi*3.0f/sr_);
         tubeHfAlpha_=nyquistSafeLowpassAlpha(sr_,18000.0f);
         velvetHfAlpha_=nyquistSafeLowpassAlpha(sr_,13500.0f);
+        driveBassAlpha_=onePoleLowpassAlpha(sr_,140.0f);
         phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));
         phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);
-        for(auto &c:ch_) { c.inputDc.prepare(sr_,2.0); c.console.prepare(sr_); c.samplerTaste.prepare(sr_); }
+        for(auto &c:ch_) { c.inputDc.prepare(sr_,2.0); c.console.prepare(sr_); c.samplerTaste.prepare(sr_); c.tape.prepare(sr_); c.driveMidHp.pass(sr_,720.0f,true); c.driveMidLp.pass(sr_,5200.0f,false); }
         reset();
         // Host/effect pointers are assigned by createEffect() before prepare().
         // Start the meter worker here, never from the real-time process callback.
@@ -625,6 +623,8 @@ public:
         compRatio_.snap(finiteClamp(get(kCompRatio),1,20,2));
         compMakeupDb_.snap(finiteClamp(get(kCompMakeup),0,24,0));
         drive_.snap(finiteClamp(get(kDrive),0,100,0)*0.01f);
+        driveModel_.snap(finiteClamp(static_cast<float>(getInt(kDriveModel)),0,5,0));
+        driveBassProtect_.snap(finiteClamp(get(kDriveBassProtect),0,100,0)*0.01f);
         panL_.snap(finiteClamp(get(kPanL),-100,100,-100)*0.01f);
         panR_.snap(finiteClamp(get(kPanR),-100,100,100)*0.01f);
         outPan_.snap(finiteClamp(get(kOutPan),-100,100,0)*0.01f);
@@ -652,6 +652,8 @@ public:
         toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f);
         velvetColor_.snap(finiteClamp(get(kVelvetColor),0,100,0)*0.01f);
         samplerTaste_.snap(finiteClamp(get(kSamplerTaste),0,100,0)*0.01f);
+        samplerModel_.snap(finiteClamp(static_cast<float>(getInt(kSamplerModel)),0,3,0));
+        tape_.snap(finiteClamp(get(kTape),0,100,0)*0.01f);
         imagerRotation_.snap(finiteClamp(get(kImagerRotation),-180,180,0));
         imagerCenter_.snap(finiteClamp(get(kImagerCenter),-12,12,0));
         imagerDepth_.snap(finiteClamp(get(kImagerDepth),0,100,0)*0.06f);
@@ -698,9 +700,10 @@ public:
         const float compAtk=coeff(get(kCompAttack),sr_), compRel=coeff(get(kCompRelease),sr_);
         // A fast, fixed detector makes threshold decisions stable; user timing
         // controls shape the audible gain envelope independently.
-        const float gateDetectAtk=coeff(1.0f,sr_), gateDetectRel=coeff(10.0f,sr_);
+        const float gateDetectAtk=coeff(1.0f,sr_), gateDetectRel=coeff(5.0f,sr_);
         const float cmix=finiteClamp(get(kCircuitMix)*0.01f,0,1,0);
         const float samplerTasteTarget=finiteClamp(get(kSamplerTaste),0,100,0)*0.01f;
+        const float tapeTarget=finiteClamp(get(kTape),0,100,0)*0.01f;
         const bool monoInputBus=ctx.numInputs<2 || ctx.inputs==nullptr || ctx.inputs[1]==nullptr;
         const float doublerEngage=1.0f-std::exp(-1.0f/(0.010f*std::fmax(sr_,1.0f)));
         const float doublerRelease=1.0f-std::exp(-1.0f/(0.080f*std::fmax(sr_,1.0f)));
@@ -759,6 +762,10 @@ public:
             const float ratio=compRatio_.next(finiteClamp(get(kCompRatio),1,20,2),filterSmooth);
             const float makeup=db(compMakeupDb_.next(finiteClamp(get(kCompMakeup),0,24,0),filterSmooth));
             const float drive=drive_.next(finiteClamp(get(kDrive)*0.01f,0,1,0),filterSmooth);
+            const float driveModel=driveModel_.next(finiteClamp(static_cast<float>(getInt(kDriveModel)),0,5,0),filterSmooth);
+            const float driveBassProtect=driveBassProtect_.next(finiteClamp(get(kDriveBassProtect)*0.01f,0,1,0),filterSmooth);
+            const float midDriveWeight=finiteClamp(1.0f-std::fabs(driveModel-3.0f),0.0f,1.0f,0.0f);
+            const float samplerModel=samplerModel_.next(finiteClamp(static_cast<float>(getInt(kSamplerModel)),0,3,0),filterSmooth);
             const float ptLfF=smoothLog(ptLowFreq_.v,ptLowFrequency(getInt(kPtLowFreq)),filterSmooth); ptLowFreq_.snap(ptLfF);
             const float ptLfBoost=ptLowBoost_.next(finiteClamp(get(kPtLowBoost),0,13.5f,0),filterSmooth);
             const float ptLfAtten=ptLowAtten_.next(finiteClamp(get(kPtLowAtten),0,17.5f,0),filterSmooth);
@@ -1052,15 +1059,23 @@ public:
             // The compressor envelope already supplies the specified attack/release.
             // Applying a second identical smoother to gain would double its timing.
             compGain_=targetComp;
-            // Independent gate envelope: gate timing must not follow compressor timing.
-            const float gateDetectCoef=peak>gateDetector_?gateDetectAtk:gateDetectRel;
-            gateDetector_=gateDetectCoef*gateDetector_+(1.0f-gateDetectCoef)*peak;
-            // 3 dB hysteresis prevents gate chatter around its opening threshold.
-            const float gateClose=gateThreshold*db(-3.0f);
-            if(gateDetector_>gateThreshold) {
+            // Independent stereo-linked RMS gate detector. Squared amplitude
+            // removes sensitivity to waveform zero-crossings; maximum channel
+            // energy keeps threshold response stable when a source is panned.
+            // Bound samples before squaring to avoid overflow on malformed audio.
+            const float gateL=finiteClamp(std::fabs(*samples[0]),0.0f,16.0f,0.0f);
+            const float gateR=finiteClamp(std::fabs(*samples[1]),0.0f,16.0f,0.0f);
+            const float gateInstantPower=std::fmax(gateL*gateL,gateR*gateR);
+            const float gateDetectCoef=gateInstantPower>gateDetector_?gateDetectAtk:gateDetectRel;
+            gateDetector_=stratt::dsp::flushDenormal(gateDetectCoef*gateDetector_+
+                (1.0f-gateDetectCoef)*gateInstantPower);
+            const float gateThresholdPower=gateThreshold*gateThreshold;
+            // 3 dB amplitude hysteresis equals 6 dB in the power domain.
+            const float gateClosePower=gateThresholdPower*db(-6.0f);
+            if(gateDetector_>gateThresholdPower) {
                 gateOpen_=true;
                 gateHoldRemaining_=gateHoldSamples;
-            } else if(gateOpen_ && gateDetector_<gateClose) {
+            } else if(gateOpen_ && gateDetector_<gateClosePower) {
                 if(gateHoldRemaining_>0) --gateHoldRemaining_;
                 else gateOpen_=false;
             }
@@ -1072,13 +1087,24 @@ public:
                 // Serial channel-strip compression: no dry/parallel blend.
                 *samples[ch]=compressed;
                 const float clean=*samples[ch];
+                // Drive Bass is a 140 Hz one-pole split: low energy is rejoined cleanly,
+                // while the nonlinear stage sees progressively less sub/bass as protection rises.
+                Channel &tone=ch_[ch];
+                tone.driveBassLowState=stratt::dsp::flushDenormal(tone.driveBassLowState+
+                    driveBassAlpha_*(clean-tone.driveBassLowState));
+                const float protectedLow=tone.driveBassLowState*driveBassProtect;
                 // Drive -> Warmth -> Clarity -> Circuit Mix. Keep parallel dry and
                 // driven tone paths so Circuit Mix=0 preserves independent tone
                 // controls while the blend remains after both tone stages.
                 float driven=clean;
-                if(mix>0.0f && drive>0.0f) driven=ch_[ch].circuit.process(clean,drive);
-                else ch_[ch].circuit.reset();
-                Channel &tone=ch_[ch];
+                if(mix>0.0f && drive>0.0f) {
+                    float driveInput=clean-protectedLow;
+                    if(midDriveWeight>0.0f) {
+                        const float midBand=tone.driveMidLp.run(tone.driveMidHp.run(driveInput));
+                        driveInput=stratt::dsp::linearBlend(driveInput,midBand,midDriveWeight);
+                    } else { tone.driveMidHp.reset(); tone.driveMidLp.reset(); }
+                    driven=tone.circuit.process(driveInput,drive,driveModel)+protectedLow;
+                } else { tone.circuit.reset(); tone.driveMidHp.reset(); tone.driveMidLp.reset(); }
                 float cleanTone=clean;
                 cleanTone=tone.toneWarmthLow.run(cleanTone);
                 cleanTone=tone.toneWarmthHigh.run(cleanTone);
@@ -1095,8 +1121,10 @@ public:
             // equal attenuation in both channels, preventing image movement.
             clarityDynamics_.process(*samples[0],*samples[1],clarity);
             const float samplerTaste=samplerTaste_.next(samplerTasteTarget,sampleSmooth);
+            const float tapeAmount=tape_.next(tapeTarget,sampleSmooth);
             for(int ch=0;ch<2;++ch) {
-                *samples[ch]=ch_[ch].samplerTaste.process(*samples[ch],samplerTaste);
+                *samples[ch]=ch_[ch].samplerTaste.process(*samples[ch],samplerTaste,samplerModel);
+                *samples[ch]=ch_[ch].tape.process(*samples[ch],tapeAmount);
                 // The permanent low-level ADAA Valve follows Sampler Taste. Its transfer
                 // remains unchanged; this insertion only adds the optional
                 // converter-style colour immediately ahead of that stage.
@@ -1173,7 +1201,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1949;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1954;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
@@ -1217,7 +1245,7 @@ private:
     std::thread meterThread_;
     Smooth output_,preamp_,circuitMix_,consoleFader_;
     Smooth csHpEnable_,csHpFreq_,csLpEnable_,csLpFreq_,csHpOrderFade_,csLpOrderFade_;
-    Smooth gateThreshDb_,gateRangeDb_,compThreshDb_,compRatio_,compMakeupDb_,drive_;
+    Smooth gateThreshDb_,gateRangeDb_,compThreshDb_,compRatio_,compMakeupDb_,drive_,driveModel_,driveBassProtect_,samplerModel_;
     Smooth panL_,panR_,outPan_;
     float phaseGain_[2]={1.0f,1.0f}, phaseTarget_[2]={1.0f,1.0f}, phasePrevious_[2]={0.0f,0.0f};
     bool phaseHasPrevious_[2]={false,false};
@@ -1225,7 +1253,7 @@ private:
     bool phaseFallback_[2]={false,false};
     Smooth invertLR_,width_,correlation_,bassMonoFreq_;
     Smooth monoCompatibility_,monoThreshold_,monoSafety_,correlationSafety_;
-    Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_;
+    Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_,tape_;
     Smooth imagerRotation_,imagerCenter_,imagerDepth_,imagerLowWidth_,imagerMidWidth_,imagerHighWidth_,monoDoublerMix_;
     Smooth imagerBandSafety_;
     float imagerMidPower_=0.0f,imagerNeutralSidePower_=0.0f,imagerProcessedSidePower_=0.0f;
@@ -1251,6 +1279,7 @@ private:
     float valveDcCoef_=0.999572f;
     float tubeHfAlpha_=0.923f;
     float velvetHfAlpha_=0.85f;
+    float driveBassAlpha_=0.017f;
     float phaseFallbackAlpha_=0.022420575f;
     int phaseWaitLimit_=882;
 };

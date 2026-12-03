@@ -1,3 +1,43 @@
+## StrattTrack 1.9.54 — selectable Drive circuits and sampler voicings
+
+- Add six Drive circuit families: Console (legacy transfer), Tube, Klon-style transparent blend, Mid OD with a 720 Hz–5.2 kHz pre/post focus, RAT-style harder saturation and Fuzz-style asymmetric saturation. These are original DSP curves inspired by circuit behaviour, not bit-exact hardware or commercial-plugin emulations.
+- Extend the ADAA antiderivative and bounded Gauss-Legendre automation integrator to interpolate both Drive amount and circuit selection, preserving the existing anti-aliasing path and clean 0% identity. Add restrained profile-specific level compensation to reduce misleading loudness jumps while preserving headroom.
+- Add Drive Bass protection: a 140 Hz one-pole split rejoins the low band cleanly while the selected circuit processes the high band. The control is continuous and zero-default.
+- Add Classic, MPC60-inspired, SP-1200-inspired and S950-inspired Sampler Taste voicings with separate word-length and reconstruction-filter curves. These are musical approximations, not exact converter/sample-rate replicas.
+- Append three parameters only; existing IDs, indices, saved programs, automation and MPC Sample 3+3 Q-Link mapping remain unchanged. The new parameters are available in the Colour page on the MPC full UI.
+- Regression coverage checks each circuit's antiderivative, steady and automated ADAA paths, sampler-profile differences, finite output and exact bypass.
+
+## StrattTrack 1.9.53 — professional RMS gate detector
+
+- Replace peak-following gate decisions with a stereo-linked, squared-amplitude detector. The detector follows the louder channel, so a hard-panned source still opens both channels without a 3 dB threshold shift.
+- Add a 1 ms detector attack and 5 ms detector release, independent from the user-controlled audible gate Attack/Release. Preserve the 3 dB amplitude hysteresis (6 dB in power), Hold, Range and existing parameter identities.
+- Bound samples before squaring, flush denormal detector state, and keep the detector free of allocation, locks and per-sample transcendental calls.
+- Add a calibration regression proving a sine that crosses the threshold at its peaks but remains below it in RMS does not open the gate.
+- Power-domain detector: `p[n] = max(L[n]^2, R[n]^2)`; `e[n] = a e[n-1] + (1-a)p[n]`; `a = exp(-1/(tau Fs))`; open at `e > T^2`, close below `T^2 * 10^(-6/10)`. The -6 dB power hysteresis corresponds to 3 dB amplitude hysteresis.
+- Existing Gate parameters, parameter indices, presets, Q-Link mappings, and audio-chain order remain unchanged.
+
+## StrattTrack 1.9.52 — denormal-safe magnetic colour chain
+
+- Flush denormal-sized values from Tape's magnetic-memory, playback-head and low-frequency head-bump recursive states, and from the stage output. This avoids ARM64 denormal slowdowns during quiet tails without changing normal-level tone or the control/parameter contract.
+- Extend the Tape regression with a subnormal-input case and a state-recovery comparison against a freshly prepared instance.
+- The existing Coloration order, parameter IDs/order, presets, Q-Link mappings, latency and all other stage transfers remain unchanged.
+- Formula basis: `d = 1 + 3a`; `S(x) = x(27 + x²)/(27 + 9x²)`; one-pole state update `z[n] = z[n−1] + α(x[n] − z[n−1])`; states below `1e−30` are flushed to zero.
+
+## StrattTrack 1.9.51 — magnetic Tape coloration
+
+- Add a continuously variable Tape control on the Colour page, immediately after Sampler Taste and before the existing Valve stage.
+- Model tape-style soft-knee compression/saturation with a unity-slope rational transfer, bounded magnetic-memory feedback, high-frequency head-loss shading and a restrained low-frequency head bump.
+- Keep the new parameter appended after all existing parameters so prior automation, saved projects and parameter indices remain stable. The Tape stage is zero-default and state-reset safe.
+- DSP is original MIT-licensed code; it does not copy proprietary UAD or Airwindows implementations.
+- The dedicated Tape regression covers transparent bypass, level-dependent compression, magnetic-memory reset, malformed input and supported sample rates.
+
+## StrattTrack 1.9.50 — EQ cleanup and host automation
+
+- Remove the obsolete four-band EQ parameters and the unused `input` / `comp_mix` slots entirely.
+- Rename the EQ pages to **Pultec EQ** and **Graphic EQ**; order Imager controls to follow the DSP stages.
+- Keep every useful user control available to host automation; Comp GR remains read-only telemetry.
+- Update MPC hardware knob indices to match the cleaned parameter list.
+
 ## StrattTrack 1.9.49 — lower-cost variable-Drive ADAA
 
 Replace the five-point recursive quadrature used only while input and Drive move together with eight-point Gauss-Legendre integration and a bounded depth-two refinement. The worst-case evaluation budget falls from 310 to 112 transfer evaluations per channel for an input interval crossing zero, while the independent full-range automation reference remains within the existing 2e-6 absolute-error tolerance. Steady-drive transfer, controls, parameter IDs/order, presets, latency and UI remain unchanged.
@@ -131,7 +171,7 @@ The Auto Mono Compatibility detector now uses the same normalized-correlation he
 
 ## 1.9.18 UAD Pultec control naming
 
-Renamed the eight EQ1 Pultec labels to match Universal Audio's documented EQP-1A terminology: Low Frequency, LF Boost, LF Attenuation, High Frequency, HF Boost, HF Bandwidth (Q), HF Attenuation Frequency and HF Attenuation. This is a display-label and version update only; parameter IDs, DSP processing, parameter order, ranges, defaults, presets, saved-state compatibility and Q-Link assignments are unchanged.
+Renamed the Pultec EQ labels to match Universal Audio's documented EQP-1A terminology: Low Frequency, LF Boost, LF Attenuation, High Frequency, HF Boost, HF Bandwidth (Q), HF Attenuation Frequency and HF Attenuation. This is a display-label and version update only; parameter IDs, DSP processing, parameter order, ranges, defaults, presets, saved-state compatibility and Q-Link assignments are unchanged.
 
 ## 1.9.16 Dynamics Q-Link grouping
 
@@ -150,9 +190,9 @@ The Drive/Circuit ADAA path keeps its existing rational transfer and input/Drive
 
 ## 1.9.8 eight-page control layout and DSP path
 
-The interface is now organized into eight pages: **Input**, **Imager**, **Filters**, **EQ1**, **EQ2**, **Dynamics**, **Coloration** and **Output**. HP/LP and both Cleansweep filters are isolated on Filters; Pultec remains on EQ1; the 16-band graphic EQ remains on EQ2. Each page uses a four-row Q-Link grid with related controls grouped by function. Parameter IDs, order, ranges, defaults, presets and MPC Sample mappings are unchanged.
+The interface is organized into eight pages: **Input**, **Imager**, **Filters**, **Pultec EQ**, **Graphic EQ**, **Dynamics**, **Colour** and **Output**. HP/LP and both Cleansweep filters are isolated on Filters; the Pultec EQ and 16-band Graphic EQ each have a dedicated page. Imager controls follow the stereo-processing sequence, from Rotation and Bass Mono through correlation protection, width shaping and centre/depth.
 
-The active DSP order is: Preamp → Phase L / Phase R → Invert L-R → Console Fader → Pan L / Pan R → Bass Mono → Correlation → Mono Compatibility / Mono Threshold → Stereo Doubler → Width → HP / LP → Cleansweep → Pultec → EQ Graphique → Gate → Comp → Drive → Warmth → Clarity → Circuit Mix → Out Pan → Output. The Auto mono-protection decision acts at its specified Imager position before Width. Full mode additionally reuses that same smoothed Side-gain decision as a strict dual-mono output invariant; it does not create a second detector. The fixed ADAA valve voicing is implemented internally as the final substage of Circuit Mix, preserving the established transfer without adding a separate processor after the requested chain. No parameter identity, stored state or processing latency is changed.
+The active DSP order is: Preamp → Phase L / Phase R → Invert L-R → Input Pan L / Pan R → Console Fader → Rotation → Bass Mono → Correlation → Mono Compatibility / Mono Threshold → Width / Stereo Doubler → Low/Mid/High Width → Center / Depth → HP / LP → Cleansweep → Pultec EQ → Graphic EQ → Gate → Compressor → Drive → Warmth → Clarity → Circuit Mix → Out Pan → Output. The Auto mono-protection decision acts in the Imager before width shaping. Full mode additionally reuses that same smoothed Side-gain decision as a strict dual-mono output invariant; it does not create a second detector. The fixed ADAA valve voicing is implemented internally as the final substage of Circuit Mix.
 
 ## 1.9.5 frequency-aware mono-compatible width control
 The Correlation safeguard now measures normalized L/R correlation above the Bass Mono crossover rather than allowing anti-phase sub/bass energy to narrow the entire stereo image. Bass Mono independently reduces low-frequency Side, while the Correlation control protects upper-band width only when that band itself becomes anti-correlated. Its detector has a finite-safe, normalized coefficient with a defined low-level activity floor. The M/S output matrix still leaves Mid untouched, preserving the mono fold-down; smoothing, control range, parameter identities/order, presets, Q-Link mappings, latency and saved-state layout are unchanged.
@@ -264,7 +304,7 @@ The Pultec stage combines first-order low shelves, the measured higher attenuati
 The 16-band graphic EQ uses stereo-linked RBJ peaking biquads at fixed logarithmic centres from 20 Hz to 20 kHz, with ±12 dB per band and gain-adaptive octave bandwidth: a smoothstep focus law moves from a broad 1.9-octave response toward each band's measured centre-spacing bandwidth as the slider approaches ±12 dB; the RBJ bilinear-transform bandwidth relation converts that octave width to a sample-rate- and centre-frequency-correct Q, including Nyquist headroom limiting. Boost/cut are symmetric, 0 dB is exactly unity, gain is smoothed over 10 ms and coefficients refresh every 64 frames; HP/LP are the shared second-order Butterworth sections used identically by StrattPultek and StrattTrack, with Q=0.7071, HP 20–1000 Hz, LP 1–22 kHz, a 10 ms logarithmic cutoff glide and 64-frame coefficient refresh. The 16 graphic-EQ gain smoothers and coefficients update at bounded 64-frame intervals, avoiding host-block-sized automation steps. Output master trim, Preamp, circuit mix, input pan, polarity, Pultec controls, graphic EQ gains, gate/compressor thresholds and ratios, makeup and circuit drive glide over a 10 ms control interval to reduce parameter-step artefacts. Dynamics values are smoothed in dB space before conversion to linear gain; the ratio-independent 6 dB soft-knee reduction curve is prepared outside the audio callback, then combined with a 0.05 dB linear-gain lookup. Ratio automation only changes the reduction slope; it does not rebuild tables or invoke logarithms/powers per sample. The fourth-power grid covers 0.5×–8,388,608× overdrive. Gate and compressor use independent linked-stereo peak envelopes and 3 dB gate hysteresis. Circuit Mix at 0% bypasses the user-controlled parallel Drive/Circuit colour path; its legacy low-level ADAA valve voicing remains active internally to preserve the established sound. No allocation, locks or I/O occur in the audio callback.
 
 ## UI and visual identity
-StrattTrack follows the shared StrattPultek visual standard and repository MPC red UI kit, reflecting the native AKAI-inspired palette: charcoal background (#1E1D1E), dark-blue control accent (#123B70), white primary text and muted grey secondary labels. It uses the shared controls from `ui-kit/mpc-red` (knobs, faders, buttons, segments and toggles) and the matching 1280×628 panel background. The same visual treatment is applied consistently to eight pages: Input (Preamp, Phase L/R, Invert L-R, Console Fader), Imager (Pan L/R, Bass Mono, Correlation, Mono Compatibility/Threshold, Width), Filters (HP/LP and Cleansweep), EQ1 (Pultec), EQ2 (sixteen graphic bands), Dynamics (Gate and Compressor), Coloration (Drive, Warmth, Clarity, Circuit Mix) and Output (Out Pan and Output). All existing parameter identities and host mappings are retained. Only presentation is shared; StrattTrack retains its own controls, signal path and DSP.
+StrattTrack follows the shared StrattPultek visual standard and repository MPC red UI kit, reflecting the native AKAI-inspired palette: charcoal background (#1E1D1E), dark-blue control accent (#123B70), white primary text and muted grey secondary labels. It uses the shared controls from `ui-kit/mpc-red` (knobs, faders, buttons, segments and toggles) and the matching 1280×628 panel background. The same visual treatment is applied consistently to eight pages: Input (Preamp, Phase L/R, Invert L-R, Pan L/R, Console Fader), Imager (Rotation, Bass Mono, Correlation, Mono Compatibility/Threshold, Width, Stereo Doubler, band widths, Center, Depth), Filters (HP/LP and Cleansweep), Pultec EQ, Graphic EQ (sixteen bands), Dynamics (Gate and Compressor), Colour (Drive, Warmth, Clarity, Circuit Mix) and Output (Out Pan and Output). Only presentation is shared; StrattTrack retains its own controls, signal path and DSP.
 
 ## Build and test
 ```sh
@@ -349,7 +389,7 @@ Phase L/R remains a zero-crossing polarity inversion with a bounded DC fallback;
 
 ## 16-band graphic EQ (1.5.1)
 
-The former four-band parametric EQ audio path is replaced by sixteen stereo-linked RBJ peaking filters at fixed logarithmic centres: 20, 31.5, 50, 80, 125, 200, 315, 500, 800, 1250, 2000, 3150, 5000, 8000, 12500 and 20000 Hz. Each slider spans −12 to +12 dB. Gain-adaptive bandwidth follows a smoothstep law from 1.9 octaves toward each band's actual fractional-octave spacing; the RBJ bilinear-transform relation converts that bandwidth to Q using the centre frequency and sample rate, with a Nyquist-margin cap for the 20 kHz band at 44.1/48 kHz. Cuts and boosts are symmetric, and 0 dB remains exactly unity. Gain is smoothed over 10 ms and coefficients refresh every 64 frames. This is a minimum-phase IIR cascade with no added latency and no audio-thread allocation. The former ten EQ parameters remain as inert compatibility slots at their original indices; the sixteen new gain parameters are appended, preserving existing project parameter ordering. See `GRAPHIC-EQ-RESEARCH.md` for hardware/software comparisons and limitations.
+The former four-band parametric EQ audio path is replaced by sixteen stereo-linked RBJ peaking filters at fixed logarithmic centres: 20, 31.5, 50, 80, 125, 200, 315, 500, 800, 1250, 2000, 3150, 5000, 8000, 12500 and 20000 Hz. Each slider spans −12 to +12 dB. Gain-adaptive bandwidth follows a smoothstep law from 1.9 octaves toward each band's actual fractional-octave spacing; the RBJ bilinear-transform relation converts that bandwidth to Q using the centre frequency and sample rate, with a Nyquist-margin cap for the 20 kHz band at 44.1/48 kHz. Cuts and boosts are symmetric, and 0 dB remains exactly unity. Gain is smoothed over 10 ms and coefficients refresh every 64 frames. This is a minimum-phase IIR cascade with no added latency and no audio-thread allocation. The obsolete ten four-band EQ parameters and their parameter slots are removed. The active 16-band Graphic EQ exposes only its sixteen gain controls. See `GRAPHIC-EQ-RESEARCH.md` for hardware/software comparisons and limitations.
 
 
 ## Drive/Circuit quality update (1.6.0)
@@ -402,3 +442,7 @@ Validation target: StrattTrack 1.9.22.
 ## Sampler Taste
 
 The optional Sampler Taste control adds a restrained vintage sampler-converter character before the permanent Valve stage: progressively coarser 16-to-12-bit quantization, gentle 14.5 kHz reconstruction shading and low-order asymmetric warmth. It is fully off by default; 0% is a transparent bypass. The control is deliberately subtle at low settings and can be pushed for more obvious 1990s-style grain. This is an original digital colour model, not an exact emulation of a named sampler.
+
+### Tape verification
+
+The deterministic regression is `tools/test_stratttrack_tape.cpp`. It checks exact 0% bypass, level-dependent saturation, magnetic-memory history and reset, non-finite input recovery, and finite output from 8 kHz through 192 kHz. The project CI runs it with C++11, optimization and warnings-as-errors before the SDK's native/ARM32/ARM64 build, UI generation, host-simulator matrix and package validation.

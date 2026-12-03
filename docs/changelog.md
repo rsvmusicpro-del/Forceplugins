@@ -1,3 +1,25 @@
+## StrattTrack 1.9.54 — selectable Drive circuits and sampler voicings
+
+- Add six interpolated Drive circuit profiles, with ADAA integration of signal, Drive automation and model changes.
+- Add continuous 140 Hz clean-bass protection ahead of the nonlinear Drive stage.
+- Add Classic, MPC60-inspired, SP-1200-inspired and S950-inspired Sampler Taste profiles with precomputed converter/filter voicings.
+- Append three parameter IDs without changing any existing parameter, preset, automation or MPC Sample Q-Link identity.
+- Add independent numerical and runtime regression coverage; bump plugin and host-reported version to 1.9.54.
+
+## StrattTrack 1.9.51 — magnetic Tape coloration
+
+- Add a zero-default, smoothed Tape control immediately after Sampler Taste and before Valve.
+- Implement original low-CPU rational soft saturation, bounded magnetic-memory feedback, playback-head high-frequency shading and a restrained low-frequency head bump.
+- Append the parameter to preserve all prior IDs and indices; expose it on the Colour page.
+- Document tape-machine references, magnetic recording principles, equations, licence boundaries and the future DSP roadmap in `docs/stratttrack-tape-dsp.md`.
+
+## StrattTrack 1.9.50 — obsolete EQ and parameter cleanup
+
+- Remove the obsolete four-band EQ parameter definitions and all unused parameter slots (`input`, the ten EQ parameters and `comp_mix`).
+- Rename the MPC pages to Pultec EQ and Graphic EQ; reorder Imager controls to follow the DSP flow.
+- Keep all useful controls host-automatable; Comp GR remains non-automatable telemetry.
+- Update the manifest and MPC hardware knob indices for the compact parameter list.
+
 ## StrattTrack 1.9.49 — lower-cost variable-Drive ADAA
 
 - Replace the five-point recursive automation quadrature with eight-point Gauss-Legendre integration and bounded depth-two refinement.

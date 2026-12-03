@@ -78,6 +78,41 @@ int main() {
         if(left.process(x,0.7f)!=reference.process(x,0.7f)) return 7;
     }
 
+
+    // Sampler converter voicings are selectable and remain bounded/finite.
+    double profileRms[4]={0,0,0,0};
+    stratt::dsp::SamplerTaste profiles[4];
+    for(int model=0;model<4;++model) profiles[model].prepare(48000.0f);
+    for(int i=0;i<count;++i) {
+        const float x=static_cast<float>(input[i]);
+        for(int model=0;model<4;++model) {
+            const float y=profiles[model].process(x,0.82f,model);
+            if(!std::isfinite(y) || std::fabs(y)>1.5f) return 13;
+            profileRms[model]+=static_cast<double>(y)*y;
+        }
+    }
+    for(int model=0;model<4;++model) profileRms[model]=std::sqrt(profileRms[model]/count);
+    if(std::fabs(profileRms[0]-profileRms[1])<1.0e-4 ||
+       std::fabs(profileRms[1]-profileRms[2])<1.0e-4 ||
+       std::fabs(profileRms[2]-profileRms[3])<1.0e-4) return 14;
+    stratt::dsp::SamplerTaste samplerBypass;
+    samplerBypass.prepare(48000.0f);
+    const float bypassSample=0.31415927f;
+    if(samplerBypass.process(bypassSample,0.0f,2)!=bypassSample) return 15;
+
+
+    // Fractional model automation interpolates precomputed filter/quantizer tables without spikes.
+    stratt::dsp::SamplerTaste moving;
+    moving.prepare(48000.0f);
+    float previous=0.0f;
+    for(int i=0;i<12000;++i) {
+        const float model=3.0f*static_cast<float>(i)/11999.0f;
+        const float x=0.42f*std::sin(static_cast<float>(2.0*pi*997.0*i/48000.0));
+        const float y=moving.process(x,0.78f,model);
+        if(!std::isfinite(y)||std::fabs(y)>1.5f||std::fabs(y-previous)>0.5f) return 16;
+        previous=y;
+    }
+
     if(colour.process(std::numeric_limits<float>::quiet_NaN(),1.0f)!=0.0f) return 8;
     if(!std::isfinite(colour.process(0.25f,0.8f))) return 9;
     std::printf("Sampler Taste polyphase/IMA-ADPCM/TPT SVF OK; full-scale RMS delta %.5f\n",difference);

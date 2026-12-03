@@ -140,6 +140,10 @@ jobs:
         run: |
           c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_sampler_taste.cpp -o /tmp/test_stratttrack_sampler_taste
           /tmp/test_stratttrack_sampler_taste
+      - name: Verify Tape saturation, magnetic memory, bypass and sample-rate stability
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_tape.cpp -o /tmp/test_stratttrack_tape
+          /tmp/test_stratttrack_tape
       - name: Verify Velvet residual-only coloration and clean-path invariance
         run: |
           c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_velvet.cpp -o /tmp/test_stratttrack_velvet

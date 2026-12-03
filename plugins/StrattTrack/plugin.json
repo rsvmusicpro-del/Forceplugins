@@ -1,7 +1,7 @@
 {
   "name": "StrattTrack",
   "manufacturer": "Stratt",
-  "version": "1.9.49",
+  "version": "1.9.54",
   "format": "vst2",
   "kind": "effect",
   "uid": "S4X3",
@@ -15,31 +15,31 @@
       "label": "Output"
     },
     {
-      "parameter": 7,
+      "parameter": 6,
       "label": "HP Freq"
     },
     {
-      "parameter": 8,
+      "parameter": 7,
       "label": "LP Freq"
     }
   ],
   "shiftKnobs": [
     {
-      "parameter": 2,
+      "parameter": 1,
       "label": "Preamp"
     },
     {
-      "parameter": 28,
+      "parameter": 17,
       "label": "Drive"
     },
     {
-      "parameter": 29,
+      "parameter": 18,
       "label": "Circuit"
     }
   ],
   "file32": "VST/stratttrack-arm32.so",
   "file64": "VST/stratttrack-arm64.so",
-  "description": "StrattTrack stereo channel strip with a mono-compatible stereo doubler, Console7 input emulation, 16-band graphic EQ, Pultec, serial filters, M/S stereo tools, gate, compressor, Drive, Warmth, Clarity, selectable 90s sampler-style Sampler Taste texture, circuit colour and Velvet saturation.",
+  "description": "StrattTrack stereo channel strip with six selectable ADAA Drive circuits, clean-bass protection, MPC60/SP1200/S950-inspired sampler colour, Console7 input emulation, 16-band graphic EQ, Pultec, serial filters, M/S stereo tools, gate, compressor, Warmth, Clarity, magnetic Tape and Velvet saturation.",
   "author": "Stratt",
   "url": "",
   "license": "MIT"
