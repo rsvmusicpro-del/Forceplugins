@@ -1,3 +1,10 @@
+## StrattTrack 1.9.55 — selectable peak / RMS compressor detection
+
+- Add a Peak/RMS detector selector to the Dynamics page; Peak remains the default so existing sessions and presets retain their previous compressor response.
+- Run peak and stereo-linked power envelopes in parallel, then select the detector with a smoothed control. RMS uses the square root of the exponentially averaged max-channel power; a hard-panned source therefore keeps the same threshold calibration.
+- Append one parameter only; preserve every existing parameter ID/index, saved preset value, automation lane and MPC Sample 3+3 Q-Link mapping.
+- The RMS path uses bounded input samples, denormal-safe power state and the existing attack/release timing. No allocation, locks or per-sample logarithms are introduced.
+
 ## StrattTrack 1.9.54 — selectable Drive circuits and sampler voicings
 
 - Add six Drive circuit families: Console (legacy transfer), Tube, Klon-style transparent blend, Mid OD with a 720 Hz–5.2 kHz pre/post focus, RAT-style harder saturation and Fuzz-style asymmetric saturation. These are original DSP curves inspired by circuit behaviour, not bit-exact hardware or commercial-plugin emulations.
