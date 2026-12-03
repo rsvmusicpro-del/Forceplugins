@@ -729,6 +729,16 @@ public:
             const int blockFrames=mpc::clamp(n-blockStart,1,64);
             const float filterSmooth=1.0f-std::exp(-static_cast<float>(blockFrames)/(0.010f*std::fmax(sr_,1.0f)));
             const bool stereoDoublerEnabled=getBool(kStereoDoubler);
+            // Reuse the smoothed full-band covariance at the existing 64-frame
+            // control cadence; do not add another square-root calculation per sample.
+            const float fullBandRho=stratt::dsp::normalizedCorrelation(
+                widthCross_,widthPowerL_,widthPowerR_,1.0e-9f);
+            const float maximumChannelPower=std::fmax(widthPowerL_,widthPowerR_);
+            const float channelBalance=maximumChannelPower>1.0e-9f
+                ? std::fmin(widthPowerL_,widthPowerR_)/maximumChannelPower : 0.0f;
+            const bool dualMonoInput=maximumChannelPower>1.0e-9f &&
+                channelBalance>0.98f && fullBandRho>0.999f;
+            const float doublerTarget=(stereoDoublerEnabled && (monoInputBus||dualMonoInput))?1.0f:0.0f;
             const bool csHpOrderChanged=csHpOrderFade_.v>=0.9999f && ch_[0].csHp.order()!=csHpOrder;
             const bool csLpOrderChanged=csLpOrderFade_.v>=0.9999f && ch_[0].csLp.order()!=csLpOrder;
             const int csHpAppliedOrder=csHpOrderChanged?csHpOrder:ch_[0].csHp.order();
@@ -938,17 +948,6 @@ public:
             // Correlation safety -> Mono Compatibility -> Width on the live Side.
             const float imageMid=0.5f*(xL+xR);
             const float imageSide=0.5f*(xL-xR);
-            // Detect true dual-mono material after the input pan/Bass Mono stages.
-            // A one-channel host bus is duplicated above; a stereo bus is doubled
-            // only when its channels are strongly correlated and level-balanced.
-            const float fullBandRho=stratt::dsp::normalizedCorrelation(
-                widthCross_,widthPowerL_,widthPowerR_,1.0e-9f);
-            const float maximumChannelPower=std::fmax(widthPowerL_,widthPowerR_);
-            const float channelBalance=maximumChannelPower>1.0e-9f
-                ? std::fmin(widthPowerL_,widthPowerR_)/maximumChannelPower : 0.0f;
-            const bool dualMonoInput=maximumChannelPower>1.0e-9f &&
-                channelBalance>0.98f && fullBandRho>0.999f;
-            const float doublerTarget=(stereoDoublerEnabled && (monoInputBus||dualMonoInput))?1.0f:0.0f;
             const float doublerCoefficient=doublerTarget>monoDoublerMix_.v?doublerEngage:doublerRelease;
             const float doublerMix=monoDoublerMix_.next(doublerTarget,doublerCoefficient);
             // The added Side is antisymmetric by construction. It bypasses the
