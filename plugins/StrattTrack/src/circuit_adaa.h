@@ -12,13 +12,13 @@ public:
     static double staticTransfer(double x,double drive,double model=0.0){
         const double d=clampDrive(drive), m=clampModel(model);
         const int lo=static_cast<int>(m), hi=lo<5?lo+1:lo;
-        const double f=m-static_cast<double>(lo);
+        const double t=m-static_cast<double>(lo), f=t*t*(3.0-2.0*t);
         return profileTransfer(x,d,lo)*(1.0-f)+profileTransfer(x,d,hi)*f;
     }
     static double antiderivative(double x,double drive,double model=0.0){
         const double d=clampDrive(drive), m=clampModel(model);
         const int lo=static_cast<int>(m), hi=lo<5?lo+1:lo;
-        const double f=m-static_cast<double>(lo);
+        const double t=m-static_cast<double>(lo), f=t*t*(3.0-2.0*t);
         return profilePrimitive(x,d,lo)*(1.0-f)+profilePrimitive(x,d,hi)*f;
     }
     float process(float input,float drive,float model=0.0f){
