@@ -557,7 +557,11 @@ freq_match=re.search(r"kGraphicEqFrequencies\[16\]\s*=\s*\{([^}]*)\}",src)
 assert freq_match and [float(x.strip().removesuffix("f")) for x in freq_match.group(1).split(",")]==graphic_freq
 assert "constexpr float kGraphicEqBroadBandwidthOctaves=1.9f;" in src
 assert "kGraphicEqBandwidthOctaves[16]" in src
-bandwidth_match=re.search(r"kGraphicEqBandwidthOctaves\\[16\\]\\s*=\\s*\\{([^}]*)\\}",src)
+graphic_bandwidth_octaves=[0.65535183,0.66096405,0.67232409,0.66096405,
+    0.66096405,0.66671187,0.66096405,0.67232409,
+    0.66096405,0.66096405,0.66671187,0.66096405,
+    0.67232409,0.66096405,0.66096405,0.67807191]
+bandwidth_match=re.search(r"kGraphicEqBandwidthOctaves\[16\]\s*=\s*\{([^}]*)\}",src)
 assert bandwidth_match
 source_bandwidth=[float(x.strip().removesuffix("f")) for x in bandwidth_match.group(1).split(",")]
 assert source_bandwidth==graphic_bandwidth_octaves, "The original per-band Q/bandwidth profile must remain unchanged"
@@ -569,10 +573,6 @@ assert "graphicEqQValues[16]" in src
 # Independent RBJ bandwidth oracle. Keep the original per-band bandwidth profile
 # unchanged while validating the revised centre frequencies and the same digital
 # frequency-warped RBJ BW<->Q relation.
-graphic_bandwidth_octaves=[0.65535183,0.66096405,0.67232409,0.66096405,
-    0.66096405,0.66671187,0.66096405,0.67232409,
-    0.66096405,0.66096405,0.66671187,0.66096405,
-    0.67232409,0.66096405,0.66096405,0.67807191]
 def graphic_band_width(band):
     return graphic_bandwidth_octaves[band]
 def graphic_eq_bandwidth(gain_db,band,sr):
