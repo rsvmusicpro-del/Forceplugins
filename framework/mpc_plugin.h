@@ -449,7 +449,8 @@ public:
 
     void internalSetSampleRate(double sr)
     {
-        if (!std::isfinite(sr) || sr <= 0.0 || !std::isfinite((float)sr)) return;
+        const float srFloat = (float)sr;
+        if (!std::isfinite(sr) || sr <= 0.0 || !std::isfinite(srFloat) || srFloat <= 0.0f) return;
         sampleRate_ = sr;
         prepared_ = false;
     }
