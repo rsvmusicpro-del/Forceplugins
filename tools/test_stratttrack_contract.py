@@ -243,7 +243,7 @@ output_page=next(p for p in ui["pages"] if p["name"]=="Output")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
 assert all(sum(1 for page in ui["pages"] for control in page["controls"] if isinstance(control,dict) and control.get("param")==name)==1 for name in ("Output","Out Pan","Comp GR","Gate Hold"))
 assert not any(isinstance(control,dict) and control.get("param")=="Fader" for page in ui["pages"] for control in page["controls"])
-assert len(re.findall(r"addParam\(",src))==74
+assert len(re.findall(r"addParam\(",src))==75
 parameter_ids=[]
 for line in src.splitlines():
     if "addParam(compGr)" in line:
@@ -326,7 +326,8 @@ assert parameter_ids==[
     "tape",
     "drive_model",
     "drive_bass_protect",
-    "sampler_model"
+    "sampler_model",
+    "comp_detector"
 ], "Parameter IDs/order are a serialized host-state contract"
 programs=re.findall(r'addProgram\("([^"]+)",\s*\{([^}]*)\}\)',src)
 assert programs and all(len(values.split(","))==len(parameter_ids) for _,values in programs), "Preset values must match the parameter count"
