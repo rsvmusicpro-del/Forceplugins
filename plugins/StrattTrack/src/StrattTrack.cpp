@@ -44,10 +44,10 @@ enum P {
     kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,
     kMonoCompatibility, kMonoThreshold,
     kGraphicEq01, kGraphicEq02, kGraphicEq03, kGraphicEq04, kGraphicEq05, kGraphicEq06, kGraphicEq07, kGraphicEq08,
-    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kCount
+    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kCount
 };
-static const float kGraphicEqFrequencies[16] = {20.0f,31.5f,50.0f,80.0f,125.0f,200.0f,315.0f,500.0f,800.0f,1250.0f,2000.0f,3150.0f,5000.0f,8000.0f,12500.0f,20000.0f};
-// Local fractional-octave widths derived from geometric midpoints between adjacent centres.
+static const float kGraphicEqFrequencies[16] = {250.0f,315.0f,400.0f,500.0f,630.0f,800.0f,1000.0f,1250.0f,1600.0f,2000.0f,2500.0f,3150.0f,4000.0f,5000.0f,6300.0f,8000.0f};
+// Preserve the existing per-band fractional-octave width profile; centre changes do not retune Q.
 static const float kGraphicEqBandwidthOctaves[16] = {
     0.65535183f,0.66096405f,0.67232409f,0.66096405f,
     0.66096405f,0.66671187f,0.66096405f,0.67232409f,
@@ -81,10 +81,16 @@ inline float finiteClamp(float x,float lo,float hi,float fallback) {
      if(cutoff>=0.49f*sampleRate) return 1.0f;
      return onePoleLowpassAlpha(sampleRate,cutoff);
  }
-// Smooth proportional-Q law expressed as bandwidth in octaves. Small moves stay broad;
-// full-scale moves converge on each band's actual fractional-octave spacing.
+// Hybrid musical/proportional-Q law in octave bandwidth: retain a broad,
+// low-ripple response through gentle moves, then progressively focus medium
+// and strong corrections toward each band's fractional-octave spacing.
 inline float graphicEqBandwidth(float gainDb,int band,float sr,float frequency) {
-    const float amount=finiteClamp(std::fabs(gainDb)/12.0f,0.0f,1.0f,0.0f);
+    const float magnitude=finiteClamp(std::fabs(gainDb),0.0f,12.0f,0.0f);
+    constexpr float kGraphicEqFocusStartDb=2.0f;
+    constexpr float kGraphicEqFocusEndDb=12.0f;
+    const float amount=finiteClamp(
+        (magnitude-kGraphicEqFocusStartDb)/(kGraphicEqFocusEndDb-kGraphicEqFocusStartDb),
+        0.0f,1.0f,0.0f);
     const float focus=amount*amount*(3.0f-2.0f*amount);
     // Match the graphic-band availability limit below: do not shift an
     // otherwise representable 20 kHz band down to 0.45 * sample rate.
@@ -506,22 +512,22 @@ public:
         addParam(mpc::choiceParam("mono_compatibility","Mono Compatibility",{"Off","Auto","Full"},0));
         addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",3));
         // New fixed-frequency graphic EQ controls are appended after the 52 legacy slots.
-        addParam(mpc::floatParam("eq_20","20 Hz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_31_5","31.5 Hz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_50","50 Hz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_80","80 Hz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_125","125 Hz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_200","200 Hz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_315","315 Hz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_500","500 Hz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_800","800 Hz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_1250","1.25 kHz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_2000","2 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_20","250 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_31_5","315 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_50","400 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_80","500 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_125","630 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_200","800 Hz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_315","1 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_500","1.25 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_800","1.6 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_1250","2 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_2000","2.5 kHz",-12,12,0,"dB",2));
         addParam(mpc::floatParam("eq_3150","3.15 kHz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_5000","5 kHz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_8000","8 kHz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_12500","12.5 kHz",-12,12,0,"dB",2));
-        addParam(mpc::floatParam("eq_20000","20 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_5000","4 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_8000","5 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_12500","6.3 kHz",-12,12,0,"dB",2));
+        addParam(mpc::floatParam("eq_20000","8 kHz",-12,12,0,"dB",2));
         // Non-automatable host telemetry: positive dB magnitude of compressor gain reduction.
         mpc::Param compGr = mpc::floatParam("comp_gr","Comp GR",0,60,0,"dB",1);
         compGr.automatable = false;
@@ -532,13 +538,23 @@ public:
         addParam(mpc::floatParam("tone_clarity","Clarity",0,100,0,"%",2));
         // Appended controls preserve every historical parameter index and host mapping.
         addParam(mpc::floatParam("gate_hold","Gate Hold",0,250,40,"ms",2));
-        addParam(mpc::floatParam("comp_mix","Comp Mix",0,100,100,"%",2));
+        // Legacy serialized slot retained for old sessions; compression is now always serial.
+        mpc::Param legacyCompMix = mpc::floatParam("comp_mix","Legacy Comp Mix",0,100,100,"%",2);
+        legacyCompMix.automatable = false;
+        addParam(legacyCompMix);
         // Appended Airwindows-inspired subtle warm/shaded colour; zero is a true bypass.
         addParam(mpc::floatParam("velvet_color","Velvet",0,100,0,"%",2));
         // Appended vintage-sampler texture control; default zero preserves legacy audio.
         addParam(mpc::floatParam("sampler_taste","Sampler Taste",0,100,0,"%",2));
-        addProgram("Clean", {0, 0, 0, 0, 0, -100, 100, 20, 22000, 100, 0, 400, 0, 1, 2500, 0, 1, 12000, 0, -80, 60, 1, 120, 0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100, 0});
-        addProgram("Vocal", {0, 0, 0, 0, 0, -100, 100, 80, 18000, 120, 1, 350, -2, 1.2f, 3200, 2, 1.1f, 12000, 1, -45, 35, 1, 100, -18, 3, 8, 90, 2, 12, 25, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100, 0, 0});
+        // Imager controls are appended to preserve every existing host parameter index.
+        addParam(mpc::floatParam("imager_rotation","Rotation",-180,180,0,"deg",1));
+        addParam(mpc::floatParam("imager_center","Center",-12,12,0,"dB",1));
+        addParam(mpc::floatParam("imager_depth","Depth",0,100,0,"%",1));
+        addParam(mpc::floatParam("imager_low_width","Low Width",0,200,100,"%",1));
+        addParam(mpc::floatParam("imager_mid_width","Mid Width",0,200,100,"%",1));
+        addParam(mpc::floatParam("imager_high_width","High Width",0,200,100,"%",1));
+        addProgram("Clean", {0, 0, 0, 0, 0, -100, 100, 20, 22000, 100, 0, 400, 0, 1, 2500, 0, 1, 12000, 0, -80, 60, 1, 120, 0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100, 0, 0, 0, 0, 100, 100, 100});
+        addProgram("Vocal", {0, 0, 0, 0, 0, -100, 100, 80, 18000, 120, 1, 350, -2, 1.2f, 3200, 2, 1.1f, 12000, 1, -45, 35, 1, 100, -18, 3, 8, 90, 2, 12, 25, 0, 2, 0, 0, 2, 0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0, 0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0, 0, 40, 100, 0, 0, 0, 0, 0, 100, 100, 100});
     }
     // Host-facing text formatter; called by the UI, not the real-time audio callback.
     bool formatValue(int index,float plainValue,std::string& out) override {
@@ -581,7 +597,6 @@ public:
         compThreshDb_.snap(finiteClamp(get(kCompThresh),-40,0,0));
         compRatio_.snap(finiteClamp(get(kCompRatio),1,20,2));
         compMakeupDb_.snap(finiteClamp(get(kCompMakeup),0,24,0));
-        compMix_.snap(finiteClamp(get(kCompMix),0,100,100)*0.01f);
         drive_.snap(finiteClamp(get(kDrive),0,100,0)*0.01f);
         panL_.snap(finiteClamp(get(kPanL),-100,100,-100)*0.01f);
         panR_.snap(finiteClamp(get(kPanR),-100,100,100)*0.01f);
@@ -610,6 +625,14 @@ public:
         toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f);
         velvetColor_.snap(finiteClamp(get(kVelvetColor),0,100,0)*0.01f);
         samplerTaste_.snap(finiteClamp(get(kSamplerTaste),0,100,0)*0.01f);
+        imagerRotation_.snap(finiteClamp(get(kImagerRotation),-180,180,0));
+        imagerCenter_.snap(finiteClamp(get(kImagerCenter),-12,12,0));
+        imagerDepth_.snap(finiteClamp(get(kImagerDepth),0,100,0)*0.06f);
+        imagerLowWidth_.snap(finiteClamp(get(kImagerLowWidth),0,200,100)*0.01f);
+        imagerMidWidth_.snap(finiteClamp(get(kImagerMidWidth),0,200,100)*0.01f);
+        imagerHighWidth_.snap(finiteClamp(get(kImagerHighWidth),0,200,100)*0.01f);
+        sideLowpass_.reset(); sideMidpass_.reset();
+        sideLowpass_.pass(sr_,250.0f,false); sideMidpass_.pass(sr_,2500.0f,false);
         toneCoefficientsValid_=false;
         clarityDynamics_.prepare(sr_);
         monoSafety_.snap(1.0f);
@@ -693,7 +716,6 @@ public:
             const float compThreshold=db(compThreshDb_.next(finiteClamp(get(kCompThresh),-40,0,0),filterSmooth));
             const float ratio=compRatio_.next(finiteClamp(get(kCompRatio),1,20,2),filterSmooth);
             const float makeup=db(compMakeupDb_.next(finiteClamp(get(kCompMakeup),0,24,0),filterSmooth));
-            const float compMix=compMix_.next(finiteClamp(get(kCompMix),0,100,100)*0.01f,filterSmooth);
             const float drive=drive_.next(finiteClamp(get(kDrive)*0.01f,0,1,0),filterSmooth);
             constexpr float kCompCurveMinOver=0.5f;
             constexpr float kCompCurveMaxOver=8388608.0f;
@@ -738,6 +760,13 @@ public:
             const float invertLR=invertLR_.next(getBool(kInvertLR)?1.0f:0.0f,filterSmooth);
             const float swapSideGain=std::cos(invertLR*kPi);
             const float width=width_.next(finiteClamp(get(kWidth),0,200,100)*0.01f,filterSmooth);
+            const float rotation=imagerRotation_.next(finiteClamp(get(kImagerRotation),-180,180,0),filterSmooth)*(kPi/180.0f);
+            const float rotationCos=std::cos(rotation), rotationSin=std::sin(rotation);
+            const float centerGain=db(imagerCenter_.next(finiteClamp(get(kImagerCenter),-12,12,0),filterSmooth));
+            const float depthGain=db(imagerDepth_.next(finiteClamp(get(kImagerDepth),0,100,0)*0.06f,filterSmooth));
+            const float lowWidth=imagerLowWidth_.next(finiteClamp(get(kImagerLowWidth),0,200,100)*0.01f,filterSmooth);
+            const float midWidth=imagerMidWidth_.next(finiteClamp(get(kImagerMidWidth),0,200,100)*0.01f,filterSmooth);
+            const float highWidth=imagerHighWidth_.next(finiteClamp(get(kImagerHighWidth),0,200,100)*0.01f,filterSmooth);
             // Calculate the covariance ceiling once per 64-frame chunk; the
             // correlation detector itself continues to update sample-by-sample.
             // A cold/quiet detector cannot authorize expansion. Narrowing remains
@@ -845,6 +874,12 @@ public:
             const float consoleR=ch_[1].console.process(invertR,consoleFader);
             float xL=stratt::dsp::sumProducts(consoleL,ilL,consoleR,irL);
             float xR=stratt::dsp::sumProducts(consoleL,ilR,consoleR,irR);
+            // Stereo rotation is an orthogonal L/R matrix; zero degrees is bit-transparent.
+            if(rotation!=0.0f) {
+                const float rotatedL=rotationCos*xL-rotationSin*xR;
+                const float rotatedR=rotationSin*xL+rotationCos*xR;
+                xL=rotatedL; xR=rotatedR;
+            }
             // Bass Mono is the first stereo-image operation: retain Mid and high-pass
             // only Side, then decode before measuring the resulting correlation.
             const float bassMid=0.5f*(xL+xR);
@@ -893,7 +928,16 @@ public:
             const float monoStageGain=stratt::dsp::monoCompatibilityStageGain(
                 monoMode,monoSafety);
             const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;
-            stratt::dsp::decodeMidSide(imageMid,shapedSide,xL,xR);
+            // Exact residual reconstruction splits Side into LOW (<250 Hz), MID (250 Hz–2.5 kHz) and HIGH (>2.5 kHz); unity gains sum back to the original Side with no crossover gap.
+            const float lowSide=sideLowpass_.run(shapedSide);
+            const float residualSide=shapedSide-lowSide;
+            const float midSide=sideMidpass_.run(residualSide);
+            const float highSide=residualSide-midSide;
+            const float safeLowWidth=(lowWidth<=1.0f||widthPowerL_<=1.0e-9f||widthPowerR_<=1.0e-9f)?std::fmin(lowWidth,1.0f):stratt::dsp::monoSafeWidthGain(lowWidth,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f);
+            const float safeMidWidth=(midWidth<=1.0f||widthPowerL_<=1.0e-9f||widthPowerR_<=1.0e-9f)?std::fmin(midWidth,1.0f):stratt::dsp::monoSafeWidthGain(midWidth,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f);
+            const float safeHighWidth=(highWidth<=1.0f||widthPowerL_<=1.0e-9f||widthPowerR_<=1.0e-9f)?std::fmin(highWidth,1.0f):stratt::dsp::monoSafeWidthGain(highWidth,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f);
+            const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;
+            stratt::dsp::decodeMidSide(imageMid*centerGain,bandShapedSide,xL,xR);
             float *samples[2]={&xL,&xR};
             // Clean filtering and EQ precede the linked dynamics detector.
             for(int ch=0;ch<2;++ch) {
@@ -953,8 +997,8 @@ public:
             for(int ch=0;ch<2;++ch) {
                 const float gated=*samples[ch]*gateGain_;
                 const float compressed=gated*compGain_*makeup;
-                // Parallel/New-York blend affects compression only; gate remains active on both paths.
-                *samples[ch]=stratt::dsp::linearBlend(gated,compressed,compMix);
+                // Serial channel-strip compression: no dry/parallel blend.
+                *samples[ch]=compressed;
                 const float clean=*samples[ch];
                 // Drive -> Warmth -> Clarity -> Circuit Mix. Keep parallel dry and
                 // driven tone paths so Circuit Mix=0 preserves independent tone
@@ -1045,7 +1089,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1942;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1943;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
@@ -1089,7 +1133,7 @@ private:
     std::thread meterThread_;
     Smooth output_,preamp_,circuitMix_,consoleFader_;
     Smooth csHpEnable_,csHpFreq_,csLpEnable_,csLpFreq_,csHpOrderFade_,csLpOrderFade_;
-    Smooth gateThreshDb_,gateRangeDb_,compThreshDb_,compRatio_,compMakeupDb_,compMix_,drive_;
+    Smooth gateThreshDb_,gateRangeDb_,compThreshDb_,compRatio_,compMakeupDb_,drive_;
     Smooth panL_,panR_,outPan_;
     float phaseGain_[2]={1.0f,1.0f}, phaseTarget_[2]={1.0f,1.0f}, phasePrevious_[2]={0.0f,0.0f};
     bool phaseHasPrevious_[2]={false,false};
@@ -1098,6 +1142,8 @@ private:
     Smooth invertLR_,width_,correlation_,bassMonoFreq_;
     Smooth monoCompatibility_,monoThreshold_,monoSafety_,correlationSafety_;
     Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_;
+    Smooth imagerRotation_,imagerCenter_,imagerDepth_,imagerLowWidth_,imagerMidWidth_,imagerHighWidth_;
+    Biquad sideLowpass_,sideMidpass_;
     stratt::dsp::ClarityDynamics clarityDynamics_;
     float toneWarmthCached_=0.0f,toneClarityCached_=0.0f;
     bool toneCoefficientsValid_=false;

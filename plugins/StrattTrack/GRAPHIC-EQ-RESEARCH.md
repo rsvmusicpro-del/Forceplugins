@@ -10,7 +10,7 @@
 | Phonic GEQ1500 | Dual-channel 1U rack analogue graphic equalizer | 15 sliders/channel, nominal 25 Hz–16 kHz | Input gain, output LED metering and channel controls; comparison model, not a 16-band EQ |
 | JB Systems GEQ215 | Dual-channel 1U analogue graphic EQ | 25, 40, 63, 100, 160, 250, 400, 630, 1k, 1.6k, 2.5k, 4k, 6.3k, 10k, 16k Hz | ±12 dB, balanced XLR/jack I/O, >95 dB S/N, 20 Hz–20 kHz response, bypass and 50 Hz low cut; 15 bands |
 
-The Klark-Teknik DN332 engineering specification and Pioneer DEH-P8850MP manual are the strongest directly documented 16-band references found: both cover 20 Hz–20 kHz with approximately 2/3-octave spacing and ±12 dB-class control. There is a source nuance worth retaining: Klark-Teknik's current DN332 product overview describes the spectral coverage as a 15-band-per-channel design, while its engineering specification explicitly calls for 2×16 ISO centre frequencies; the specification sheet is the evidence for the 16-point list. The Pioneer manual explicitly confirms the exact StrattTrack frequency set. The DN332 specifies ±0.5 dB flat response, THD+N below 0.01%, noise below −90 dBu and +22 dBu maximum output; its proprietary MELT thick-film circuitry is not reproduced. Neither product publishes full internal filter coefficients or circuit topology, so StrattTrack adopts public frequency/control conventions rather than claiming a hardware clone. Rane GQ15, Phonic GEQ1500, JB Systems GEQ215 and ART HD-15 are respected adjacent 15-band analogue references, not 16-band equivalents. The selected centres follow the Pioneer DEH-P8850MP manual and the familiar rounded preferred-number progression.
+The Klark-Teknik DN332 engineering specification and Pioneer DEH-P8850MP manual are the strongest directly documented 16-band references found: both cover 20 Hz–20 kHz with approximately 2/3-octave spacing and ±12 dB-class control. There is a source nuance worth retaining: Klark-Teknik's current DN332 product overview describes the spectral coverage as a 15-band-per-channel design, while its engineering specification explicitly calls for 2×16 ISO centre frequencies; the specification sheet is the evidence for the 16-point list. The Pioneer manual documents a previous StrattTrack frequency set, not the current pain-frequency revision. The DN332 specifies ±0.5 dB flat response, THD+N below 0.01%, noise below −90 dBu and +22 dBu maximum output; its proprietary MELT thick-film circuitry is not reproduced. Neither product publishes full internal filter coefficients or circuit topology, so StrattTrack adopts public frequency/control conventions rather than claiming a hardware clone. Rane GQ15, Phonic GEQ1500, JB Systems GEQ215 and ART HD-15 are respected adjacent 15-band analogue references, not 16-band equivalents. The current StrattTrack centres are the pain-frequency set listed below; the cited hardware models remain comparative references.
 
 ## Software references and design lessons
 
@@ -24,9 +24,9 @@ The Klark-Teknik DN332 engineering specification and Pioneer DEH-P8850MP manual 
 
 ## StrattTrack transfer design
 
-Fixed centres (Hz): 20, 31.5, 50, 80, 125, 200, 315, 500, 800, 1250, 2000, 3150, 5000, 8000, 12500, 20000.
+Current StrattTrack pain-frequency centres (Hz): 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000.
 
-Each slider controls one stereo-linked peaking/bell biquad, −12 to +12 dB, default 0 dB. Its gain-adaptive law is expressed in octave bandwidth: `BW(g)=BWbroad+(BWnarrow−BWbroad)·s(t)`, `t=clamp(|g|/12,0,1)`, `s(t)=t²(3−2t)`, `BWbroad=1.9` octaves and `BWnarrow` is the local spacing derived from geometric midpoints between adjacent centres. Q is derived using the RBJ bilinear-transform equation `Q=1/[2 sinh((ln 2/2)·BW·ω0/sin ω0)]`, `ω0=2πf0/Fs`; this corrects frequency warping at high centres instead of applying one analogue Q to every sample rate. The available bandwidth is capped by the Nyquist margin, `BW≤2 log2(Fs/(2f0))`, so the 20 kHz control remains bounded at 44.1/48 kHz even though its ideal symmetric upper/lower span cannot fit above Nyquist. Equal-magnitude cuts and boosts have identical bandwidth; 0 dB is exactly unity. Minimum-phase IIR processing and serial cascade preserve zero added latency; 10 ms gain smoothing and 64-frame coefficient refresh avoid zipper-like parameter steps. The audio callback performs no allocation, locking or I/O, and the EQ does not add an FFT/analyser or linear-phase latency. Adjacent bands interact naturally in the cascade and their combined response may exceed the gain shown by an individual slider.
+Each slider controls one stereo-linked peaking/bell biquad, −12 to +12 dB, default 0 dB. Its gain-adaptive law is expressed in octave bandwidth: `BW(g)=BWbroad+(BWnarrow−BWbroad)·s(t)`, `t=clamp(|g|/12,0,1)`, `s(t)=t²(3−2t)`, `BWbroad=1.9` octaves and `BWnarrow` retains the pre-existing per-band bandwidth profile; changing the centres does not retune that profile. Q is derived using the RBJ bilinear-transform equation `Q=1/[2 sinh((ln 2/2)·BW·ω0/sin ω0)]`, `ω0=2πf0/Fs`; this corrects frequency warping at high centres instead of applying one analogue Q to every sample rate. The available bandwidth is capped by the Nyquist margin, `BW≤2 log2(Fs/(2f0))`, so the 8 kHz control remains bounded at low sample rates when its ideal symmetric upper/lower span cannot fit above Nyquist. Equal-magnitude cuts and boosts have identical bandwidth; 0 dB is exactly unity. Minimum-phase IIR processing and serial cascade preserve zero added latency; 10 ms gain smoothing and 64-frame coefficient refresh avoid zipper-like parameter steps. The audio callback performs no allocation, locking or I/O, and the EQ does not add an FFT/analyser or linear-phase latency. Adjacent bands interact naturally in the cascade and their combined response may exceed the gain shown by an individual slider.
 
 The existing biquad safety clamp limits each centre to 0.45×sample-rate, preventing unstable coefficients near Nyquist. The former four-band parameter IDs and indices remain inert compatibility slots; their filters and EQ-page controls are removed. Sixteen gain-only controls are appended after the original 52 parameters to preserve existing project/automation indices.
 
@@ -50,14 +50,14 @@ StrattTrack's current 16-band section meets the fixed-centre, ±12 dB, stereo-li
 
 | Region | Typical range | Common use / caution | Closest StrattTrack centres |
 |---|---:|---|---|
-| Sub / rumble | 20–60 Hz | Remove inaudible rumble; preserve kick/808 fundamentals and headroom | 20, 31.5, 50 Hz |
-| Weight / punch | 60–200 Hz | Kick and bass body; avoid boom | 80, 125, 200 Hz |
-| Mud / warmth | 200–500 Hz | Reduce cloudiness; preserve useful body | 200, 315, 500 Hz |
-| Box / honk | 300 Hz–1.5 kHz | Tame cardboard, nasal or telephone tone | 315, 500, 800, 1.25 kHz |
-| Presence / intelligibility | 1–3.15 kHz | Improve articulation carefully; ear sensitivity makes excess tiring | 1.25, 2, 3.15 kHz |
-| Pain / harshness | 2–5 kHz | Find and reduce aggressive resonances; context dependent | 2, 3.15, 5 kHz |
-| Sibilance / edge | 5–10 kHz | Vocal esses and cymbal splash; de-essing may be more appropriate | 5, 8 kHz |
-| Air / sheen | 10–20 kHz | Gentle openness; excess emphasizes hiss/noise | 12.5, 20 kHz |
+| Sub / rumble | 20–60 Hz | Remove inaudible rumble; preserve kick/808 fundamentals and headroom | No band below 250 Hz |
+| Weight / punch | 60–200 Hz | Kick and bass body; avoid boom | 250 Hz (lower boundary) |
+| Mud / warmth | 200–500 Hz | Reduce cloudiness; preserve useful body | 250, 315, 400, 500 Hz |
+| Box / honk | 300 Hz–1.5 kHz | Tame cardboard, nasal or telephone tone | 315, 400, 500, 630, 800, 1k, 1.25 kHz |
+| Presence / intelligibility | 1–3.15 kHz | Improve articulation carefully; ear sensitivity makes excess tiring | 1, 1.25, 1.6, 2, 2.5, 3.15 kHz |
+| Pain / harshness | 2–5 kHz | Find and reduce aggressive resonances; context dependent | 2, 2.5, 3.15, 4, 5 kHz |
+| Sibilance / edge | 5–10 kHz | Vocal esses and cymbal splash; de-essing may be more appropriate | 5, 6.3, 8 kHz |
+| Air / sheen | 10–20 kHz | Gentle openness; excess emphasizes hiss/noise | No band above 8 kHz |
 
 These are listening zones, not universal correction targets: instrument, microphone, arrangement, playback level and room change the perceived problem frequency. References include iZotope's instrument EQ guide and Audient's frequency-management overview.
 
@@ -93,3 +93,8 @@ The former straight-line interpolation between Q=0.707 and Q=2.146 was replaced 
 ## Numerical hardening and validation update (1.5.2)
 
 The design continues to use the RBJ peaking-EQ bandwidth mapping; it does not change the hardware-derived fixed centres or the gain-to-bandwidth curve. The Q inversion and bell coefficient construction now retain double precision through trigonometric, hyperbolic and normalization calculations before storing float coefficients. Each normalized denominator is checked after float quantization against the second-order Jury conditions: \\(|a_2|<1\\), \\(1+a_1+a_2>0\\), and \\(1-a_1+a_2>0\\). A rejected coefficient update leaves the last known-good filter design in place. This is a numerical safety boundary, not a substitute for listening tests or a claim of zero aliasing.
+
+
+## Hybrid low-ripple / proportional-Q control law
+
+The gain-to-bandwidth curve now has a deliberate musical plateau: for |gain| ≤ 2 dB, the band stays at the broad 1.9-octave endpoint (subject to the existing Nyquist availability cap). Between 2 and 12 dB, normalized travel u=(|g|-2)/10 is clamped to [0,1] and shaped by s(u)=u²(3−2u). The bandwidth is BW=BW_broad+(BW_narrow−BW_broad)s(u). Representative focus fractions are 0% at 2 dB, 10.4% at 4 dB, 35.2% at 6 dB, 64.8% at 8 dB, and 100% at 12 dB. This borrows the musical low-gain behaviour of broad graphic-EQ curves and the gain-dependent narrowing of API/Klark proportional-Q designs, without claiming to reproduce any particular analogue circuit. Boost/cut symmetry and the existing per-band narrow endpoints are retained.

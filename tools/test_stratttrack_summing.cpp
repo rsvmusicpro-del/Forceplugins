@@ -23,6 +23,17 @@ int main() {
   assert(std::fabs(monoFoldDown(left,right)-mid)<=2.0e-7f*std::fmax(1.0f,std::fabs(mid)));
  }
  assert(std::isfinite(linearBlend(std::numeric_limits<float>::max(),-std::numeric_limits<float>::max(),0.5f)));
+ assert(linearBlend(0.25f,0.75f,-2.0f)==0.25f);
+ assert(linearBlend(0.25f,0.75f,2.0f)==0.75f);
+ assert(linearBlend(0.25f,0.75f,std::numeric_limits<float>::quiet_NaN())==0.25f);
+ assert(linearBlend(std::numeric_limits<float>::quiet_NaN(),0.75f,0.0f)==0.0f);
+ assert(std::isfinite(sumProducts(std::numeric_limits<float>::max(),2.0f,0.0f,0.0f)));
+ assert(std::isfinite(sumProducts(std::numeric_limits<float>::infinity(),1.0f,0.0f,0.0f)));
+ float left=0.0f,right=0.0f;
+ decodeMidSide(std::numeric_limits<float>::max(),std::numeric_limits<float>::max(),left,right);
+ assert(std::isfinite(left)&&std::isfinite(right)&&right==0.0f);
+ assert(monoFoldDown(std::numeric_limits<float>::max(),std::numeric_limits<float>::max())==std::numeric_limits<float>::max());
+ assert(monoFoldDown(std::numeric_limits<float>::quiet_NaN(),0.5f)==0.25f);
  assert(finiteAudioOutput(0.75f)==0.75f);
  assert(finiteAudioOutput(-0.75f)==-0.75f);
  assert(finiteAudioOutput(std::numeric_limits<float>::quiet_NaN())==0.0f);

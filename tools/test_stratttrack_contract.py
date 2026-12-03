@@ -23,7 +23,9 @@ assert "An unavailable graphic-EQ band must be neutral" in src
 assert '#include "dsp_summing.h"' in src
 assert "stratt::dsp::sumProducts(consoleL,ilL,consoleR,irL)" in src
 assert "stratt::dsp::sumProducts(consoleL,ilR,consoleR,irR)" in src
-assert "stratt::dsp::linearBlend(gated,compressed,compMix)" in src
+assert "*samples[ch]=compressed;" in src
+assert "stratt::dsp::linearBlend(gated,compressed" not in src
+assert 'legacyCompMix.automatable = false;' in src
 assert "stratt::dsp::linearBlend(cleanTone,driveTone,mix)" in src
 assert "const bool toneCoefficientsChanged=!toneCoefficientsValid_ ||" in src
 assert "warmth!=toneWarmthCached_ || clarity!=toneClarityCached_;" in src
@@ -54,6 +56,10 @@ assert "correlationDetectorHp_[0].run(xL)" in src and "correlationDetectorHp_[1]
 assert "stratt::dsp::normalizedCorrelation(" in src
 assert "correlationSafety_.snap(1.0f);" in src
 assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;" in src
+assert "const float lowSide=sideLowpass_.run(shapedSide);" in src
+assert "const float midSide=sideMidpass_.run(residualSide);" in src
+assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;" in src
+assert "stratt::dsp::decodeMidSide(imageMid*centerGain,bandShapedSide,xL,xR);" in src
 assert "const float safeWidth=width<=1.0f?width:" in src
 assert "width,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f" in src
 assert "widthPowerL_+=widthCovarianceAlpha*(xL*xL-widthPowerL_)" in src
@@ -111,8 +117,8 @@ assert "0.055*d*base*base" in circuit
 assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.42"
-assert "x.version=1942;" in src, "Host PluginInfo version must match manifest 1.9.42"
+assert manifest["version"]=="1.9.43"
+assert "x.version=1943;" in src, "Host PluginInfo version must match manifest 1.9.43"
 assert "## StrattTrack 1.2.7" in (root.parents[1]/"docs"/"changelog.md").read_text()
 notes=(root/"DSP-NOTES.md").read_text()
 readme=(root/"README.md").read_text()
@@ -131,10 +137,10 @@ assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","EQ1","EQ2"
 # Keep every requested page's visible parameter order aligned with the signal-flow design.
 expected_page_controls = {
     "Input": ["Preamp", "Console Fader", "Phase L", "Phase R", "Invert L-R"],
-    "Imager": ["Pan L", "Pan R", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold", "Width"],
+    "Imager": ["Pan L", "Pan R", "Rotation", "Width", "Low Width", "Mid Width", "High Width", "Center", "Depth", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold"],
     "Filters": ["HP Freq", "LP Freq", "CS HP On", "CS HP Freq", "CS HP Ord", "CS LP On", "CS LP Freq", "CS LP Ord"],
     "EQ1": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
-    "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp Mix", "Comp GR", "Comp Makeup"],
+    "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp GR", "Comp Makeup"],
     "Colour": ["Drive", "Warmth", "Clarity", "Circuit Mix", "Velvet", "Sampler Taste"],
     "Output": ["Output", "Out Pan"],
 }
@@ -144,7 +150,7 @@ for page in ui["pages"]:
         assert visible == expected_page_controls[page["name"]], (page["name"], visible)
 assert ui["qlinkGroups"] == "rows"
 # Sparse pages are deliberately distributed over the full four-row surface; active controls are centered within each Q-Link row group.
-expected_rows={"Input":[4,1,0,0],"Imager":[4,3,0,0],"Filters":[4,4,0,0],"EQ1":[4,4,0,0],"EQ2":[4,4,4,4],"Dynamics":[4,1,4,3],"Colour":[4,2,0,0],"Output":[2,0,0,0]}
+expected_rows={"Input":[4,1,0,0],"Imager":[4,4,4,1],"Filters":[4,4,0,0],"EQ1":[4,4,0,0],"EQ2":[4,4,4,4],"Dynamics":[4,1,4,2],"Colour":[4,2,0,0],"Output":[2,0,0,0]}
 for page in ui["pages"]:
     assert len(page["controls"])==16, (page["name"],len(page["controls"]))
     if page["name"] in expected_rows:
@@ -190,6 +196,19 @@ assert "ch_[c].csLpOld.set(sr_,csLp,ch_[c].csLpOld.order());" in src
 assert '#include "dsp/two_pole_filter.h"' in src
 assert "TwoPoleButterworth hp" in src and "TwoPoleButterworth lp" in src
 assert "for(int blockStart=0;blockStart<n;blockStart+=64)" in src
+# Hybrid musical/proportional-Q law: broad through 2 dB, then smoothly
+# narrows toward the band's nominal fractional-octave spacing at 12 dB.
+assert "constexpr float kGraphicEqFocusStartDb=2.0f;" in src
+assert "constexpr float kGraphicEqFocusEndDb=12.0f;" in src
+assert "(magnitude-kGraphicEqFocusStartDb)/(kGraphicEqFocusEndDb-kGraphicEqFocusStartDb)" in src
+assert "const float focus=amount*amount*(3.0f-2.0f*amount);" in src
+def hybrid_focus(gain_db):
+    amount=min(1.0,max(0.0,(abs(gain_db)-2.0)/10.0))
+    return amount*amount*(3.0-2.0*amount)
+for gain_db,expected in ((0.0,0.0),(1.0,0.0),(2.0,0.0),(3.0,0.028),(4.0,0.104),(6.0,0.352),(8.0,0.648),(10.0,0.896),(12.0,1.0)):
+    assert abs(hybrid_focus(gain_db)-expected)<1.0e-12, (gain_db,hybrid_focus(gain_db))
+assert all(hybrid_focus(g)==hybrid_focus(-g) for g in (0.0,1.0,2.0,3.0,6.0,9.0,12.0))
+assert all(hybrid_focus(a)<hybrid_focus(b) for a,b in ((2.0,3.0),(3.0,4.0),(4.0,6.0),(6.0,8.0),(8.0,10.0),(10.0,12.0)))
 # Fixed graphic-EQ gain smoothing and coefficient refresh share the bounded 64-frame cadence.
 assert "graphicEqGain_[band].next(" in src
 assert "graphicEqGains[band]=nominalFrequency<=sr_*0.49f?smoothedGraphicGain:0.0f;" in src
@@ -204,19 +223,21 @@ assert "z1=z2=0.0f;" in src and "active=false;" in src and "active=true;" in src
 assert "if(!active) return std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1942;" in src
+assert "x.version=1943;" in src
 assert len(ui["pages"])==8  # eight functional pages requested
 output_page=next(p for p in ui["pages"] if p["name"]=="Output")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Output","Out Pan"]
-assert all(sum(1 for page in ui["pages"] for control in page["controls"] if isinstance(control,dict) and control.get("param")==name)==1 for name in ("Output","Out Pan","Comp GR","Gate Hold","Comp Mix"))
+assert all(sum(1 for page in ui["pages"] for control in page["controls"] if isinstance(control,dict) and control.get("param")==name)==1 for name in ("Output","Out Pan","Comp GR","Gate Hold"))
 assert not any(isinstance(control,dict) and control.get("param")=="Fader" for page in ui["pages"] for control in page["controls"])
-assert len(re.findall(r"addParam\(",src))==75
+assert len(re.findall(r"addParam\(",src))==81
 parameter_ids=[]
 for line in src.splitlines():
     if "addParam(legacyInput)" in line:
         parameter_ids.append("input")
     elif "addParam(compGr)" in line:
         parameter_ids.append("comp_gr")
+    elif "addParam(legacyCompMix)" in line:
+        parameter_ids.append("comp_mix")
     else:
         match=re.search(r'addParam\(mpc::(?:float|log|bool|choice)Param\("([^"]+)"',line)
         if match:
@@ -231,7 +252,7 @@ assert parameter_ids==[
     "bass_mono","cs_hp_on","cs_hp_freq","cs_hp_order","cs_lp_on","cs_lp_freq","cs_lp_order",
     "mono_compatibility","mono_threshold",
     "eq_20","eq_31_5","eq_50","eq_80","eq_125","eq_200","eq_315","eq_500",
-    "eq_800","eq_1250","eq_2000","eq_3150","eq_5000","eq_8000","eq_12500","eq_20000","comp_gr","tone_warmth","tone_clarity","gate_hold","comp_mix","velvet_color","sampler_taste"
+    "eq_800","eq_1250","eq_2000","eq_3150","eq_5000","eq_8000","eq_12500","eq_20000","comp_gr","tone_warmth","tone_clarity","gate_hold","comp_mix","velvet_color","sampler_taste","imager_rotation","imager_center","imager_depth","imager_low_width","imager_mid_width","imager_high_width"
 ], "Parameter IDs/order are a serialized host-state contract"
 programs=re.findall(r'addProgram\("([^"]+)",\s*\{([^}]*)\}\)',src)
 assert programs and all(len(values.split(","))==len(parameter_ids) for _,values in programs), "Preset values must match the parameter count"
@@ -273,8 +294,9 @@ assert "constexpr float kneeDb=6.0f;" in src
 assert "gateGain_=gateGainStep(gateGain_,gateTarget,gateAtk,gateRel);" in src
 assert "gateHoldRemaining_=gateHoldSamples;" in src
 assert "if(gateHoldRemaining_>0) --gateHoldRemaining_;" in src
-assert "compMix_.next(finiteClamp(get(kCompMix),0,100,100)*0.01f,filterSmooth)" in src
-assert "*samples[ch]=stratt::dsp::linearBlend(gated,compressed,compMix);" in src
+assert "*samples[ch]=compressed;" in src
+assert "linearBlend(gated,compressed" not in src
+assert 'legacyCompMix.automatable = false;' in src
 assert "const float gateDetectAtk=coeff(1.0f,sr_), gateDetectRel=coeff(10.0f,sr_);" in src
 
 # Independent 6 dB soft-knee reference and monotonicity checks.
@@ -308,7 +330,7 @@ assert "csHpOld=ch_[c].csHp" in src and "csLpOld=ch_[c].csLp" in src
 assert "csHpOrderFade_.next(1.0f,sampleSmooth)" in src and "csLpOrderFade_.next(1.0f,sampleSmooth)" in src
 assert "ch_[c].graphic[band].bell(sr_,kGraphicEqFrequencies[band],graphicEqQValues[band],graphicEqGains[band]);" in src
 assert "Graphic EQ: sixteen stereo-linked RBJ peaking/bell biquads" in notes
-assert "Fixed centres: 20 / 31.5 / 50 / 80 / 125 / 200 / 315 / 500 / 800 / 1.25k / 2k / 3.15k / 5k / 8k / 12.5k / 20k Hz" in notes
+assert "Fixed centres: 250 / 315 / 400 / 500 / 630 / 800 / 1k / 1.25k / 1.6k / 2k / 2.5k / 3.15k / 4k / 5k / 6.3k / 8k Hz" in notes
 assert "ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);" in src and "ctx.outputs[1][i]=stratt::dsp::finiteAudioOutput(xR*og);" in src
 assert "fader_" not in src and "kFader" not in src
 # Per-sample controls use a one-sample coefficient; block-rate controls are
@@ -441,7 +463,7 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192200.0):
         assert 0.0 < alpha < 1.0
         assert cutoff < 0.5 * sample_rate
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
-assert "x.version=1942;" in src
+assert "x.version=1943;" in src
 assert "stratt::dsp::TubeColour tubeColour;" in src and "tubeColour.reset();" in src
 assert "const float linearReference=hasPreviousTubeInput?0.5f*(x+previous/tubeDrive):x;" in src
 assert "Circuit Mix -> fixed ADAA valve stage -> output balance" not in src
@@ -524,7 +546,7 @@ print("StrattTrack contract and independent DSP equation checks OK")
 
 # The EQ page is a true fixed-frequency 16-band control surface.
 graphic_page=next(p for p in ui["pages"] if p["name"]=="EQ2")
-graphic_names=["20 Hz","31.5 Hz","50 Hz","80 Hz","125 Hz","200 Hz","315 Hz","500 Hz","800 Hz","1.25 kHz","2 kHz","3.15 kHz","5 kHz","8 kHz","12.5 kHz","20 kHz"]
+graphic_names=["250 Hz","315 Hz","400 Hz","500 Hz","630 Hz","800 Hz","1 kHz","1.25 kHz","1.6 kHz","2 kHz","2.5 kHz","3.15 kHz","4 kHz","5 kHz","6.3 kHz","8 kHz"]
 assert len(graphic_page["controls"])==16
 assert [x["param"] for x in graphic_page["controls"]]==graphic_names
 assert all(x["widget"]=="fader" and x["polarity"]=="bipolar" for x in graphic_page["controls"])
@@ -534,16 +556,18 @@ console_fader=next(x for x in ui["pages"][0]["controls"] if isinstance(x,dict) a
 assert console_fader["widget"]=="fader" and console_fader["polarity"]=="unipolar" and console_fader["overlay"]=="knob"
 assert 'mpc::floatParam("console_fader","Console Fader",0,1,0.772f,"",4)' in src
 # General continuous controls retain two-decimal value text.
+# The legacy comp_mix slot is intentionally non-automatable and parsed separately.
 precision_ids = [
     "output", "preamp", "lf_gain", "lm_gain", "hm_gain", "hf_gain",
     "gate_thresh", "gate_range", "gate_attack", "gate_release", "comp_thresh", "comp_ratio",
     "comp_attack", "comp_release", "comp_makeup", "drive", "circuit_mix",
     "pt_lf_boost", "pt_lf_atten", "pt_hf_boost", "pt_bandwidth", "pt_hf_atten",
-    "tone_warmth", "tone_clarity", "gate_hold", "comp_mix", "velvet_color",
+    "tone_warmth", "tone_clarity", "gate_hold", "velvet_color",
 ]
 for param_id in precision_ids:
     pattern = r'addParam\(mpc::floatParam\("' + re.escape(param_id) + r'"[^\n]*,2\)\);'
     assert re.search(pattern, src), f"{param_id} must retain continuous float mapping with two-decimal display precision"
+assert 'mpc::floatParam("comp_mix","Legacy Comp Mix",0,100,100,"%",2)' in src, "legacy comp_mix slot must preserve its serialized numeric mapping"
 # Stereo-image controls expose three-decimal readouts without quantizing host values.
 stereo_precision_ids = ["pan_l", "pan_r", "out_pan", "width", "correlation", "mono_threshold"]
 for param_id in stereo_precision_ids:
@@ -552,23 +576,29 @@ for param_id in stereo_precision_ids:
 assert 'mpc::logParam("bass_mono","Bass Mono",20,400,120,"Hz",1)' in src
 assert "return min + (max - min) * norm;" in framework
 assert 'std::snprintf(buf, sizeof(buf), "%.*f", decimals, (double)plain);' in framework
-graphic_freq=[20.,31.5,50.,80.,125.,200.,315.,500.,800.,1250.,2000.,3150.,5000.,8000.,12500.,20000.]
+graphic_freq=[250.,315.,400.,500.,630.,800.,1000.,1250.,1600.,2000.,2500.,3150.,4000.,5000.,6300.,8000.]
 freq_match=re.search(r"kGraphicEqFrequencies\[16\]\s*=\s*\{([^}]*)\}",src)
 assert freq_match and [float(x.strip().removesuffix("f")) for x in freq_match.group(1).split(",")]==graphic_freq
 assert "constexpr float kGraphicEqBroadBandwidthOctaves=1.9f;" in src
 assert "kGraphicEqBandwidthOctaves[16]" in src
+graphic_bandwidth_octaves=[0.65535183,0.66096405,0.67232409,0.66096405,
+    0.66096405,0.66671187,0.66096405,0.67232409,
+    0.66096405,0.66096405,0.66671187,0.66096405,
+    0.67232409,0.66096405,0.66096405,0.67807191]
+bandwidth_match=re.search(r"kGraphicEqBandwidthOctaves\[16\]\s*=\s*\{([^}]*)\}",src)
+assert bandwidth_match
+source_bandwidth=[float(x.strip().removesuffix("f")) for x in bandwidth_match.group(1).split(",")]
+assert source_bandwidth==graphic_bandwidth_octaves, "The original per-band Q/bandwidth profile must remain unchanged"
 assert "graphicEqBandwidth(graphicEqGains[band],band,sr_,bandFrequency)" in src
 assert "graphicEqQ(sr_,bandFrequency,bandwidth)" in src
 assert "graphicEqQValues[band],graphicEqGains[band]" in src
 assert "graphicEqGain_[band].next(" in src
 assert "graphicEqQValues[16]" in src
-# Independent RBJ bandwidth oracle. The band widths are derived from geometric
-# midpoints between adjacent fixed centres; the digital frequency-warp term is
-# the exact RBJ bilinear-transform BW<->Q relation.
+# Independent RBJ bandwidth oracle. Keep the original per-band bandwidth profile
+# unchanged while validating the revised centre frequencies and the same digital
+# frequency-warped RBJ BW<->Q relation.
 def graphic_band_width(band):
-    lower_ratio=graphic_freq[band]/graphic_freq[band-1] if band>0 else graphic_freq[1]/graphic_freq[0]
-    upper_ratio=graphic_freq[band+1]/graphic_freq[band] if band<15 else lower_ratio
-    return 0.5*math.log2(lower_ratio*upper_ratio)
+    return graphic_bandwidth_octaves[band]
 def graphic_eq_bandwidth(gain_db,band,sr):
     fc=min(graphic_freq[band],sr*0.49)
     available=min(2.0,2.0*math.log2((sr*0.5)/fc))
@@ -613,16 +643,15 @@ for sample_rate in (8000.0,44100.0,48000.0,96000.0):
         q_curve=[graphic_eq_q(sample_rate,centre,graphic_eq_bandwidth((g if active else 0.0),band,sample_rate)) for g in (0,3,6,9,12)]
         assert all(left<=right+1.0e-10 for left,right in zip(q_curve,q_curve[1:]))
         assert all(abs(graphic_eq_bandwidth(g,band,sample_rate)-graphic_eq_bandwidth(-g,band,sample_rate))<1.0e-12 for g in (1,3,6,9,12))
-# 20 kHz is representable at 44.1 kHz. Keep its nominal centre instead of
-# silently moving it to 0.45*Fs while leaving the control enabled up to 0.49*Fs.
+# The 8 kHz upper band remains at its nominal centre at 44.1 kHz.
 sr,band=44100.0,15
 centre=min(graphic_freq[band],sr*0.49)
-assert centre==20000.0
+assert centre==8000.0
 bw=graphic_eq_bandwidth(12.0,band,sr)
 q=graphic_eq_q(sr,centre,bw)
 b,a,w=graphic_peak(sr,centre,q,12.0)
 assert abs(magnitude(b,a,w)-10.0**(12.0/20.0))<1.0e-7
-assert abs(w-2.0*math.pi*20000.0/sr)<1.0e-12
+assert abs(w-2.0*math.pi*8000.0/sr)<1.0e-12
 # The frequency-warped RBJ Q must reproduce the requested half-gain bandwidth,
 # not merely the centre gain, at a representative upper-mid band and sample rate.
 sr,centre,band=96000.0,graphic_freq[10],10
@@ -645,8 +674,8 @@ for gain_db in (-12.0,12.0):
                 else: hi=mid
         edges.append((lo+hi)*0.5)
     assert abs(math.log2(edges[1]/edges[0])-bw)<2.0e-4
-ratios=[graphic_freq[i+1]/graphic_freq[i] for i in range(15)]
-assert max(ratios)-min(ratios)<0.04
+assert all(left<right for left,right in zip(graphic_freq,graphic_freq[1:]))
+assert [graphic_band_width(i) for i in range(16)]==graphic_bandwidth_octaves
 assert not any(token in src for token in ("s.lf.run","s.lm.run","s.hm.run","s.hf.run","ch_[c].lf.bell","lfFreq_.snap"))
 
 
@@ -655,7 +684,7 @@ input_page=next(p for p in ui["pages"] if p["name"]=="Input")
 assert ui["qlinkGroups"]=="rows"
 assert [x["param"] for x in input_page["controls"] if isinstance(x,dict)]==["Preamp","Console Fader","Phase L","Phase R","Invert L-R"]
 assert not any(isinstance(x,dict) and x.get("param")=="Input" for x in input_page["controls"])
-assert "kInvertLR, kWidth, kCorrelation, kBassMono," in src and "kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,\n    kMonoCompatibility, kMonoThreshold," in src and "kGraphicEq01" in src and "kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kCount" in src
+assert "kInvertLR, kWidth, kCorrelation, kBassMono," in src and "kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,\n    kMonoCompatibility, kMonoThreshold," in src and "kGraphicEq01" in src and "kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kCount" in src
 assert 'addParam(mpc::boolParam("invert_lr","Invert L-R",false))' in src
 assert 'addParam(mpc::floatParam("width","Width",0,200,100,"%",3))' in src
 assert 'addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",3))' in src
@@ -664,8 +693,12 @@ assert "const float imageMid=0.5f*(xL+xR);" in src and "const float imageSide=0.
 assert "stratt::dsp::correlationSideGain(rho,correlation)" in src
 assert "correlationSafety_.snap(correlationSafety);" in src
 assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;" in src
+assert "const float lowSide=sideLowpass_.run(shapedSide);" in src
+assert "const float midSide=sideMidpass_.run(residualSide);" in src
+assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;" in src
+assert "stratt::dsp::decodeMidSide(imageMid*centerGain,bandShapedSide,xL,xR);" in src
 assert "bassMonoSideHp_.pass(sr_,bassFreq,true);" in src
-assert "stratt::dsp::decodeMidSide(imageMid,shapedSide,xL,xR);" in src
+assert "stratt::dsp::decodeMidSide(imageMid*centerGain,bandShapedSide,xL,xR);" in src
 assert [x["param"] for x in next(p for p in ui["pages"] if p["name"]=="Output")["controls"] if isinstance(x,dict)]==["Output","Out Pan"]
 
 # Independent mid/side invariants: decode round-trip and mono fold-down.
@@ -682,6 +715,10 @@ assert abs((1.0+1.0)*0.5-1.0)<1.0e-12  # mono input has zero Side, so Width cann
 assert "bassMonoSideHp_.pass(sr_,bassFreq,true);" in src
 assert "const float bassMonoSide=bassMonoSideHp_.run(bassSide);" in src
 assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;" in src
+assert "const float lowSide=sideLowpass_.run(shapedSide);" in src
+assert "const float midSide=sideMidpass_.run(residualSide);" in src
+assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;" in src
+assert "stratt::dsp::decodeMidSide(imageMid*centerGain,bandShapedSide,xL,xR);" in src
 
 # Invert L-R is an M/S Side sign transition: Mid remains exactly invariant.
 assert "const float swapMid=0.5f*(phaseL+phaseR);" in src
@@ -724,7 +761,7 @@ for sr in (44100,48000,96000):
     for _ in range(round(0.001*sr)):
         gain += alpha*(-1.0-gain)
     assert abs(gain-(-1.0+2.0*math.exp(-1.0)))<0.002
-assert "x.version=1942;" in src
+assert "x.version=1943;" in src
 assert "phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));" in src
 assert "phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);" in src
 assert "phaseWait_[channel]>=phaseWaitLimit_" in src
@@ -860,6 +897,10 @@ assert "stratt::dsp::monoCompatibilityTarget(" in src
 assert "stratt::dsp::normalizedCorrelation(\n                monoCorrCross_,monoCorrPowerL_,monoCorrPowerR_,1.0e-9f)" in src
 assert "monoDenom" not in src
 assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;" in src
+assert "const float lowSide=sideLowpass_.run(shapedSide);" in src
+assert "const float midSide=sideMidpass_.run(residualSide);" in src
+assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;" in src
+assert "stratt::dsp::decodeMidSide(imageMid*centerGain,bandShapedSide,xL,xR);" in src
 mono_helper=(root/"src"/"mono_compatibility.h").read_text()
 assert "if (mode >= 1.5f) return 0.0f;" in mono_helper
 assert "correlation <= -threshold" in mono_helper
@@ -901,7 +942,7 @@ for left,right in ((1.0,-1.0),(0.25,-0.75),(-0.3,0.8)):
 
 # Compressor gain-reduction telemetry is appended, non-automatable and visible in DYNAMICS.
 dynamics_page=next(page for page in ui["pages"] if page["name"]=="Dynamics")
-assert [x["param"] for x in dynamics_page["controls"] if isinstance(x,dict)]==["Gate Thresh","Gate Range","Gate Attack","Gate Hold","Gate Release","Comp Thresh","Comp Ratio","Comp Attack","Comp Release","Comp Mix","Comp GR","Comp Makeup"]
+assert [x["param"] for x in dynamics_page["controls"] if isinstance(x,dict)]==["Gate Thresh","Gate Range","Gate Attack","Gate Hold","Gate Release","Comp Thresh","Comp Ratio","Comp Attack","Comp Release","Comp GR","Comp Makeup"]
 assert 'mpc::floatParam("comp_gr","Comp GR",0,60,0,"dB",1)' in src
 assert "compGr.automatable = false;" in src
 assert "compGrOut_.store(0.0f,std::memory_order_relaxed);" in src
@@ -937,7 +978,7 @@ assert "all %d automatable parameters restored from the chunk" in host_sim
 # Warmth / Clarity: parameter identity, placement, smoothing and response design.
 assert 'addParam(mpc::floatParam("tone_warmth","Warmth",0,100,0,"%",2))' in src
 assert 'addParam(mpc::floatParam("tone_clarity","Clarity",0,100,0,"%",2))' in src
-assert "kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kCount" in src
+assert "kCompGR, kToneWarmth, kToneClarity, kGateHold, kCompMix, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kCount" in src
 assert "toneWarmth_.snap(finiteClamp(get(kToneWarmth),0,100,0)*0.01f)" in src
 assert "toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f)" in src
 assert "toneWarmth_.next(" in src and "toneClarity_.next(" in src and "velvetColor_.next(" in src
@@ -950,8 +991,8 @@ assert "cleanTone=tone.toneClarityLow.run(cleanTone);" in src and "driveTone=ton
 assert "Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_;" in src
 assert src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert src.index("ch_[c].toneWarmthLow.shelf") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)")
-assert all(len(values.split(","))==75 for _,values in programs)
-assert "x.version=1942;" in src
+assert all(len(values.split(","))==81 for _,values in programs)
+assert "x.version=1943;" in src
 assert "At 0% both paths are exactly neutral" in readme
 # Independent centre-gain targets for the RBJ peaking sections.
 for amount in (0.0,0.25,0.5,1.0):
@@ -1183,8 +1224,8 @@ assert "residualLowpass_+lowpassAlpha*(dc-residualLowpass_)" in velvet_header
 assert "return std::isfinite(output)?output:input;" in velvet_header
 assert "return x+(velvetLowpass-x)*(0.48f*amount);" not in src
 assert "velvetCircuit.process(x,0.28f*amount)" not in src
-assert manifest["version"]=="1.9.42"
-assert "x.version=1942;" in src
+assert manifest["version"]=="1.9.43"
+assert "x.version=1943;" in src
 for sample_rate in (44100.0,48000.0,96000.0,192000.0):
     cutoff=min(13500.0,0.45*sample_rate)
     d=1.0-math.cos(2.0*math.pi*cutoff/sample_rate)

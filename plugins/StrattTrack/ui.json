@@ -61,6 +61,36 @@
           "polarity": "bipolar"
         },
         {
+          "param": "Rotation",
+          "widget": "knob",
+          "polarity": "bipolar"
+        },
+        {
+          "param": "Width",
+          "widget": "knob"
+        },
+        {
+          "param": "Low Width",
+          "widget": "knob"
+        },
+        {
+          "param": "Mid Width",
+          "widget": "knob"
+        },
+        {
+          "param": "High Width",
+          "widget": "knob"
+        },
+        {
+          "param": "Center",
+          "widget": "knob",
+          "polarity": "bipolar"
+        },
+        {
+          "param": "Depth",
+          "widget": "knob"
+        },
+        {
           "param": "Bass Mono",
           "widget": "knob"
         },
@@ -73,21 +103,11 @@
           "widget": "knob",
           "overlay": "menu"
         },
+        "empty",
         {
           "param": "Mono Threshold",
           "widget": "knob"
         },
-        {
-          "param": "Width",
-          "widget": "knob"
-        },
-        "empty",
-        "empty",
-        "empty",
-        "empty",
-        "empty",
-        "empty",
-        "empty",
         "empty",
         "empty"
       ],
@@ -194,37 +214,7 @@
       "name": "EQ2",
       "controls": [
         {
-          "param": "20 Hz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "31.5 Hz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "50 Hz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "80 Hz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "125 Hz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "200 Hz",
+          "param": "250 Hz",
           "widget": "fader",
           "polarity": "bipolar",
           "overlay": "knob"
@@ -236,7 +226,19 @@
           "overlay": "knob"
         },
         {
+          "param": "400 Hz",
+          "widget": "fader",
+          "polarity": "bipolar",
+          "overlay": "knob"
+        },
+        {
           "param": "500 Hz",
+          "widget": "fader",
+          "polarity": "bipolar",
+          "overlay": "knob"
+        },
+        {
+          "param": "630 Hz",
           "widget": "fader",
           "polarity": "bipolar",
           "overlay": "knob"
@@ -248,7 +250,19 @@
           "overlay": "knob"
         },
         {
+          "param": "1 kHz",
+          "widget": "fader",
+          "polarity": "bipolar",
+          "overlay": "knob"
+        },
+        {
           "param": "1.25 kHz",
+          "widget": "fader",
+          "polarity": "bipolar",
+          "overlay": "knob"
+        },
+        {
+          "param": "1.6 kHz",
           "widget": "fader",
           "polarity": "bipolar",
           "overlay": "knob"
@@ -260,7 +274,19 @@
           "overlay": "knob"
         },
         {
+          "param": "2.5 kHz",
+          "widget": "fader",
+          "polarity": "bipolar",
+          "overlay": "knob"
+        },
+        {
           "param": "3.15 kHz",
+          "widget": "fader",
+          "polarity": "bipolar",
+          "overlay": "knob"
+        },
+        {
+          "param": "4 kHz",
           "widget": "fader",
           "polarity": "bipolar",
           "overlay": "knob"
@@ -272,19 +298,13 @@
           "overlay": "knob"
         },
         {
+          "param": "6.3 kHz",
+          "widget": "fader",
+          "polarity": "bipolar",
+          "overlay": "knob"
+        },
+        {
           "param": "8 kHz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "12.5 kHz",
-          "widget": "fader",
-          "polarity": "bipolar",
-          "overlay": "knob"
-        },
-        {
-          "param": "20 kHz",
           "widget": "fader",
           "polarity": "bipolar",
           "overlay": "knob"
@@ -334,10 +354,7 @@
           "param": "Comp Release",
           "widget": "knob"
         },
-        {
-          "param": "Comp Mix",
-          "widget": "knob"
-        },
+        "empty",
         {
           "param": "Comp GR",
           "widget": "readout"
