@@ -22,7 +22,7 @@ assert "An unavailable graphic-EQ band must be neutral" in src
 # Double-precision accumulation at stereo matrix and parallel dry/wet summing points.
 assert '#include "dsp_summing.h"' in src
 assert "stratt::dsp::sumProducts(invertL,ilL,invertR,irL)" in src
-assert "stratt::dsp::sumProducts(consoleL,ilR,consoleR,irR)" in src
+assert "stratt::dsp::sumProducts(invertL,ilR,invertR,irR)" in src
 assert "*samples[ch]=compressed;" in src
 assert "stratt::dsp::linearBlend(gated,compressed" not in src
 assert 'legacyCompMix.automatable = false;' in src
@@ -1182,6 +1182,7 @@ signal_stages = [
     "const float swapMid=0.5f*(phaseL+phaseR);",
     "stratt::dsp::decodeMidSide(swapMid,swapSide,invertL,invertR);",
     "stratt::dsp::sumProducts(invertL,ilL,invertR,irL)",
+    "stratt::dsp::sumProducts(invertL,ilR,invertR,irR)",
     "ch_[0].console.process(pannedL,consoleFader);",
     "float xL=consoleL;",
     "float xL=consoleL;",
