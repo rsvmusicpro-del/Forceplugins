@@ -404,9 +404,20 @@
           "param": "Tape",
           "widget": "knob"
         },
-        "empty",
-        "empty",
-        "empty",
+        {
+          "param": "Drive Model",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Drive Bass",
+          "widget": "knob"
+        },
+        {
+          "param": "Sampler Model",
+          "widget": "knob",
+          "overlay": "menu"
+        },
         "empty",
         "empty",
         "empty",
