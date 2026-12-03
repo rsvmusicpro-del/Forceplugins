@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "../plugins/StrattTrack/src/StrattTrack.cpp"
 #include <cmath>
+#include <initializer_list>
 #include <cstdio>
 
 namespace {
