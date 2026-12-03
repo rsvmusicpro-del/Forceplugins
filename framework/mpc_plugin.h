@@ -736,8 +736,28 @@ inline VstIntPtr dispatcher(AEffect* e, VstInt32 opcode, VstInt32 index, VstIntP
             if (index < 0 || index >= count || ptr == nullptr) return 0;
             VstPinProperties* pin = static_cast<VstPinProperties*>(ptr);
             std::memset(pin, 0, sizeof(*pin));
-            std::snprintf(pin->label, sizeof(pin->label), "%s %d", opcode == effGetInputProperties ? "In" : "Out", index + 1);
-            std::snprintf(pin->shortLabel, sizeof(pin->shortLabel), "%s%d", opcode == effGetInputProperties ? "In" : "Out", index + 1);
+            const char* shortPrefix = opcode == effGetInputProperties ? "In" : "Out";
+            std::snprintf(pin->label, sizeof(pin->label), "%s %d", shortPrefix, index + 1);
+            // Preserve the pin number without asking snprintf to fit an
+            // unbounded int into VST's fixed eight-byte shortLabel buffer.
+            char digits[11] = {};
+            const int digitCount = std::snprintf(
+                digits, sizeof(digits), "%u", static_cast<unsigned int>(index) + 1u);
+            if (digitCount > 0) {
+                const size_t maxChars = sizeof(pin->shortLabel) - 1;
+                const size_t digitChars = static_cast<size_t>(digitCount) < maxChars
+                    ? static_cast<size_t>(digitCount) : maxChars;
+                const size_t prefixLimit = maxChars - digitChars;
+                size_t prefixChars = 0;
+                while (shortPrefix[prefixChars] != '\0' && prefixChars < prefixLimit)
+                    ++prefixChars;
+                std::memcpy(pin->shortLabel, shortPrefix, prefixChars);
+                std::memcpy(pin->shortLabel + prefixChars,
+                            digits + digitCount - digitChars, digitChars);
+                pin->shortLabel[prefixChars + digitChars] = '\0';
+            } else {
+                pin->shortLabel[0] = '\0';
+            }
             pin->flags = kVstPinIsActive;
             if ((index & 1) == 0 && index + 1 < count) pin->flags |= kVstPinIsStereo;
             return 1;
