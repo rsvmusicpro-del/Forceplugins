@@ -698,7 +698,7 @@ assert "const float midSide=sideMidpass_.run(residualSide);" in src
 assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;" in src
 assert "stratt::dsp::decodeMidSide(imageMid*centerGain,bandShapedSide,xL,xR);" in src
 assert "bassMonoSideHp_.pass(sr_,bassFreq,true);" in src
-assert "stratt::dsp::decodeMidSide(imageMid,shapedSide,xL,xR);" in src
+assert "stratt::dsp::decodeMidSide(imageMid*centerGain,bandShapedSide,xL,xR);" in src
 assert [x["param"] for x in next(p for p in ui["pages"] if p["name"]=="Output")["controls"] if isinstance(x,dict)]==["Output","Out Pan"]
 
 # Independent mid/side invariants: decode round-trip and mono fold-down.
