@@ -72,6 +72,13 @@ inline float finiteClamp(float x,float lo,float hi,float fallback) {
      const double alpha=std::sqrt(d*d+2.0*d)-d;
      return static_cast<float>(std::isfinite(alpha)?std::fmax(0.0,std::fmin(1.0,alpha)):0.0);
  }
+ // A high-frequency pole whose requested corner is outside the 0.49 Fs
+ // design margin must become a true bypass, not a lower-frequency shelf.
+ inline float nyquistSafeLowpassAlpha(float sampleRate,float cutoff) {
+     if(!std::isfinite(sampleRate)||sampleRate<=0.0f||!std::isfinite(cutoff)) return 1.0f;
+     if(cutoff>=0.49f*sampleRate) return 1.0f;
+     return onePoleLowpassAlpha(sampleRate,cutoff);
+ }
 // Smooth proportional-Q law expressed as bandwidth in octaves. Small moves stay broad;
 // full-scale moves converge on each band's actual fractional-octave spacing.
 inline float graphicEqBandwidth(float gainDb,int band,float sr,float frequency) {
@@ -153,7 +160,11 @@ struct Biquad {
     }
     // Parallel-RLC resonant boost: direct path plus a unity-peak band-pass.
     void resonantBoost(float sr,float f,float q,float gainDb) {
-        f=finiteClamp(f,10.0f,sr*0.45f,1000.0f);
+        if(std::isfinite(sr)&&sr>0.0f&&std::isfinite(f)&&f>=sr*0.49f) {
+            set(1.0,0.0,0.0,1.0,0.0,0.0);
+            return;
+        }
+        f=finiteClamp(f,10.0f,sr*0.49f,1000.0f);
         q=finiteClamp(q,0.25f,8.0f,0.7071f);
         // Keep the entire resonant branch design in double precision. This
         // matters most for the upper Pultec bands near Nyquist, where float
@@ -166,7 +177,11 @@ struct Biquad {
         set(a0+branch*alpha,a1,a2-branch*alpha,a0,a1,a2);
     }
     void shelf(float sr,float f,float gainDb,bool high) {
-        f=finiteClamp(f,10.0f,sr*0.45f,1000.0f);
+        if(high&&std::isfinite(sr)&&sr>0.0f&&std::isfinite(f)&&f>=sr*0.49f) {
+            set(1.0,0.0,0.0,1.0,0.0,0.0);
+            return;
+        }
+        f=finiteClamp(f,10.0f,sr*(high?0.49f:0.45f),1000.0f);
         // RBJ shelf coefficients are designed in double precision and only
         // quantized once by set(), matching the bell-filter stability path.
         const double A=std::pow(10.0,static_cast<double>(gainDb)/40.0);
@@ -519,8 +534,8 @@ public:
     void prepare(double sr,int) override {
         sr_=(std::isfinite(sr)&&sr>=8000.0&&sr<=384000.0)?static_cast<float>(sr):44100.0f;
         valveDcCoef_=std::exp(-2.0f*kPi*3.0f/sr_);
-        tubeHfAlpha_=onePoleLowpassAlpha(sr_,std::fmin(18000.0f,0.45f*sr_));
-        velvetHfAlpha_=onePoleLowpassAlpha(sr_,13500.0f);
+        tubeHfAlpha_=nyquistSafeLowpassAlpha(sr_,18000.0f);
+        velvetHfAlpha_=nyquistSafeLowpassAlpha(sr_,13500.0f);
         phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));
         phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);
         for(auto &c:ch_) { c.inputDc.prepare(sr_,2.0); c.console.prepare(sr_); }
@@ -682,7 +697,7 @@ public:
             const float ptHfAtten=ptHighAtten_.next(finiteClamp(get(kPtHighAtten),0,16,0),filterSmooth);
             const float ptLowBoostAlpha=onePoleLowpassAlpha(sr_,ptLfF);
             const float ptLowAttenAlpha=onePoleLowpassAlpha(sr_,ptLfF*1.41421356f);
-            const float ptHighAttenAlpha=onePoleLowpassAlpha(sr_,ptHfAttF);
+            const float ptHighAttenAlpha=nyquistSafeLowpassAlpha(sr_,ptHfAttF);
             const float ptLowBoostGain=db(ptLfBoost), ptLowAttenGain=db(-ptLfAtten), ptHighAttenGain=db(-ptHfAtten);
             // Pulse Techniques describes the LF boost/cut interaction dip about one decade above the selected CPS corner.
             // Keep the measured shelf split (sqrt(2)) and place the fitted interaction contour at that documented decade; no control or state mapping changes.
