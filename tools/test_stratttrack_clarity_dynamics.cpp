@@ -1,5 +1,6 @@
 #include <cassert>
 #include <cmath>
+#include <cfloat>
 #include <limits>
 #include "clarity_dynamics.h"
 
@@ -55,6 +56,33 @@ int main() {
         if(i>12000) { lowIn+=static_cast<double>(before)*before; lowOut+=static_cast<double>(l)*l; }
     }
     assert(std::fabs(std::sqrt(lowOut/lowIn)-1.0)<0.002);
+
+    // Every supported host rate must remain finite under rapid amount automation.
+    const double rates[]={8000.0,44100.0,48000.0,88200.0,96000.0,192000.0,384000.0};
+    for(double rate:rates) {
+        stratt::dsp::ClarityDynamics stress;
+        stress.prepare(rate);
+        for(int i=0;i<20000;++i) {
+            const double t=static_cast<double>(i)/rate;
+            float l=0.95f*static_cast<float>(std::sin(2.0*pi*std::min(3200.0,0.32*rate)*t));
+            float r=0.91f*static_cast<float>(std::sin(2.0*pi*997.0*t+0.3));
+            const float amount=(i%127)<63?1.0f:0.0f;
+            stress.process(l,r,amount);
+            assert(std::isfinite(l)&&std::isfinite(r));
+            assert(std::isfinite(stress.envelope()));
+        }
+    }
+
+    // Alternating full-scale transients can make the filter correction oppose
+    // the current sample; narrowing an oversized double must never emit Inf.
+    stratt::dsp::ClarityDynamics extreme;
+    extreme.prepare(48000.0);
+    for(int i=0;i<128;++i) {
+        float l=(i&1)?FLT_MAX:-FLT_MAX;
+        float r=(i&1)?-FLT_MAX:FLT_MAX;
+        extreme.process(l,r,1.0f);
+        assert(std::isfinite(l)&&std::isfinite(r));
+    }
 
     float bad=std::numeric_limits<float>::quiet_NaN(),right=0.25f;
     active.process(bad,right,1.0f);
