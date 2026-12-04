@@ -2,6 +2,7 @@
 #include "input_conditioning.h"
 #include <cassert>
 #include <cmath>
+#include <cfloat>
 #include <limits>
 
 int main() {
@@ -45,6 +46,15 @@ int main() {
         assert(std::isfinite(dc.process(0.25f)));
         dc.reset();
         assert(dc.process(0.25f) == 0.25f);
+
+        // Extreme alternating finite inputs must never overflow the float output.
+        dc.reset();
+        for (int i = 0; i < 128; ++i) {
+            const float x = (i & 1) ? FLT_MAX : -FLT_MAX;
+            const float y = dc.process(x);
+            assert(std::isfinite(y));
+            assert(std::fabs(y) <= FLT_MAX);
+        }
     }
     return 0;
 }

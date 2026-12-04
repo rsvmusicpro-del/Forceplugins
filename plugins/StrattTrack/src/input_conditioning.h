@@ -4,7 +4,9 @@
 // to the audible bass band. Coefficients are prepared off the audio thread.
 #pragma once
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace stratt { namespace dsp {
 
@@ -38,7 +40,12 @@ public:
         constexpr double denormalFloor = 1.0e-30;
         if (std::fabs(previousInput_) < denormalFloor) previousInput_ = 0.0;
         if (std::fabs(previousOutput_) < denormalFloor) previousOutput_ = 0.0;
-        return std::isfinite(y) ? static_cast<float>(y) : 0.0f;
+        // A finite double may exceed FLT_MAX. Bound at the float audio boundary
+        // so an extreme but valid input cannot turn into Inf during narrowing.
+        if (!std::isfinite(y)) return 0.0f;
+        const double limit = static_cast<double>(std::numeric_limits<float>::max());
+        const double boundedOutput = std::max(-limit, std::min(limit, y));
+        return static_cast<float>(boundedOutput);
     }
 
 private:

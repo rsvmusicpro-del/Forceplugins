@@ -76,6 +76,12 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_filter_denormals_asan
           "$cxx" "${flags[@]}" tools/test_stratttrack_adaa_spectrum.cpp -o /tmp/test_stratttrack_adaa_spectrum_asan
           ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_adaa_spectrum_asan
+          "$cxx" "${flags[@]}" tools/test_stratttrack_input_stage.cpp -o /tmp/test_stratttrack_input_stage_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_input_stage_asan
+          "$cxx" "${flags[@]}" tools/test_stratttrack_sampler_taste.cpp -o /tmp/test_stratttrack_sampler_taste_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_sampler_taste_asan
+          "$cxx" "${flags[@]}" tools/test_stratttrack_clarity_dynamics.cpp -o /tmp/test_stratttrack_clarity_dynamics_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_clarity_dynamics_asan
       - name: Verify StrattTrack denormal flush boundaries
         run: |
           c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_biquad_denormals.cpp -o /tmp/test_stratttrack_biquad_denormals
