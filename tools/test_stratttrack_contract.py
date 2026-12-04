@@ -339,7 +339,7 @@ assert programs and all(len(values.split(","))==len(parameter_ids) for _,values 
 assert [name for name,_ in programs] == ["Clean"], "Only the requested neutral Clean built-in program may ship"
 assert [(x["parameter"],x["label"]) for x in manifest["knobs"]]==[(0,"Output"),(6,"HP Freq"),(7,"LP Freq")]
 assert [(x["parameter"],x["label"]) for x in manifest["shiftKnobs"]]==[(1,"Preamp"),(17,"Drive"),(18,"Circuit")]
-assert 'floatParam("true_peak","True Peak",-120,24,-120,"dBTP",1)' in src and 'floatParam("loudness","Loudness",-120,10,-120,"LUFS",1)' in src
+assert 'floatParam("true_peak","True Peak",-120,30,-120,"dBTP",1)' in src and 'floatParam("loudness","Loudness",-120,24,-120,"LUFS",1)' in src
 assert "truePeakParam.transient=truePeakParam.automatable=false" in src and "loudnessParam.transient=loudnessParam.automatable=false" in src
 assert any(control.get("param")=="True Peak" and control.get("widget")=="readout" for page in ui["pages"] for control in page["controls"] if isinstance(control,dict))
 assert any(control.get("param")=="Loudness" and control.get("widget")=="readout" for page in ui["pages"] for control in page["controls"] if isinstance(control,dict))
@@ -581,6 +581,7 @@ assert '#include "stratttrack_metering.h"' in src
 assert "loudnessMeter_.prepare(sr_)" in src and "truePeakMeter_.process(outputL,outputR)" in src and "loudnessMeter_.process(outputL,outputR)" in src
 assert src.index("ctx.outputs[0][i]=outputL") < src.index("truePeakMeter_.process(outputL,outputR)") < src.index("loudnessMeter_.process(outputL,outputR)")
 assert "integratedLufs_.store(static_cast<float>(result)" in (root/"src"/"stratttrack_metering.h").read_text()
+assert "double histogramEnergy_[941]" in (root/"src"/"stratttrack_metering.h").read_text()
 
 def onepole_shelf_mag(fc,gain_db,freq,sr=44100.0):
     alpha=1.0-math.exp(-2.0*math.pi*fc/sr)
