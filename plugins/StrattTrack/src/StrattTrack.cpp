@@ -1238,9 +1238,9 @@ private:
             const float peak= truePeakMeter_.takePeak();
             if(peak>0.0f) peakHoldDb=std::max(peakHoldDb,20.0f*std::log10(peak));
             else peakHoldDb=std::max(-120.0f,peakHoldDb-0.1f);
-            const int peakTenths=mpc::clamp(static_cast<int>(std::lround(peakHoldDb*10.0f)),-1200,240);
+            const int peakTenths=mpc::clamp(static_cast<int>(std::lround(peakHoldDb*10.0f)),-1200,300);
             const float integrated=loudnessMeter_.integratedLufs();
-            const int lufsTenths=mpc::clamp(static_cast<int>(std::lround(integrated*10.0f)),-1200,100);
+            const int lufsTenths=mpc::clamp(static_cast<int>(std::lround(integrated*10.0f)),-1200,240);
             const bool compChanged=tenths!=lastTenths;
             const bool peakChanged=peakTenths!=lastPeakTenths;
             const bool lufsChanged=lufsTenths!=lastLufsTenths;
