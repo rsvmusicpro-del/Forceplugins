@@ -22,6 +22,8 @@ public:
         magnetisation_ = 0.0f;
         hfState_ = 0.0f;
         headState_ = 0.0f;
+        previousBounded_ = 0.0f;
+        hasPreviousBounded_ = false;
     }
 
     float process(float input, float amount) {
@@ -41,7 +43,19 @@ public:
         const float drive = 1.0f + 3.0f * amount;
         const float bounded = std::max(-3.0f, std::min(3.0f,
             input * drive + magnetisation_ * (0.10f * amount)));
-        const float shaped = softSaturate(bounded) / drive;
+
+        // First-order ADAA integrates the complete clipped rational transfer.
+        // Subtract its matching interval-average identity and restore the
+        // current sample so the linear programme path does not acquire the
+        // half-sample phase shift of a conventional ADAA stage.
+        const double previous = hasPreviousBounded_ ? previousBounded_ : bounded;
+        const double midpoint = 0.5 * (static_cast<double>(bounded) + previous);
+        const double antialiased = staticAdaa(bounded, previous);
+        const float residual = static_cast<float>(antialiased - midpoint);
+        const float shaped = (bounded + residual) / drive;
+        previousBounded_ = flushDenormal(bounded);
+        hasPreviousBounded_ = true;
+
         magnetisation_ = flushDenormal(magnetisation_ + memoryAlpha_ * (shaped - magnetisation_));
         if (!std::isfinite(magnetisation_)) magnetisation_ = 0.0f;
 
@@ -52,12 +66,45 @@ public:
         return std::isfinite(output) ? flushDenormal(output) : input;
     }
 
+    // Public static reference seams keep the nonlinear transfer independently
+    // testable without involving the stateful magnetic-memory approximation.
+    static double staticTransfer(double x) {
+        const double bounded = std::max(-3.0, std::min(3.0, x));
+        const double x2 = bounded * bounded;
+        return bounded * (27.0 + x2) / (27.0 + 9.0 * x2);
+    }
+
+    static double staticAdaa(double current, double previous) {
+        const double delta = current - previous;
+        const double scale = std::max(1.0, std::max(std::fabs(current), std::fabs(previous)));
+        if (std::fabs(delta) <= 1.0e-7 * scale)
+            return staticTransfer(0.5 * (current + previous));
+        return (staticPrimitive(current) - staticPrimitive(previous)) / delta;
+    }
+
 private:
-    // Odd, monotonic rational soft-knee: unity small-signal slope and a flat
-    // tangent at +/-3, with no per-sample tanh/exp calls.
-    static float softSaturate(float x) {
-        const float x2 = x * x;
-        return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+    // Integral of x(27+x^2)/(27+9x^2), with the transfer held at +/-1
+    // outside +/-3. The logarithm is range-reduced and evaluated with a
+    // short atanh series: no per-sample libm log call in the audio callback.
+    static double fastLogOnePlus(double z) {
+        int exponent = 0;
+        double mantissa = std::frexp(1.0 + z, &exponent);
+        mantissa *= 2.0;
+        --exponent;
+        const double t = (mantissa - 1.0) / (mantissa + 1.0);
+        const double t2 = t * t;
+        const double logMantissa = 2.0 * t *
+            (1.0 + t2 * (1.0 / 3.0 + t2 * (1.0 / 5.0 +
+             t2 * (1.0 / 7.0 + t2 * (1.0 / 9.0 +
+             t2 * (1.0 / 11.0 + t2 * (1.0 / 13.0)))))));
+        return static_cast<double>(exponent) * 0.69314718055994530942 + logMantissa;
+    }
+
+    static double staticPrimitive(double x) {
+        const double a = std::fabs(x);
+        const double edge = 0.5 + (4.0 / 3.0) * 1.38629436111989061884;
+        if (a >= 3.0) return edge + (a - 3.0);
+        return (a * a) / 18.0 + (4.0 / 3.0) * fastLogOnePlus((a * a) / 3.0);
     }
 
     float memoryAlpha_ = 0.0f;
@@ -66,6 +113,8 @@ private:
     float magnetisation_ = 0.0f;
     float hfState_ = 0.0f;
     float headState_ = 0.0f;
+    float previousBounded_ = 0.0f;
+    bool hasPreviousBounded_ = false;
 };
 
 }} // namespace stratt::dsp
