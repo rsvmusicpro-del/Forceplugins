@@ -21,7 +21,7 @@ VstIntPtr telemetryHostCallback(AEffect*, VstInt32 opcode, VstInt32 index,
                                 VstIntPtr, void*, float)
 {
     if(opcode==audioMasterAutomate) {
-        if((index!=kCompGR && index!=kTruePeak && index!=kLufs) || std::this_thread::get_id()==testMainThread)
+        if(index!=kCompGR || std::this_thread::get_id()==testMainThread)
             hostCallbackOnAudioThread.store(true,std::memory_order_relaxed);
         hostNotifications.fetch_add(1,std::memory_order_relaxed);
     }
