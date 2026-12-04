@@ -38,7 +38,7 @@ int main() {
             loudness.process(x,x);
         }
         const double integrated=loudness.integratedLufs();
-        if(!std::isfinite(integrated)||std::fabs(integrated+20.0)>0.4) {
+        if(!std::isfinite(integrated)||std::fabs(integrated+20.0)>0.1) {
             std::fprintf(stderr,"integrated LUFS %.3f at %.0f Hz (expected about -20)\n",integrated,sr);
             return 2;
         }
