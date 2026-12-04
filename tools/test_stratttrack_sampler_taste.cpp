@@ -15,7 +15,9 @@ int main() {
     bypass.prepare(48000.0f);
     for(int i=0;i<count;++i) {
         const float x=static_cast<float>(input[i]);
-        if(bypass.process(x,0.0f)!=x) return 1;
+        const float y=bypass.process(x,0.0f);
+        const float expected=i>=62?static_cast<float>(input[i-62]):0.0f;
+        if(std::fabs(y-expected)>1.0e-7f) return 1;
     }
 
     stratt::dsp::SamplerTaste colour;
@@ -73,6 +75,20 @@ int main() {
         if(!std::isfinite(yHuge)||yHuge!=yMax) return 18;
     }
 
+    // The decimator and interpolator each contribute 31 input-rate samples.
+    // The dry compensation must therefore be 62 samples at every ratio; scaling
+    // this delay by the downsample ratio causes a wet/dry comb-filtering offset.
+    const float latencyRates[]={8000.0f,48000.0f,96000.0f,192000.0f};
+    for(float sr:latencyRates) {
+        stratt::dsp::SamplerTaste latency;
+        latency.prepare(sr);
+        for(int n=0;n<=62;++n) {
+            latency.pushDry(n==0?1.0f:0.0f);
+            const float expected=n==62?1.0f:0.0f;
+            if(latency.delayedDry()!=expected) return 19;
+        }
+    }
+
     // Rapid bypass/re-enable must not leak the pre-bypass programme from
     // the latency-aligned dry ring while the reset wet path is still empty.
     stratt::dsp::SamplerTaste toggled;
@@ -81,12 +97,14 @@ int main() {
         const float x=0.65f*std::sin(static_cast<float>(2.0*pi*733.0*i/48000.0));
         if(!std::isfinite(toggled.process(x,1.0f))) return 10;
     }
-    toggled.process(0.0f,0.0f);
+    // Drain the fixed 62-sample delay while bypassed, then re-enable.
+    for(int i=0;i<80;++i)
+        if(!std::isfinite(toggled.process(0.0f,0.0f))) return 11;
     for(int i=0;i<16;++i)
-        if(toggled.process(0.0f,0.0f)!=0.0f) return 11;
+        if(toggled.process(0.0f,0.0f)!=0.0f) return 12;
     for(int i=0;i<32;++i) {
         const float y=toggled.process(0.0f,0.5f);
-        if(!std::isfinite(y) || std::fabs(y)>1.0e-7f) return 12;
+        if(!std::isfinite(y) || std::fabs(y)>1.0e-7f) return 13;
     }
 
     stratt::dsp::SamplerTaste left,right,reference;
@@ -117,7 +135,10 @@ int main() {
     stratt::dsp::SamplerTaste samplerBypass;
     samplerBypass.prepare(48000.0f);
     const float bypassSample=0.31415927f;
-    if(samplerBypass.process(bypassSample,0.0f,2)!=bypassSample) return 15;
+    if(samplerBypass.process(bypassSample,0.0f,2)!=0.0f) return 15;
+    for(int i=0;i<61;++i)
+        if(samplerBypass.process(0.0f,0.0f,2)!=0.0f) return 19;
+    if(samplerBypass.process(0.0f,0.0f,2)!=bypassSample) return 20;
 
 
     // Fractional model automation interpolates precomputed filter/quantizer tables without spikes.

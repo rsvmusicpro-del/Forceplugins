@@ -690,7 +690,15 @@ public:
     }
     void process(mpc::ProcessContext& ctx) override {
         const int n=ctx.numFrames>0?ctx.numFrames:0; // Process the full host callback; DSP work remains chunked to 64 frames.
-        if(ctx.outputs==nullptr||ctx.numOutputs<1||ctx.outputs[0]==nullptr) return;
+        if(ctx.outputs==nullptr||ctx.numOutputs<1) return;
+        // A stereo host may expose only one writable channel buffer for a callback.
+        // Keep processing the surviving side; the mono-output path still requires
+        // its single destination before it can safely fold down L/R.
+        if(ctx.numOutputs==1) {
+            if(ctx.outputs[0]==nullptr) return;
+        } else if(ctx.outputs[0]==nullptr && ctx.outputs[1]==nullptr) {
+            return;
+        }
         // Per-sample controls use a 10 ms one-pole time constant; block-rate
         // controls are advanced in bounded 64-frame chunks below so their glide
         // does not depend on the host's variable callback size.
@@ -1225,8 +1233,11 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1958;
-        x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1959;
+        x.isInstrument=false; x.numInputs=2; x.numOutputs=2;
+        // Sampler Taste's 63-tap decimator + interpolator contributes 31+31
+        // samples. Its dry path is latency-aligned even at 0% colour.
+        x.latencySamples=62; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
         const float desired=invert?-1.0f:1.0f;

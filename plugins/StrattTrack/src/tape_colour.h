@@ -9,12 +9,33 @@ namespace stratt { namespace dsp {
 
 class TapeColour {
 public:
+    // Exact coefficient for y[n] = alpha*x[n] + (1-alpha)*y[n-1].
+    // Solve the digital -3 dB condition instead of using an analog pole
+    // approximation, which shifts the 15.5 kHz head-loss corner upward.
+    static float lowpassAlpha(float sampleRate, float cutoff) {
+        if (!std::isfinite(sampleRate) || sampleRate <= 0.0f ||
+            !std::isfinite(cutoff) || cutoff <= 0.0f)
+            return 1.0f;
+        if (cutoff >= 0.49f * sampleRate) return 1.0f;
+        const double omega = 2.0 * 3.14159265358979323846 *
+                             static_cast<double>(cutoff) /
+                             static_cast<double>(sampleRate);
+        const double d = 1.0 - std::cos(omega);
+        const double alpha = std::sqrt(d*d + 2.0*d) - d;
+        return std::isfinite(alpha)
+            ? static_cast<float>(std::max(0.0, std::min(1.0, alpha)))
+            : 1.0f;
+    }
+
     void prepare(float sampleRate) {
         const float sr = (std::isfinite(sampleRate) && sampleRate >= 8000.0f)
             ? sampleRate : 44100.0f;
         memoryAlpha_ = 1.0f - std::exp(-1.0f / (0.0025f * sr));
-        hfAlpha_ = 1.0f - std::exp(-2.0f * 3.14159265358979323846f * 15500.0f / sr);
-        headAlpha_ = 1.0f - std::exp(-2.0f * 3.14159265358979323846f * 110.0f / sr);
+        // Match the exact digital -3 dB corner of the one-pole recurrence.
+        // The analog exp approximation shifts the 15.5 kHz head-loss corner
+        // upward substantially at 44.1/48 kHz, changing the intended tape tilt.
+        hfAlpha_ = lowpassAlpha(sr, 15500.0f);
+        headAlpha_ = lowpassAlpha(sr, 110.0f);
         reset();
     }
 

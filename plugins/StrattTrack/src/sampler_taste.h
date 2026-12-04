@@ -40,7 +40,10 @@ public:
     float process(float input,float amount,float model=0.0f) {
         if (!std::isfinite(input)) { reset(); return 0.0f; }
         pushDry(input);
-        if (!std::isfinite(amount) || amount<=0.0f) { if (active_) resetDsp(); return input; }
+        if (!std::isfinite(amount) || amount<=0.0f) {
+            if (active_) resetWetDsp();
+            return delayedDry();
+        }
         // amount is a normalized 0..1 control. Clamp before converting it to
         // a lookup-table index; otherwise finite automation above 1 can index
         // beyond the 101-entry coefficient/quantizer tables.
@@ -50,7 +53,7 @@ public:
         const int modelLo=static_cast<int>(model);
         const int modelHi=modelLo<3?modelLo+1:modelLo;
         const float modelMix=model-static_cast<float>(modelLo);
-        if (intensity<=0) { if (active_) resetDsp(); return input; }
+        if (intensity<=0) { if (active_) resetWetDsp(); return delayedDry(); }
         active_=true;
         const float bounded=input>1.0f?1.0f:(input< -1.0f?-1.0f:input);
         pushInput(bounded);
@@ -108,11 +111,15 @@ public:
         resetDsp();
     }
     void resetDsp() {
-        // Clear the latency-aligned dry path together with the wet resampler.
-        // Otherwise a rapid bypass/re-enable can replay samples from the previous
-        // active period while the freshly reset wet path is still silent.
+        // A host reset clears the fixed-latency dry line as well as the wet path.
         std::memset(dryHistory_,0,sizeof(dryHistory_));
         dryWrite_=0;
+        resetWetDsp();
+    }
+    void resetWetDsp() {
+        // Keep the dry delay line running while the colour is bypassed. The
+        // plugin advertises a fixed 62-sample latency, so clearing this ring on
+        // automation would reintroduce an unreported, time-varying delay.
         std::memset(inputHistory_,0,sizeof(inputHistory_));
         std::memset(lowHistory_,0,sizeof(lowHistory_));
         inputWrite_=lowWrite_=phase_=0;
@@ -126,7 +133,10 @@ public:
         dryWrite_=(dryWrite_+1)%kDryHistory;
     }
     float delayedDry() const {
-        const int delay=((kTaps-1)/2)*(ratio_+1);
+        // The decimator and interpolator are each symmetric 63-tap FIRs at
+        // the input/output rate. Their group delays are 31 + 31 samples,
+        // independent of the integer rate-change ratio.
+        const int delay=(kTaps-1);
         int index=dryWrite_-1-delay;
         while(index<0) index+=kDryHistory;
         return dryHistory_[index];

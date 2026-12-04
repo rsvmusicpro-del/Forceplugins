@@ -599,7 +599,9 @@ double measureMakeupAutomationSample(int hostBlock)
         context.numInputs=2; context.numOutputs=2;
         context.numFrames=count; context.sampleRate=48000.0;
         plugin.process(context);
-        for(int i=0;i<count;++i) if(absoluteOffset+i==255) {
+        // Capture the same source-time sample after the plugin's fixed
+        // 62-sample Sampler Taste latency has elapsed.
+        for(int i=0;i<count;++i) if(absoluteOffset+i==317) {
             probe=outL[i];
             found=true;
         }
