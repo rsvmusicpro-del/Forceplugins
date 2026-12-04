@@ -88,10 +88,10 @@ private:
     // outside +/-3. The logarithm is range-reduced and evaluated with a
     // short atanh series: no per-sample libm log call in the audio callback.
     static double fastLogOnePlus(double z) {
+        // Here z is in [0,3], so one explicit range-reduction step is enough.
+        double mantissa = 1.0 + z;
         int exponent = 0;
-        double mantissa = std::frexp(1.0 + z, &exponent);
-        mantissa *= 2.0;
-        --exponent;
+        if (mantissa >= 2.0) { mantissa *= 0.5; exponent = 1; }
         const double t = (mantissa - 1.0) / (mantissa + 1.0);
         const double t2 = t * t;
         const double logMantissa = 2.0 * t *
