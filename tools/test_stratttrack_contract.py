@@ -1067,8 +1067,8 @@ assert "std::atomic<bool> stopMeter_{false};" in src
 assert "std::thread meterThread_;" in src
 assert "startMeterThread();" in src
 assert "meterWake_.wait_for(lock,std::chrono::milliseconds(33)" in src
-assert "notifyHostParameterChanged(kCompGR);" in src
-assert src.count("set(kCompGR,")==1
+assert "notifyHostParameterChanged(kCompGR);" in src and "notifyHostParameterChanged(kTruePeak);" in src and "notifyHostParameterChanged(kLufs);" in src
+assert src.count("set(kCompGR,")==1 and src.count("set(kTruePeak,")==1 and src.count("set(kLufs,")==1
 assert "get(kCompGR)" not in src
 assert "std::this_thread" not in src
 # Positive display magnitude: unity gain is 0 dB GR; a 0.5 gain is 6.0206 dB GR.
