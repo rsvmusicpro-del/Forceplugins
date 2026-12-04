@@ -126,16 +126,16 @@ public:
         reset();
     }
 
+    // Audio-thread-only producer. The worker owns all windowing, gating,
+    // histogram and logarithm work; the callback only filters and queues energy.
     void reset() {
         channels_[0].reset(); channels_[1].reset();
         energySum_=0.0; samplesInBlock_=0;
-        historyIndex_=historyCount_=0;
-        for(int i=0;i<30;++i) blockHistory_[i]=0.0;
-        for(int i=0;i<941;++i) { histogramEnergy_[i]=0.0; histogramCount_[i]=0; }
-        absoluteEnergy_=0.0; absoluteCount_=0;
         momentaryLufs_.store(-120.0f,std::memory_order_relaxed);
         shortTermLufs_.store(-120.0f,std::memory_order_relaxed);
         integratedLufs_.store(-120.0f,std::memory_order_release);
+        resetBoundary_.store(writeIndex_.load(std::memory_order_acquire),std::memory_order_release);
+        resetGeneration_.fetch_add(1,std::memory_order_release);
     }
 
     void process(float left,float right) {
@@ -144,8 +144,36 @@ public:
         if(++samplesInBlock_>=blockSamples_) {
             const double blockEnergy=energySum_/static_cast<double>(samplesInBlock_);
             energySum_=0.0; samplesInBlock_=0;
-            pushBlock(blockEnergy);
+            const std::uint32_t write=writeIndex_.load(std::memory_order_relaxed);
+            const std::uint32_t read=readIndex_.load(std::memory_order_acquire);
+            if(static_cast<std::uint32_t>(write-read)<kQueueCapacity) {
+                blockQueue_[write&(kQueueCapacity-1)]=blockEnergy;
+                writeIndex_.store(write+1,std::memory_order_release);
+            }
         }
+    }
+
+    // Meter-thread-only consumer. Safe to call at the existing 33 ms UI cadence.
+    void update() {
+        std::uint32_t generation=resetGeneration_.load(std::memory_order_acquire);
+        if(generation!=workerGeneration_) resetWorker(generation);
+        std::uint32_t read=readIndex_.load(std::memory_order_relaxed);
+        const std::uint32_t write=writeIndex_.load(std::memory_order_acquire);
+        while(read!=write) {
+            if(resetGeneration_.load(std::memory_order_acquire)!=workerGeneration_) {
+                generation=resetGeneration_.load(std::memory_order_acquire);
+                resetWorker(generation);
+                return;
+            }
+            processBlock(blockQueue_[read&(kQueueCapacity-1)]);
+            ++read;
+        }
+        if(resetGeneration_.load(std::memory_order_acquire)!=workerGeneration_) {
+            generation=resetGeneration_.load(std::memory_order_acquire);
+            resetWorker(generation);
+            return;
+        }
+        readIndex_.store(read,std::memory_order_release);
     }
 
     float momentaryLufs() const { return momentaryLufs_.load(std::memory_order_acquire); }
@@ -153,12 +181,25 @@ public:
     float integratedLufs() const { return integratedLufs_.load(std::memory_order_acquire); }
 
 private:
+    static const std::uint32_t kQueueCapacity=128;
     static double lufsFromEnergy(double energy) {
         return energy>1.0e-20&&std::isfinite(energy)
             ?-0.691+10.0*std::log10(energy):-120.0;
     }
 
-    void pushBlock(double energy) {
+    void resetWorker(std::uint32_t generation) {
+        historyIndex_=historyCount_=0;
+        for(int i=0;i<30;++i) blockHistory_[i]=0.0;
+        for(int i=0;i<941;++i) { histogramEnergy_[i]=0.0; histogramCount_[i]=0; }
+        absoluteEnergy_=0.0; absoluteCount_=0;
+        workerGeneration_=generation;
+        readIndex_.store(resetBoundary_.load(std::memory_order_acquire),std::memory_order_release);
+        momentaryLufs_.store(-120.0f,std::memory_order_release);
+        shortTermLufs_.store(-120.0f,std::memory_order_release);
+        integratedLufs_.store(-120.0f,std::memory_order_release);
+    }
+
+    void processBlock(double energy) {
         blockHistory_[historyIndex_]=energy;
         historyIndex_=(historyIndex_+1)%30;
         if(historyCount_<30) ++historyCount_;
@@ -207,8 +248,12 @@ private:
     }
 
     KWeighting channels_[2];
-    int blockSamples_=4410,samplesInBlock_=0,historyIndex_=0,historyCount_=0;
+    int blockSamples_=4410,samplesInBlock_=0;
     double energySum_=0.0;
+    double blockQueue_[kQueueCapacity]{};
+    std::atomic<std::uint32_t> writeIndex_{0},readIndex_{0},resetGeneration_{0},resetBoundary_{0};
+    std::uint32_t workerGeneration_=0;
+    int historyIndex_=0,historyCount_=0;
     double blockHistory_[30]{};
     double histogramEnergy_[941]{};
     std::uint64_t histogramCount_[941]{};
