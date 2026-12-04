@@ -414,6 +414,7 @@
           "widget": "knob",
           "overlay": "menu"
         },
+        "empty",
         {
           "param": "Tape",
           "widget": "knob"
@@ -426,7 +427,6 @@
         "empty",
         "empty",
         "empty",
-        "empty",
         "empty"
       ],
       "background": "Fond.png"
@@ -434,6 +434,7 @@
     {
       "name": "Output",
       "controls": [
+        "empty",
         {
           "param": "Out Pan",
           "widget": "knob",
@@ -443,7 +444,6 @@
           "param": "Output",
           "widget": "knob"
         },
-        "empty",
         "empty",
         "empty",
         "empty",
