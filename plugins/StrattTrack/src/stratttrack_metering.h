@@ -28,15 +28,27 @@ public:
         history_[0][write_]=left;
         history_[1][write_]=right;
         float peak=std::max(std::fabs(left),std::fabs(right));
-        // Phase zero is an already-counted sample. The other three phases
-        // estimate the inter-sample waveform at 4x using a 12-tap Blackman
-        // windowed-sinc interpolation kernel, centred five samples in the past.
+        // The middle phase coincides with an already-counted sample. The
+        // remaining phases estimate the three inter-sample positions per
+        // interval using a 12-tap Blackman windowed-sinc kernel with 5.5-sample
+        // group delay. The detector delays only its display, never the audio.
+        static const float coefficients[3][12]={
+            {0.000000000000f,0.002306552766f,-0.014543297437f,0.052765519365f,
+             -0.156201718926f,0.615672944232f,0.615672944232f,-0.156201718926f,
+              0.052765519365f,-0.014543297437f,0.002306552766f,0.000000000000f},
+            {0.000000000000f,0.001741399363f,-0.011167577447f,0.041804122441f,
+             -0.133652922041f,0.877993837964f,0.292664612655f,-0.095466372886f,
+              0.034203372906f,-0.009678567121f,0.001558094167f,0.000000000000f},
+            {0.000000000000f,-0.002110636407f,0.014114549522f,-0.057480556242f,
+              0.238223493619f,0.938963800843f,-0.187792760169f,0.079407831206f,
+             -0.030951068746f,0.009132943808f,-0.001507597434f,0.000000000000f}
+        };
         for(int phase=0;phase<3;++phase) {
             for(int ch=0;ch<2;++ch) {
                 float value=0.0f;
                 for(int tap=0;tap<12;++tap) {
                     const int index=(write_+12-tap)%12;
-                    value+=kPhaseCoefficients[phase][tap]*history_[ch][index];
+                    value+=coefficients[phase][tap]*history_[ch][index];
                 }
                 peak=std::max(peak,std::fabs(value));
             }
@@ -51,23 +63,10 @@ public:
     bool consumeReset() { return resetPending_.exchange(false,std::memory_order_acq_rel); }
 
 private:
-    static const float kPhaseCoefficients[3][12];
     float history_[2][12]{};
     int write_=0;
     std::atomic<float> blockPeak_{0.0f};
     std::atomic<bool> resetPending_{false};
-};
-
-const float TruePeakMeter::kPhaseCoefficients[3][12]={
-    {-0.000000000000f,-0.002110636407f,0.014114549522f,-0.057480556242f,
-      0.238223493619f,0.938963800843f,-0.187792760169f,0.079407831206f,
-     -0.030951068746f,0.009132943808f,-0.001507597434f,-0.000000000000f},
-    {-0.000000000000f,-0.003393245939f,0.023296913993f,-0.100625126928f,
-      0.536184848902f,0.704461954378f,-0.234820651459f,0.107236969780f,
-     -0.043125054398f,0.012942729996f,-0.002159338325f,-0.000000000000f},
-    {-0.000000000000f,-0.002790257702f,0.019765153028f,-0.092200225124f,
-      0.818820727423f,0.358600242128f,-0.153685818055f,0.074438247948f,
-     -0.030733408375f,0.009362440908f,-0.001577102179f,-0.000000000000f}
 };
 
 class LoudnessMeter {
