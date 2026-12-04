@@ -251,6 +251,10 @@ parameter_ids=[]
 for line in src.splitlines():
     if "addParam(compGr)" in line:
         parameter_ids.append("comp_gr")
+    elif "addParam(truePeakParam)" in line:
+        parameter_ids.append("true_peak")
+    elif "addParam(loudnessParam)" in line:
+        parameter_ids.append("loudness")
     else:
         match=re.search(r'addParam\(mpc::(?:float|log|bool|choice)Param\("([^"]+)"',line)
         if match:
