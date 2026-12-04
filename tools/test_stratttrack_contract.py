@@ -431,7 +431,7 @@ assert "csHpOrderFade_.next(1.0f,sampleSmooth)" in src and "csLpOrderFade_.next(
 assert "ch_[c].graphic[band].bell(sr_,kGraphicEqFrequencies[band],graphicEqQValues[band],graphicEqGains[band]);" in src
 assert "Graphic EQ: sixteen stereo-linked RBJ peaking/bell biquads" in notes
 assert "Fixed centres: 250 / 315 / 400 / 500 / 630 / 800 / 1k / 1.25k / 1.6k / 2k / 2.5k / 3.15k / 4k / 5k / 6.3k / 8k Hz" in notes
-assert "ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);" in src and "ctx.outputs[1][i]=stratt::dsp::finiteAudioOutput(xR*og);" in src
+assert "outputL=ctx.outputs[0]?stratt::dsp::finiteAudioOutput(xL*og):0.0f;" in src and "outputR=ctx.outputs[1]?stratt::dsp::finiteAudioOutput(xR*og):0.0f;" in src
 assert "fader_" not in src and "kFader" not in src
 # Per-sample controls use a one-sample coefficient; block-rate controls are
 # refreshed in bounded 64-frame chunks, independent of host callback size.
@@ -570,7 +570,7 @@ assert "x.version=1957;" in src
 assert "stratt::dsp::TubeColour tubeColour;" in src and "tubeColour.reset();" in src
 assert "const float linearReference=hasPreviousTubeInput?0.5f*(x+previous/tubeDrive):x;" in src
 assert "Circuit Mix -> fixed ADAA valve stage -> output balance" not in src
-assert src.index("*samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix)") < src.index("ch_[ch].samplerTaste.process(*samples[ch],samplerTaste,samplerModel)") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("velvetStage(*samples[ch],velvetColor,velvetHfAlpha_,valveDcCoef_)") < src.index("ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);")
+assert src.index("*samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix)") < src.index("ch_[ch].samplerTaste.process(*samples[ch],samplerTaste,samplerModel)") < src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)") < src.index("velvetStage(*samples[ch],velvetColor,velvetHfAlpha_,valveDcCoef_)") < src.index("outputL=ctx.outputs[0]?stratt::dsp::finiteAudioOutput(xL*og):0.0f;")
 r=math.exp(-2.0*math.pi*3.0/44100.0)
 y, x_prev = 0.0, 0.0
 for _ in range(100000):
@@ -1028,7 +1028,7 @@ eq_stage=src.index("x=s.hp.process(x);",width_stage)
 assert bass_stage < correlation_stage < mono_stage < width_stage < eq_stage
 assert src.index("xL=*samples[0];") > src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)")
 assert "monoOutputSafety" not in src and "monoOutputCorr" not in src
-assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
+assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output","True Peak","Loudness"]
 
 # Independent Auto transfer checks: no action above threshold, gradual Side reduction below it.
 def mono_auto_gain(rho, threshold):
@@ -1258,9 +1258,9 @@ print("StrattTrack 20 kHz graphic-EQ centre preservation checks OK")
 
 
 # Out Pan is an output-balance control and must also affect a mono host fold-down.
-assert "if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(stratt::dsp::monoFoldDown(xL,xR)*og);" in src
+assert "if(ctx.numOutputs==1) {" in src
 assert src.index("xL*=oL;") < src.index("if(monoMode>=0.5f)") < src.index("stratt::dsp::applyMonoSideGain(xL,xR,monoStageGain);") < src.index("monoFoldDown(xL,xR)")
-assert src.index("xL*=oL;") < src.index("xR*=oR;") < src.index("if(monoMode>=0.5f)") < src.index("ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);")
+assert src.index("xL*=oL;") < src.index("xR*=oR;") < src.index("if(monoMode>=0.5f)") < src.index("outputL=ctx.outputs[0]?stratt::dsp::finiteAudioOutput(xL*og):0.0f;")
 for pan in (-1.0,0.0,1.0):
     left_gain=math.cos(abs(pan)*math.pi/4.0) if pan>0 else 1.0
     right_gain=math.cos(abs(pan)*math.pi/4.0) if pan<0 else 1.0
@@ -1318,8 +1318,8 @@ signal_stages = [
     "xR*=oR;",
     "if(monoMode>=0.5f) {",
     "stratt::dsp::applyMonoSideGain(xL,xR,monoStageGain);",
-    "if(ctx.numOutputs==1) ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(stratt::dsp::monoFoldDown(xL,xR)*og);",
-    "ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);"
+    "if(ctx.numOutputs==1) {",
+    "outputL=ctx.outputs[0]?stratt::dsp::finiteAudioOutput(xL*og):0.0f;"
 ]
 signal_stage_positions = [src.index(stage) for stage in signal_stages]
 assert signal_stage_positions == sorted(signal_stage_positions), (
@@ -1414,8 +1414,8 @@ assert ui["kit"] == {"theme": "mpc-red", "accent": "ff20a8ff"}
 assert ui["style"]["accent"] == "ff20a8ff"
 assert ui["style"]["muted"] == "ffe6e8eb"
 # The real DSP order is Out Pan followed by the final master Output gain.
-assert src.index("xL*=oL;") < src.index("ctx.outputs[0][i]=stratt::dsp::finiteAudioOutput(xL*og);")
-assert src.index("xR*=oR;") < src.index("ctx.outputs[1][i]=stratt::dsp::finiteAudioOutput(xR*og);")
+assert src.index("xL*=oL;") < src.index("outputL=ctx.outputs[0]?stratt::dsp::finiteAudioOutput(xL*og):0.0f;")
+assert src.index("xR*=oR;") < src.index("outputR=ctx.outputs[1]?stratt::dsp::finiteAudioOutput(xR*og):0.0f;")
 print("StrattTrack Output page order, high-contrast accent and label contrast checks OK")
 
 
