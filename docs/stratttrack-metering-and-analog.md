@@ -22,7 +22,7 @@ The meter applies two K-weighting sections per channel:
 
 It accumulates stereo weighted energy into 100 ms blocks, forms 400 ms momentary windows with 75% overlap and 3 s short-term windows, then computes integrated loudness using the -70 LUFS absolute gate and -10 LU relative gate. A fixed 941-bin histogram bounds memory and avoids allocation. The integrated readout is updated at the 100 ms block cadence and formatted on the existing non-audio meter thread.
 
-At 48 kHz the K-weighting stages use the tabulated ITU-R BS.1770-4 coefficients verbatim; other supported rates remap the same analog prototypes through the bilinear transform. The 997 Hz, -20 dBFS stereo calibration is regression-tested across 44.1, 48, 96 and 192 kHz. The sample loop performs only fixed biquad arithmetic, a small fixed polyphase FIR, and energy accumulation. Logarithms and histogram gating run once per 100 ms block, not once per sample. No allocation, locks, I/O or host notification is performed in the audio callback.
+At 48 kHz the K-weighting stages use the tabulated ITU-R BS.1770-4 coefficients verbatim; other supported rates remap the same analog prototypes through the bilinear transform. The 997 Hz, -20 dBFS stereo calibration is regression-tested across 44.1, 48, 96 and 192 kHz. The sample loop performs only fixed biquad arithmetic, a small fixed polyphase FIR, and energy accumulation. Logarithms and histogram gating run on the existing meter worker as it consumes 100 ms blocks; the audio callback performs no logarithms or histogram scans. No allocation, locks, I/O or host notification is performed in the audio callback.
 
 ## Valve supply-sag approximation
 
