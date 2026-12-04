@@ -1231,6 +1231,7 @@ private:
                 return stopMeter_.load(std::memory_order_acquire);
             });
             if(stopMeter_.load(std::memory_order_acquire)) break;
+            loudnessMeter_.update();
             const float gain=finiteClamp(compGainOut_.load(std::memory_order_relaxed),1.0e-7f,1.0f,1.0f);
             const float reading=finiteClamp(-20.0f*std::log10(gain),0.0f,kCompGainDbMax,0.0f);
             const int tenths=mpc::clamp(static_cast<int>(std::lround(reading*10.0f)),0,1320);
