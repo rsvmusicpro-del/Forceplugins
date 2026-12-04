@@ -126,7 +126,7 @@ assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
 assert manifest["version"]=="1.9.59"
-assert "x.version=1959;" in src, "Host PluginInfo version must match manifest 1.9.57"
+assert "x.version=1959;" in src, "Host PluginInfo version must match manifest 1.9.59"
 assert "kSamplerModel, kCompDetector, kCount" in src
 assert 'addParam(mpc::choiceParam("comp_detector","Comp Detector",{"Peak","RMS"},0));' in src
 assert "compDetectorMode_.snap(finiteClamp(static_cast<float>(getInt(kCompDetector)),0,1,0));" in src
