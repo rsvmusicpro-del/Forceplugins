@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <limits>
 
 namespace {
 constexpr int kFrames = 512;
@@ -98,6 +99,37 @@ int main()
         context.numFrames = kFrames;
         context.sampleRate = 44100.0;
         plugin.process(context);
+    }
+
+    // Corrupt samples must be contained at the input boundary and must not
+    // poison recursive DSP state or prevent subsequent valid audio from passing.
+    {
+        StrattTrack plugin;
+        plugin.prepare(44100.0, 128);
+        makeInput(inputLeft, inputRight);
+        inputLeft[127] = std::numeric_limits<float>::quiet_NaN();
+        inputRight[128] = std::numeric_limits<float>::infinity();
+        inputLeft[129] = -std::numeric_limits<float>::infinity();
+        for (int i = 0; i < kFrames; ++i) {
+            outputLeft[i] = kSentinel;
+            outputRight[i] = kSentinel;
+        }
+        float* outputs[2] = {outputLeft, outputRight};
+        mpc::ProcessContext context;
+        context.inputs = inputs;
+        context.outputs = outputs;
+        context.numInputs = 2;
+        context.numOutputs = 2;
+        context.numFrames = kFrames;
+        context.sampleRate = 44100.0;
+        plugin.process(context);
+        if (!changedAndFinite(outputLeft, "left after corrupt input")) return 1;
+        if (!changedAndFinite(outputRight, "right after corrupt input")) return 1;
+        if (std::fabs(outputLeft[kFrames - 1]) < 1.0e-5f ||
+            std::fabs(outputRight[kFrames - 1]) < 1.0e-5f) {
+            std::fprintf(stderr, "valid audio did not recover after NaN/Inf input\n");
+            return 1;
+        }
     }
 
     std::puts("StrattTrack partial stereo output regressions: PASS");
