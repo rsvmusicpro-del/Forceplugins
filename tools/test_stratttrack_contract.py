@@ -246,7 +246,7 @@ output_page=next(p for p in ui["pages"] if p["name"]=="Output")
 assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output","True Peak","Loudness"]
 assert all(sum(1 for page in ui["pages"] for control in page["controls"] if isinstance(control,dict) and control.get("param")==name)==1 for name in ("Output","Out Pan","Comp GR","Gate Hold"))
 assert not any(isinstance(control,dict) and control.get("param")=="Fader" for page in ui["pages"] for control in page["controls"])
-assert len(re.findall(r"addParam\(",src))==75
+assert len(re.findall(r"addParam\(",src))==77
 parameter_ids=[]
 for line in src.splitlines():
     if "addParam(compGr)" in line:
