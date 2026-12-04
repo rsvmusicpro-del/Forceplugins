@@ -567,9 +567,9 @@ public:
         addParam(mpc::choiceParam("sampler_model","Sampler Model",{"Classic","MPC60","SP1200","S950"},0));
         // Peak remains the compatibility default; RMS is a selectable power-domain detector.
         addParam(mpc::choiceParam("comp_detector","Comp Detector",{"Peak","RMS"},0));
-        mpc::Param truePeakParam=mpc::floatParam("true_peak","True Peak",-120,24,-120,"dBTP",1);
+        mpc::Param truePeakParam=mpc::floatParam("true_peak","True Peak",-120,30,-120,"dBTP",1);
         truePeakParam.transient=truePeakParam.automatable=false; addParam(truePeakParam);
-        mpc::Param loudnessParam=mpc::floatParam("loudness","Loudness",-120,10,-120,"LUFS",1);
+        mpc::Param loudnessParam=mpc::floatParam("loudness","Loudness",-120,24,-120,"LUFS",1);
         loudnessParam.transient=loudnessParam.automatable=false; addParam(loudnessParam);
         addProgram("Clean", {
             0, 0, 0, 0, -100, 100, 20, 22000, -80, 60, 1, 120,
@@ -588,9 +588,9 @@ public:
         if(index==kCompGR) {
             std::snprintf(buffer,sizeof(buffer),"%.1f dB",finiteClamp(plainValue,0.0f,kCompGainDbMax,0.0f));
         } else if(index==kTruePeak) {
-            std::snprintf(buffer,sizeof(buffer),"%.1f dBTP",finiteClamp(plainValue,-120.0f,24.0f,-120.0f));
+            std::snprintf(buffer,sizeof(buffer),"%.1f dBTP",finiteClamp(plainValue,-120.0f,30.0f,-120.0f));
         } else if(index==kLufs) {
-            std::snprintf(buffer,sizeof(buffer),"%.1f LUFS",finiteClamp(plainValue,-120.0f,10.0f,-120.0f));
+            std::snprintf(buffer,sizeof(buffer),"%.1f LUFS",finiteClamp(plainValue,-120.0f,24.0f,-120.0f));
         } else return false;
         out=buffer;
         return true;
