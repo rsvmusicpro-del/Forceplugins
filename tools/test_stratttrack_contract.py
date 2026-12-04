@@ -802,7 +802,7 @@ assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+hi
 assert "stratt::dsp::decodeMidSide(safetyMid,bandShapedSide*bandSafety,xL,xR);" in src
 assert "bassMonoSideHp_.pass(sr_,bassFreq,true);" in src
 assert "stratt::dsp::decodeMidSide(safetyMid,bandShapedSide*bandSafety,xL,xR);" in src
-assert [x["param"] for x in next(p for p in ui["pages"] if p["name"]=="Output")["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
+assert [x["param"] for x in next(p for p in ui["pages"] if p["name"]=="Output")["controls"] if isinstance(x,dict)]==["Out Pan","Output","True Peak","Loudness"]
 
 # Independent mid/side invariants: decode round-trip and mono fold-down.
 for left,right in ((1.0,1.0),(1.0,-1.0),(0.25,-0.75),(-0.3,0.8)):
@@ -1099,7 +1099,7 @@ assert "cleanTone=tone.toneClarityLow.run(cleanTone);" in src and "driveTone=ton
 assert "Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_,tape_;" in src
 assert src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert src.index("ch_[c].toneWarmthLow.shelf") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)")
-assert all(len(values.split(","))==75 for _,values in programs)
+assert all(len(values.split(","))==77 for _,values in programs)
 assert "x.version=1957;" in src
 assert "At 0% both paths are exactly neutral" in readme
 # Independent centre-gain targets for the RBJ peaking sections.
