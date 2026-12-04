@@ -135,7 +135,10 @@ int main() {
     stratt::dsp::SamplerTaste samplerBypass;
     samplerBypass.prepare(48000.0f);
     const float bypassSample=0.31415927f;
-    if(samplerBypass.process(bypassSample,0.0f,2)!=bypassSample) return 15;
+    if(samplerBypass.process(bypassSample,0.0f,2)!=0.0f) return 15;
+    for(int i=0;i<61;++i)
+        if(samplerBypass.process(0.0f,0.0f,2)!=0.0f) return 19;
+    if(samplerBypass.process(0.0f,0.0f,2)!=bypassSample) return 20;
 
 
     // Fractional model automation interpolates precomputed filter/quantizer tables without spikes.
