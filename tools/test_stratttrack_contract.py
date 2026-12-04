@@ -365,7 +365,7 @@ assert "tape_.snap(finiteClamp(get(kTape),0,100,0)*0.01f)" in src
 assert "tape_.next(tapeTarget,sampleSmooth)" in src
 assert 'addParam(mpc::floatParam("tape","Tape",0,100,0,"%",2))' in src
 assert "static double staticTransfer(double x)" in tape_header and "static double staticAdaa(double current, double previous)" in tape_header
-assert "magnetisation_ * (0.10f * amount)" in tape_header and "staticPrimitive(double x)" in tape_header
+assert "static_cast<double>(magnetisation_) * (0.10 * amount)" in tape_header and "staticPrimitive(double x)" in tape_header
 assert "previousRaw_ = flushDenormal(raw)" in tape_header and "const float residual = static_cast<float>(antialiased - midpoint)" in tape_header
 assert "hfState_ = flushDenormal(hfState_ + hfAlpha_ * (shaped - hfState_))" in tape_header
 assert "headState_ = flushDenormal(headState_ + headAlpha_ * (input - headState_))" in tape_header
