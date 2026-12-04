@@ -22,8 +22,8 @@ public:
         magnetisation_ = 0.0f;
         hfState_ = 0.0f;
         headState_ = 0.0f;
-        previousBounded_ = 0.0f;
-        hasPreviousBounded_ = false;
+        previousRaw_ = 0.0f;
+        hasPreviousRaw_ = false;
     }
 
     float process(float input, float amount) {
@@ -41,20 +41,21 @@ public:
         // Calibrated drive rises with amount; feedback models short magnetic
         // memory without an unstable recursive feedback loop.
         const float drive = 1.0f + 3.0f * amount;
-        const float bounded = std::max(-3.0f, std::min(3.0f,
-            input * drive + magnetisation_ * (0.10f * amount)));
+        const double driven = static_cast<double>(input) * drive +
+                              static_cast<double>(magnetisation_) * (0.10 * amount);
+        const float raw = static_cast<float>(std::max(-64.0, std::min(64.0, driven)));
 
-        // First-order ADAA integrates the complete clipped rational transfer.
-        // Subtract its matching interval-average identity and restore the
-        // current sample so the linear programme path does not acquire the
-        // half-sample phase shift of a conventional ADAA stage.
-        const double previous = hasPreviousBounded_ ? previousBounded_ : bounded;
-        const double midpoint = 0.5 * (static_cast<double>(bounded) + previous);
-        const double antialiased = staticAdaa(bounded, previous);
+        // First-order ADAA integrates the complete clipped rational transfer,
+        // including its flat continuation outside +/-3. Subtract the matching
+        // interval-average identity and restore the current sample so the clean
+        // programme path does not acquire ADAA's half-sample phase shift.
+        const double previous = hasPreviousRaw_ ? previousRaw_ : raw;
+        const double midpoint = 0.5 * (static_cast<double>(raw) + previous);
+        const double antialiased = staticAdaa(raw, previous);
         const float residual = static_cast<float>(antialiased - midpoint);
-        const float shaped = (bounded + residual) / drive;
-        previousBounded_ = flushDenormal(bounded);
-        hasPreviousBounded_ = true;
+        const float shaped = (raw + residual) / drive;
+        previousRaw_ = flushDenormal(raw);
+        hasPreviousRaw_ = true;
 
         magnetisation_ = flushDenormal(magnetisation_ + memoryAlpha_ * (shaped - magnetisation_));
         if (!std::isfinite(magnetisation_)) magnetisation_ = 0.0f;
@@ -113,8 +114,8 @@ private:
     float magnetisation_ = 0.0f;
     float hfState_ = 0.0f;
     float headState_ = 0.0f;
-    float previousBounded_ = 0.0f;
-    bool hasPreviousBounded_ = false;
+    float previousRaw_ = 0.0f;
+    bool hasPreviousRaw_ = false;
 };
 
 }} // namespace stratt::dsp
