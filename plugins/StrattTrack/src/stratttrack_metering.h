@@ -131,7 +131,7 @@ public:
         energySum_=0.0; samplesInBlock_=0;
         historyIndex_=historyCount_=0;
         for(int i=0;i<30;++i) blockHistory_[i]=0.0;
-        for(int i=0;i<801;++i) { histogramEnergy_[i]=0.0; histogramCount_[i]=0; }
+        for(int i=0;i<941;++i) { histogramEnergy_[i]=0.0; histogramCount_[i]=0; }
         absoluteEnergy_=0.0; absoluteCount_=0;
         momentaryLufs_.store(-120.0f,std::memory_order_relaxed);
         shortTermLufs_.store(-120.0f,std::memory_order_relaxed);
@@ -170,7 +170,7 @@ private:
         const double momentary=lufsFromEnergy(momentaryEnergy);
         momentaryLufs_.store(static_cast<float>(momentary),std::memory_order_release);
         if(momentary>=-70.0) {
-            const int bin=std::max(0,std::min(800,static_cast<int>((momentary+70.0)*10.0)));
+            const int bin=std::max(0,std::min(940,static_cast<int>((momentary+70.0)*10.0)));
             histogramEnergy_[bin]+=momentaryEnergy;
             ++histogramCount_[bin];
             absoluteEnergy_+=momentaryEnergy;
@@ -195,7 +195,7 @@ private:
         const double relativeGate=std::max(-70.0,ungated-10.0);
         double energy=0.0;
         std::uint64_t count=0;
-        for(int i=0;i<801;++i) {
+        for(int i=0;i<941;++i) {
             const double binCentre=-70.0+(static_cast<double>(i)+0.5)*0.1;
             if(binCentre>=relativeGate) {
                 energy+=histogramEnergy_[i];
@@ -210,8 +210,8 @@ private:
     int blockSamples_=4410,samplesInBlock_=0,historyIndex_=0,historyCount_=0;
     double energySum_=0.0;
     double blockHistory_[30]{};
-    double histogramEnergy_[801]{};
-    std::uint64_t histogramCount_[801]{};
+    double histogramEnergy_[941]{};
+    std::uint64_t histogramCount_[941]{};
     double absoluteEnergy_=0.0;
     std::uint64_t absoluteCount_=0;
     std::atomic<float> momentaryLufs_{-120.0f},shortTermLufs_{-120.0f},integratedLufs_{-120.0f};
