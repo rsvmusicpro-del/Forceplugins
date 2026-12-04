@@ -197,7 +197,7 @@ The Drive/Circuit ADAA path keeps its existing rational transfer and input/Drive
 
 ## 1.9.8 eight-page control layout and DSP path
 
-The interface is organized into eight pages: **Input**, **Imager**, **Filters**, **Pultec EQ**, **Graphic EQ**, **Dynamics**, **Colour** and **Output**. HP/LP and both Cleansweep filters are isolated on Filters; the Pultec EQ and 16-band Graphic EQ each have a dedicated page. Imager controls follow the stereo-processing sequence, from Rotation and Bass Mono through correlation protection, width shaping and centre/depth.
+The interface is organized into eight pages: **Input**, **Imager**, **Filters**, **Pultec EQ**, **Graphic EQ**, **Dynamics**, **Colour** and **Output**. HP/LP and both Cleansweep filters are isolated on Filters; the Pultec EQ and 16-band Graphic EQ each have a dedicated page. Imager controls follow the stereo-processing sequence, beginning with Stereo Doubler before Rotation, then Bass Mono, correlation protection, width shaping and centre/depth.
 
 The active DSP order is: Preamp → Phase L / Phase R → Invert L-R → Input Pan L / Pan R → Console Fader → Stereo Doubler → Rotation → Bass Mono → Correlation → Mono Compatibility / Mono Threshold → Width → Low/Mid/High Width → Center / Depth → HP / LP → Cleansweep → Pultec EQ → Graphic EQ → Gate → Compressor → Drive → Warmth → Clarity → Circuit Mix → Out Pan → Output. The Auto mono-protection decision acts in the Imager before width shaping. Full mode additionally reuses that same smoothed Side-gain decision as a strict dual-mono output invariant; it does not create a second detector. The fixed ADAA valve voicing is implemented internally as the final substage of Circuit Mix.
 
