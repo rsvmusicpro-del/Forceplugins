@@ -73,6 +73,20 @@ int main() {
         if(!std::isfinite(yHuge)||yHuge!=yMax) return 18;
     }
 
+    // The decimator and interpolator each contribute 31 input-rate samples.
+    // The dry compensation must therefore be 62 samples at every ratio; scaling
+    // this delay by the downsample ratio causes a wet/dry comb-filtering offset.
+    const float latencyRates[]={8000.0f,48000.0f,96000.0f,192000.0f};
+    for(float sr:latencyRates) {
+        stratt::dsp::SamplerTaste latency;
+        latency.prepare(sr);
+        for(int n=0;n<=62;++n) {
+            latency.pushDry(n==0?1.0f:0.0f);
+            const float expected=n==62?1.0f:0.0f;
+            if(latency.delayedDry()!=expected) return 19;
+        }
+    }
+
     // Rapid bypass/re-enable must not leak the pre-bypass programme from
     // the latency-aligned dry ring while the reset wet path is still empty.
     stratt::dsp::SamplerTaste toggled;
