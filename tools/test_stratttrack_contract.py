@@ -1209,8 +1209,10 @@ for left,right in ((0.8,-0.2),(0.1,0.9),(-0.7,-0.3)):
         assert abs((mono_l+mono_r)*0.5-mid)<1.0e-12
 # The Full-mode safety pass is deliberately repeated after channel-local colour
 # state, so independent filter/valve memories cannot recreate a Side residual.
-mono_lock=src.index("if(monoMode>=0.5f)")
 tube_stage=src.index("tubeStage(*samples[ch]")
+# There is an earlier pre-colour mono protection pass. Assert the required
+# second pass specifically: it must follow channel-local colour histories.
+mono_lock=src.index("if(monoMode>=0.5f)", tube_stage)
 output_balance=src.index("if(ctx.numOutputs==1)", tube_stage)
 assert tube_stage < mono_lock < output_balance
 assert "stratt::dsp::applyMonoSideGain(xL,xR,monoStageGain);" in src
