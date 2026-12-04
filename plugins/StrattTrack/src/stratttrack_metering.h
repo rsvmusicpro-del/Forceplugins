@@ -47,7 +47,7 @@ public:
         for(int phase=0;phase<3;++phase) {
             for(int ch=0;ch<2;++ch) {
                 float value=0.0f;
-                for(int tap=0;tap<12;++tap) {
+                for(int tap=1;tap<11;++tap) {
                     const int index=(write_+12-tap)%12;
                     value+=kTruePeakPhaseCoefficients[phase][tap]*history_[ch][index];
                 }
