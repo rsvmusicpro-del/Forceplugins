@@ -126,7 +126,10 @@ public:
         dryWrite_=(dryWrite_+1)%kDryHistory;
     }
     float delayedDry() const {
-        const int delay=((kTaps-1)/2)*(ratio_+1);
+        // The decimator and interpolator are each symmetric 63-tap FIRs at
+        // the input/output rate. Their group delays are 31 + 31 samples,
+        // independent of the integer rate-change ratio.
+        const int delay=(kTaps-1);
         int index=dryWrite_-1-delay;
         while(index<0) index+=kDryHistory;
         return dryHistory_[index];
