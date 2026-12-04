@@ -243,7 +243,7 @@ assert "0.010f*std::fmax(sr_,1.0f)" in src
 assert "x.version=1957;" in src
 assert len(ui["pages"])==8  # eight functional pages requested
 output_page=next(p for p in ui["pages"] if p["name"]=="Output")
-assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
+assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output","True Peak","Loudness"]
 assert all(sum(1 for page in ui["pages"] for control in page["controls"] if isinstance(control,dict) and control.get("param")==name)==1 for name in ("Output","Out Pan","Comp GR","Gate Hold"))
 assert not any(isinstance(control,dict) and control.get("param")=="Fader" for page in ui["pages"] for control in page["controls"])
 assert len(re.findall(r"addParam\(",src))==75
