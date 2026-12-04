@@ -51,7 +51,7 @@ for i in range(1000):
 
 checked = 0
 for branch, plugin, ui_name, param_count, ver in [
-    ("feature/stratttrack", "StrattTrack", "Input", 75, "1.9.56"),
+    ("feature/stratttrack", "StrattTrack", "Input", 75, "1.9.57"),
     ("feature/strattpultek", "StrattPultek", "CONSOLE", 17, "1.9.9"),
 ]:
     project=root/"plugins"/plugin
@@ -82,7 +82,7 @@ for i in range(1001):
 stratt_source = (root / "plugins/StrattTrack/src/StrattTrack.cpp").read_text()
 assert "monoStageGain" in stratt_source
 assert "monoCompatibilityStageGain" in stratt_source
-assert "x.version=1956;" in stratt_source
+assert "x.version=1957;" in stratt_source
 assert "ptLfF*10.0f" in stratt_source  # Pultec LF interaction contour follows the measured decade-above centre.
 
 assert checked == 1
