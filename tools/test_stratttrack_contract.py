@@ -350,6 +350,7 @@ assert src.index("ch_[ch].samplerTaste.process(*samples[ch],samplerTaste,sampler
 tape_header=(root/"src"/"tape_colour.h").read_text()
 assert '#include "tape_colour.h"' in src and "stratt::dsp::TapeColour tape;" in src
 assert "c.tape.prepare(sr_)" in src and "samplerTaste_,tape_;" in src
+assert "c.tubeColour.prepare(sr_)" in src and "supplySag_" in (root/"src"/"tube_colour.h").read_text()
 assert "tape_.snap(finiteClamp(get(kTape),0,100,0)*0.01f)" in src
 assert "tape_.next(tapeTarget,sampleSmooth)" in src
 assert 'addParam(mpc::floatParam("tape","Tape",0,100,0,"%",2))' in src
