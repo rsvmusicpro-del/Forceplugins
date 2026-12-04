@@ -54,7 +54,7 @@ assert "correlationDetectorHp_[c].pass(sr_,bassFreq,true)" in src
 assert "correlationDetectorHp_[0].run(xL)" in src and "correlationDetectorHp_[1].run(xR)" in src
 assert "stratt::dsp::normalizedCorrelation(" in src
 assert "correlationSafety_.snap(1.0f);" in src
-assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth;" in src
+assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;" in src
 assert "const float lowSide=sideLowpass_.run(shapedSide);" in src
 assert "const float midSide=sideMidpass_.run(residualSide);" in src
 assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;" in src
@@ -1287,12 +1287,13 @@ signal_stages = [
     "stratt::dsp::decodeMidSide(swapMid,swapSide,invertL,invertR);",
     "ch_[0].console.process(pannedL,consoleFader);",
     "float xL=consoleL;",
+    "const float doublerMid=0.5f*(xL+xR);",
     "if(rotation!=0.0f) {",
     "const float bassMid=0.5f*(xL+xR);",
     "const float rho=stratt::dsp::normalizedCorrelation(",
     "stratt::dsp::monoCompatibilityTarget(",
-    "const float generatedDoublerSide=(doublerTarget>0.0f || doublerMix>1.0e-4f)",
-    "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth;",
+    "const float imageMid=0.5f*(xL+xR);",
+    "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;",
     "x=s.hp.process(x); x=s.lp.process(x);",
     "float csHpWet=s.csHp.process(x);",
     "s.ptLowBoostState+=ptLowBoostAlpha",
@@ -1316,23 +1317,24 @@ signal_stages = [
 signal_stage_positions = [src.index(stage) for stage in signal_stages]
 assert signal_stage_positions == sorted(signal_stage_positions), (
     "StrattTrack DSP signal order changed: Preamp -> Phase -> Invert L-R -> "
-    "Pan L/R -> Console Fader -> Rotation -> Bass Mono -> Correlation -> Mono Compatibility -> "
-    "Stereo Doubler -> Width -> HP/LP -> Cleansweep -> Pultec -> Graphic EQ -> Gate -> Comp -> "
+    "Pan L/R -> Console Fader -> Stereo Doubler -> Rotation -> Bass Mono -> Correlation -> Mono Compatibility -> "
+    "Width -> HP/LP -> Cleansweep -> Pultec -> Graphic EQ -> Gate -> Comp -> "
     "Drive -> Warmth -> Clarity -> Circuit Mix -> Out Pan -> Output"
 )
 print("StrattTrack requested end-to-end DSP signal order checks OK")
 
-# The mono doubler remains the final host parameter and follows global Width in the Imager layout.
+# The mono doubler remains the final host parameter and is first in the Imager UI layout.
 assert "kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kCount" in src
 assert 'addParam(mpc::boolParam("stereo_doubler","Stereo Doubler",false));' in src
 assert ui["pages"][1]["name"]=="Imager"
-assert [x["param"] for x in ui["pages"][1]["controls"] if isinstance(x,dict)]==["Rotation","Bass Mono","Correlation","Mono Compatibility","Mono Threshold","Width","Stereo Doubler","Low Width","Mid Width","High Width","Center","Depth"]
+assert [x["param"] for x in ui["pages"][1]["controls"] if isinstance(x,dict)]==["Stereo Doubler","Rotation","Bass Mono","Correlation","Mono Compatibility","Mono Threshold","Width","Low Width","Mid Width","High Width","Center","Depth"]
 assert 'const bool monoInputBus=ctx.numInputs<2 || ctx.inputs==nullptr || ctx.inputs[1]==nullptr;' in src
 assert 'const float r=monoInputBus?l:' in src
 assert 'channelBalance>0.98f && fullBandRho>0.999f' in src
 assert 'monoDoublerMix_.next(doublerTarget,doublerCoefficient)' in src
 assert 'const float generatedDoublerSide=(doublerTarget>0.0f || doublerMix>1.0e-4f)' in src
-assert 'imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth' in src
+assert 'xL+=generatedDoublerSide;' in src and 'xR-=generatedDoublerSide;' in src
+assert 'imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth' not in src
 assert 'stereoDoubler_.prepare(sr_);' in src and 'stereoDoubler_.reset();' in src
 assert "if(doublerTarget>0.0f && monoDoublerMix_.v<=1.0e-4f) stereoDoubler_.reset();" in src
 doubler_header=(root/"src"/"mono_compatibility.h").read_text()
