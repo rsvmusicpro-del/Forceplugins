@@ -1211,7 +1211,7 @@ for left,right in ((0.8,-0.2),(0.1,0.9),(-0.7,-0.3)):
 # state, so independent filter/valve memories cannot recreate a Side residual.
 mono_lock=src.index("if(monoMode>=0.5f)")
 tube_stage=src.index("tubeStage(*samples[ch]")
-output_balance=src.index("if(ctx.numOutputs==1)")
+output_balance=src.index("if(ctx.numOutputs==1)", tube_stage)
 assert tube_stage < mono_lock < output_balance
 assert "stratt::dsp::applyMonoSideGain(xL,xR,monoStageGain);" in src
 assert src.index("correlationSafety*monoStageGain*safeWidth") < mono_lock
