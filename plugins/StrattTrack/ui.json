@@ -444,6 +444,8 @@
           "param": "Output",
           "widget": "knob"
         },
+        "empty",
+        "empty",
         {
           "param": "True Peak",
           "widget": "readout"
@@ -452,8 +454,6 @@
           "param": "Loudness",
           "widget": "readout"
         },
-        "empty",
-        "empty",
         "empty",
         "empty",
         "empty",
