@@ -54,7 +54,7 @@ assert "correlationDetectorHp_[c].pass(sr_,bassFreq,true)" in src
 assert "correlationDetectorHp_[0].run(xL)" in src and "correlationDetectorHp_[1].run(xR)" in src
 assert "stratt::dsp::normalizedCorrelation(" in src
 assert "correlationSafety_.snap(1.0f);" in src
-assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth;" in src
+assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;" in src
 assert "const float lowSide=sideLowpass_.run(shapedSide);" in src
 assert "const float midSide=sideMidpass_.run(residualSide);" in src
 assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;" in src
@@ -124,9 +124,9 @@ assert "asym*base*base" in circuit and "cleanBlend[6]" in circuit
 assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.57"
-assert "x.version=1957;" in src, "Host PluginInfo version must match manifest 1.9.57"
-assert "kSamplerModel, kCompDetector, kTruePeak, kLufs, kCount" in src
+assert manifest["version"]=="1.9.58"
+assert "x.version=1958;" in src, "Host PluginInfo version must match manifest 1.9.57"
+assert "kSamplerModel, kCompDetector, kCount" in src
 assert 'addParam(mpc::choiceParam("comp_detector","Comp Detector",{"Peak","RMS"},0));' in src
 assert "compDetectorMode_.snap(finiteClamp(static_cast<float>(getInt(kCompDetector)),0,1,0));" in src
 assert "const float instantPower=std::fmax(compL*compL,compR*compR);" in src
@@ -143,7 +143,7 @@ assert "\\n" not in readme, "README contains literal escaped newlines instead of
 assert "\\n" not in notes, "DSP notes contain literal escaped newlines instead of Markdown line breaks"
 assert "\\n" not in (root.parents[1]/"docs"/"changelog.md").read_text(), "changelog contains literal escaped newlines"
 assert "its legacy low-level ADAA valve voicing remains active internally" in readme
-assert "Rotation → Bass Mono → Correlation → Mono Compatibility / Mono Threshold → Width / Stereo Doubler → Low/Mid/High Width → Center / Depth" in readme
+assert "Stereo Doubler → Rotation → Bass Mono → Correlation → Mono Compatibility / Mono Threshold → Width → Low/Mid/High Width → Center / Depth" in readme
 assert "The Auto mono-protection decision acts in the Imager before width shaping." in readme
 assert "The fixed, low-level ADAA valve voicing remains Circuit Mix's final internal substage" in notes
 assert "complete nonlinear path is parallel-blended, so 0% is true clean bypass" not in notes
@@ -154,12 +154,12 @@ assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","Pultec EQ"
 # Keep every requested page's visible parameter order aligned with the signal-flow design.
 expected_page_controls = {
     "Input": ["Preamp", "Phase L", "Phase R", "Invert L-R", "Pan L", "Pan R", "Console Fader"],
-    "Imager": ["Rotation", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold", "Width", "Stereo Doubler", "Low Width", "Mid Width", "High Width", "Center", "Depth"],
+    "Imager": ["Stereo Doubler", "Rotation", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold", "Width", "Low Width", "Mid Width", "High Width", "Center", "Depth"],
     "Filters": ["HP Freq", "LP Freq", "CS HP On", "CS HP Freq", "CS HP Ord", "CS LP On", "CS LP Freq", "CS LP Ord"],
     "Pultec EQ": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
     "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp Detector", "Comp GR", "Comp Makeup"],
-    "Colour": ["Drive", "Warmth", "Clarity", "Circuit Mix", "Velvet", "Sampler Taste", "Tape", "Drive Model", "Drive Bass", "Sampler Model"],
-    "Output": ["Out Pan", "Output", "True Peak", "Loudness"],
+    "Colour": ["Drive", "Drive Model", "Drive Bass", "Warmth", "Clarity", "Circuit Mix", "Sampler Taste", "Sampler Model", "Tape", "Velvet"],
+    "Output": ["Out Pan", "Output"],
 }
 for page in ui["pages"]:
     visible = [control["param"] for control in page["controls"] if isinstance(control, dict) and "param" in control]
@@ -167,7 +167,7 @@ for page in ui["pages"]:
         assert visible == expected_page_controls[page["name"]], (page["name"], visible)
 assert ui["qlinkGroups"] == "rows"
 # Sparse pages are deliberately distributed over the full four-row surface; active controls are centered within each Q-Link row group.
-expected_rows={"Input":[4,3,0,0],"Imager":[4,4,4,0],"Filters":[4,4,0,0],"Pultec EQ":[4,4,0,0],"Graphic EQ":[4,4,4,4],"Dynamics":[4,1,4,3],"Colour":[4,4,2,0],"Output":[2,2,0,0]}
+expected_rows={"Input":[4,3,0,0],"Imager":[4,4,4,0],"Filters":[4,4,0,0],"Pultec EQ":[4,4,0,0],"Graphic EQ":[4,4,4,4],"Dynamics":[4,1,4,3],"Colour":[4,4,2,0],"Output":[2,0,0,0]}
 for page in ui["pages"]:
     assert len(page["controls"])==16, (page["name"],len(page["controls"]))
     if page["name"] in expected_rows:
@@ -240,21 +240,17 @@ assert "z1=z2=0.0f;" in src and "active=false;" in src and "active=true;" in src
 assert "if(!active) return std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1957;" in src
+assert "x.version=1958;" in src
 assert len(ui["pages"])==8  # eight functional pages requested
 output_page=next(p for p in ui["pages"] if p["name"]=="Output")
-assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output","True Peak","Loudness"]
+assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
 assert all(sum(1 for page in ui["pages"] for control in page["controls"] if isinstance(control,dict) and control.get("param")==name)==1 for name in ("Output","Out Pan","Comp GR","Gate Hold"))
 assert not any(isinstance(control,dict) and control.get("param")=="Fader" for page in ui["pages"] for control in page["controls"])
-assert len(re.findall(r"addParam\(",src))==77
+assert len(re.findall(r"addParam\(",src))==75
 parameter_ids=[]
 for line in src.splitlines():
     if "addParam(compGr)" in line:
         parameter_ids.append("comp_gr")
-    elif "addParam(truePeakParam)" in line:
-        parameter_ids.append("true_peak")
-    elif "addParam(loudnessParam)" in line:
-        parameter_ids.append("loudness")
     else:
         match=re.search(r'addParam\(mpc::(?:float|log|bool|choice)Param\("([^"]+)"',line)
         if match:
@@ -334,19 +330,16 @@ assert parameter_ids==[
     "drive_model",
     "drive_bass_protect",
     "sampler_model",
-    "comp_detector",
-    "true_peak",
-    "loudness"
+    "comp_detector"
 ], "Parameter IDs/order are a serialized host-state contract"
 programs=re.findall(r'addProgram\("([^"]+)",\s*\{([^}]*)\}\)',src)
 assert programs and all(len(values.split(","))==len(parameter_ids) for _,values in programs), "Preset values must match the parameter count"
 assert [name for name,_ in programs] == ["Clean"], "Only the requested neutral Clean built-in program may ship"
 assert [(x["parameter"],x["label"]) for x in manifest["knobs"]]==[(0,"Output"),(6,"HP Freq"),(7,"LP Freq")]
-assert [(x["parameter"],x["label"]) for x in manifest["shiftKnobs"]]==[(1,"Preamp"),(17,"Drive"),(18,"Circuit")]
-assert 'floatParam("true_peak","True Peak",-120,30,-120,"dBTP",1)' in src and 'floatParam("loudness","Loudness",-120,24,-120,"LUFS",1)' in src
-assert "truePeakParam.transient=truePeakParam.automatable=false" in src and "loudnessParam.transient=loudnessParam.automatable=false" in src
-assert any(control.get("param")=="True Peak" and control.get("widget")=="readout" for page in ui["pages"] for control in page["controls"] if isinstance(control,dict))
-assert any(control.get("param")=="Loudness" and control.get("widget")=="readout" for page in ui["pages"] for control in page["controls"] if isinstance(control,dict))
+assert [(x["parameter"],x["label"]) for x in manifest["shiftKnobs"]]==[(1,"Preamp"),(17,"Drive"),(18,"Circuit Mix")]
+assert all(token not in src for token in ("True Peak","Loudness","true_peak","loudness","kTruePeak","kLufs","TruePeakMeter","LoudnessMeter","truePeakMeter_","loudnessMeter_"))
+assert not (root/"src"/"stratttrack_metering.h").exists()
+assert not (root.parents[1]/"tools"/"test_stratttrack_metering.cpp").exists()
 
 assert "console.process(" in src and "kConsoleFader" in src
 assert "kDenormalFloor = 1.0e-30" in (root.parents[1]/"framework"/"dsp"/"airwindows_console7.h").read_text()
@@ -566,7 +559,7 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192200.0):
         assert 0.0 < alpha < 1.0
         assert cutoff < 0.5 * sample_rate
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
-assert "x.version=1957;" in src
+assert "x.version=1958;" in src
 assert "stratt::dsp::TubeColour tubeColour;" in src and "tubeColour.reset();" in src
 assert "const float linearReference=hasPreviousTubeInput?0.5f*(x+previous/tubeDrive):x;" in src
 assert "Circuit Mix -> fixed ADAA valve stage -> output balance" not in src
@@ -581,15 +574,9 @@ assert abs(y) < 1.0e-12
 # A constant tube-stage input settles to zero after DC blocking.
 assert "const float acResidual=drivenResidual-residualDcInput_+dcPole*residualDcOutput_;" in (root/"src"/"tube_colour.h").read_text()
 assert "const float residualGain=1.0f/(1.0f+0.25f*supplySag_)" in (root/"src"/"tube_colour.h").read_text()
-assert '#include "stratttrack_metering.h"' in src
-assert "loudnessMeter_.prepare(sr_)" in src and "truePeakMeter_.process(outputL,outputR)" in src and "loudnessMeter_.process(outputL,outputR)" in src
-assert "loudnessMeter_.update();" in src
-meter_header=(root/"src"/"stratttrack_metering.h").read_text()
-meter_process=meter_header[meter_header.index("void process(float left,float right)") : meter_header.index("// Meter-thread-only consumer")]
-assert "std::log10" not in meter_process and "std::pow" not in meter_process
-assert src.index("ctx.outputs[0][i]=outputL") < src.index("truePeakMeter_.process(outputL,outputR)") < src.index("loudnessMeter_.process(outputL,outputR)")
-assert "integratedLufs_.store(static_cast<float>(result)" in (root/"src"/"stratttrack_metering.h").read_text()
-assert "double histogramEnergy_[941]" in (root/"src"/"stratttrack_metering.h").read_text()
+assert "True Peak" not in src and "Loudness" not in src
+assert "true_peak" not in src and "loudness" not in src
+assert "compGainOut_.store(compGain_,std::memory_order_relaxed);" in src
 
 def onepole_shelf_mag(fc,gain_db,freq,sr=44100.0):
     alpha=1.0-math.exp(-2.0*math.pi*fc/sr)
@@ -796,7 +783,7 @@ input_page=next(p for p in ui["pages"] if p["name"]=="Input")
 assert ui["qlinkGroups"]=="rows"
 assert [x["param"] for x in input_page["controls"] if isinstance(x,dict)]==["Preamp","Phase L","Phase R","Invert L-R","Pan L","Pan R","Console Fader"]
 assert not any(isinstance(x,dict) and x.get("param")=="Input" for x in input_page["controls"])
-assert "kInvertLR, kWidth, kCorrelation, kBassMono," in src and "kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,\n    kMonoCompatibility, kMonoThreshold," in src and "kGraphicEq01" in src and "kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kTruePeak, kLufs, kCount" in src
+assert "kInvertLR, kWidth, kCorrelation, kBassMono," in src and "kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,\n    kMonoCompatibility, kMonoThreshold," in src and "kGraphicEq01" in src and "kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kCount" in src
 assert 'addParam(mpc::boolParam("invert_lr","Invert L-R",false))' in src
 assert 'addParam(mpc::floatParam("width","Width",0,200,100,"%",3))' in src
 assert 'addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",3))' in src
@@ -804,14 +791,14 @@ assert 'addParam(mpc::logParam("bass_mono","Bass Mono",20,400,120,"Hz",1))' in s
 assert "const float imageMid=0.5f*(xL+xR);" in src and "const float imageSide=0.5f*(xL-xR);" in src
 assert "stratt::dsp::correlationSideGain(rho,correlation)" in src
 assert "correlationSafety_.snap(correlationSafety);" in src
-assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth;" in src
+assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;" in src
 assert "const float lowSide=sideLowpass_.run(shapedSide);" in src
 assert "const float midSide=sideMidpass_.run(residualSide);" in src
 assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;" in src
 assert "stratt::dsp::decodeMidSide(safetyMid,bandShapedSide*bandSafety,xL,xR);" in src
 assert "bassMonoSideHp_.pass(sr_,bassFreq,true);" in src
 assert "stratt::dsp::decodeMidSide(safetyMid,bandShapedSide*bandSafety,xL,xR);" in src
-assert [x["param"] for x in next(p for p in ui["pages"] if p["name"]=="Output")["controls"] if isinstance(x,dict)]==["Out Pan","Output","True Peak","Loudness"]
+assert [x["param"] for x in next(p for p in ui["pages"] if p["name"]=="Output")["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
 
 # Independent mid/side invariants: decode round-trip and mono fold-down.
 for left,right in ((1.0,1.0),(1.0,-1.0),(0.25,-0.75),(-0.3,0.8)):
@@ -826,7 +813,7 @@ for left,right in ((1.0,1.0),(1.0,-1.0),(0.25,-0.75),(-0.3,0.8)):
 assert abs((1.0+1.0)*0.5-1.0)<1.0e-12  # mono input has zero Side, so Width cannot invent stereo
 assert "bassMonoSideHp_.pass(sr_,bassFreq,true);" in src
 assert "const float bassMonoSide=bassMonoSideHp_.run(bassSide);" in src
-assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth;" in src
+assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;" in src
 assert "const float lowSide=sideLowpass_.run(shapedSide);" in src
 assert "const float midSide=sideMidpass_.run(residualSide);" in src
 assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;" in src
@@ -873,7 +860,7 @@ for sr in (44100,48000,96000):
     for _ in range(round(0.001*sr)):
         gain += alpha*(-1.0-gain)
     assert abs(gain-(-1.0+2.0*math.exp(-1.0)))<0.002
-assert "x.version=1957;" in src
+assert "x.version=1958;" in src
 assert "phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));" in src
 assert "phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);" in src
 assert "phaseWait_[channel]>=phaseWaitLimit_" in src
@@ -1008,7 +995,7 @@ assert "monoSafety_.v,monoSafetyTarget,monoSafetyEngage,monoSafetyRelease" in sr
 assert "stratt::dsp::monoCompatibilityTarget(" in src
 assert "stratt::dsp::normalizedCorrelation(\n                monoCorrCross_,monoCorrPowerL_,monoCorrPowerR_,1.0e-9f)" in src
 assert "monoDenom" not in src
-assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth;" in src
+assert "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;" in src
 assert "const float lowSide=sideLowpass_.run(shapedSide);" in src
 assert "const float midSide=sideMidpass_.run(residualSide);" in src
 assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;" in src
@@ -1027,12 +1014,12 @@ assert "right = static_cast<float>(std::fmax(-maxFloat, std::fmin(maxFloat, outR
 bass_stage=src.index("const float bassMonoSide=bassMonoSideHp_.run(bassSide);")
 correlation_stage=src.index("stratt::dsp::normalizedCorrelation(",bass_stage)
 mono_stage=src.index("stratt::dsp::monoCompatibilityTarget(",correlation_stage)
-width_stage=src.index("const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth;",mono_stage)
+width_stage=src.index("const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;",mono_stage)
 eq_stage=src.index("x=s.hp.process(x);",width_stage)
 assert bass_stage < correlation_stage < mono_stage < width_stage < eq_stage
 assert src.index("xL=*samples[0];") > src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)")
 assert "monoOutputSafety" not in src and "monoOutputCorr" not in src
-assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output","True Peak","Loudness"]
+assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
 
 # Independent Auto transfer checks: no action above threshold, gradual Side reduction below it.
 def mono_auto_gain(rho, threshold):
@@ -1071,8 +1058,9 @@ assert "std::atomic<bool> stopMeter_{false};" in src
 assert "std::thread meterThread_;" in src
 assert "startMeterThread();" in src
 assert "meterWake_.wait_for(lock,std::chrono::milliseconds(33)" in src
-assert "notifyHostParameterChanged(kCompGR);" in src and "notifyHostParameterChanged(kTruePeak);" in src and "notifyHostParameterChanged(kLufs);" in src
-assert src.count("set(kCompGR,")==1 and src.count("set(kTruePeak,")==1 and src.count("set(kLufs,")==1
+assert "notifyHostParameterChanged(kCompGR);" in src
+assert src.count("set(kCompGR,")==1
+assert "notifyHostParameterChanged(kTruePeak)" not in src and "notifyHostParameterChanged(kLufs)" not in src
 assert "get(kCompGR)" not in src
 assert "std::this_thread" not in src
 # Positive display magnitude: unity gain is 0 dB GR; a 0.5 gain is 6.0206 dB GR.
@@ -1095,7 +1083,7 @@ assert "all %d automatable parameters restored from the chunk" in host_sim
 # Warmth / Clarity: parameter identity, placement, smoothing and response design.
 assert 'addParam(mpc::floatParam("tone_warmth","Warmth",0,100,0,"%",2))' in src
 assert 'addParam(mpc::floatParam("tone_clarity","Clarity",0,100,0,"%",2))' in src
-assert "kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kTruePeak, kLufs, kCount" in src
+assert "kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kCount" in src
 assert "toneWarmth_.snap(finiteClamp(get(kToneWarmth),0,100,0)*0.01f)" in src
 assert "toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f)" in src
 assert "toneWarmth_.next(" in src and "toneClarity_.next(" in src and "velvetColor_.next(" in src
@@ -1108,8 +1096,8 @@ assert "cleanTone=tone.toneClarityLow.run(cleanTone);" in src and "driveTone=ton
 assert "Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_,tape_;" in src
 assert src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert src.index("ch_[c].toneWarmthLow.shelf") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)")
-assert all(len(values.split(","))==77 for _,values in programs)
-assert "x.version=1957;" in src
+assert all(len(values.split(","))==75 for _,values in programs)
+assert "x.version=1958;" in src
 assert "At 0% both paths are exactly neutral" in readme
 # Independent centre-gain targets for the RBJ peaking sections.
 for amount in (0.0,0.25,0.5,1.0):
@@ -1299,12 +1287,13 @@ signal_stages = [
     "stratt::dsp::decodeMidSide(swapMid,swapSide,invertL,invertR);",
     "ch_[0].console.process(pannedL,consoleFader);",
     "float xL=consoleL;",
+    "const float doublerMid=0.5f*(xL+xR);",
     "if(rotation!=0.0f) {",
     "const float bassMid=0.5f*(xL+xR);",
     "const float rho=stratt::dsp::normalizedCorrelation(",
     "stratt::dsp::monoCompatibilityTarget(",
-    "const float generatedDoublerSide=(doublerTarget>0.0f || doublerMix>1.0e-4f)",
-    "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth;",
+    "const float imageMid=0.5f*(xL+xR);",
+    "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;",
     "x=s.hp.process(x); x=s.lp.process(x);",
     "float csHpWet=s.csHp.process(x);",
     "s.ptLowBoostState+=ptLowBoostAlpha",
@@ -1328,23 +1317,24 @@ signal_stages = [
 signal_stage_positions = [src.index(stage) for stage in signal_stages]
 assert signal_stage_positions == sorted(signal_stage_positions), (
     "StrattTrack DSP signal order changed: Preamp -> Phase -> Invert L-R -> "
-    "Pan L/R -> Console Fader -> Rotation -> Bass Mono -> Correlation -> Mono Compatibility -> "
-    "Stereo Doubler -> Width -> HP/LP -> Cleansweep -> Pultec -> Graphic EQ -> Gate -> Comp -> "
+    "Pan L/R -> Console Fader -> Stereo Doubler -> Rotation -> Bass Mono -> Correlation -> Mono Compatibility -> "
+    "Width -> HP/LP -> Cleansweep -> Pultec -> Graphic EQ -> Gate -> Comp -> "
     "Drive -> Warmth -> Clarity -> Circuit Mix -> Out Pan -> Output"
 )
 print("StrattTrack requested end-to-end DSP signal order checks OK")
 
-# The mono doubler remains the final host parameter and follows global Width in the Imager layout.
-assert "kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kTruePeak, kLufs, kCount" in src
+# The mono doubler remains the final host parameter and is first in the Imager UI layout.
+assert "kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kCount" in src
 assert 'addParam(mpc::boolParam("stereo_doubler","Stereo Doubler",false));' in src
 assert ui["pages"][1]["name"]=="Imager"
-assert [x["param"] for x in ui["pages"][1]["controls"] if isinstance(x,dict)]==["Rotation","Bass Mono","Correlation","Mono Compatibility","Mono Threshold","Width","Stereo Doubler","Low Width","Mid Width","High Width","Center","Depth"]
+assert [x["param"] for x in ui["pages"][1]["controls"] if isinstance(x,dict)]==["Stereo Doubler","Rotation","Bass Mono","Correlation","Mono Compatibility","Mono Threshold","Width","Low Width","Mid Width","High Width","Center","Depth"]
 assert 'const bool monoInputBus=ctx.numInputs<2 || ctx.inputs==nullptr || ctx.inputs[1]==nullptr;' in src
 assert 'const float r=monoInputBus?l:' in src
 assert 'channelBalance>0.98f && fullBandRho>0.999f' in src
 assert 'monoDoublerMix_.next(doublerTarget,doublerCoefficient)' in src
 assert 'const float generatedDoublerSide=(doublerTarget>0.0f || doublerMix>1.0e-4f)' in src
-assert 'imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth' in src
+assert 'xL+=generatedDoublerSide;' in src and 'xR-=generatedDoublerSide;' in src
+assert 'imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth' not in src
 assert 'stereoDoubler_.prepare(sr_);' in src and 'stereoDoubler_.reset();' in src
 assert "if(doublerTarget>0.0f && monoDoublerMix_.v<=1.0e-4f) stereoDoubler_.reset();" in src
 doubler_header=(root/"src"/"mono_compatibility.h").read_text()
@@ -1365,8 +1355,8 @@ assert "residualLowpass_+lowpassAlpha*(dc-residualLowpass_)" in velvet_header
 assert "return std::isfinite(output)?output:input;" in velvet_header
 assert "return x+(velvetLowpass-x)*(0.48f*amount);" not in src
 assert "velvetCircuit.process(x,0.28f*amount)" not in src
-assert manifest["version"]=="1.9.57"
-assert "x.version=1957;" in src
+assert manifest["version"]=="1.9.58"
+assert "x.version=1958;" in src
 for sample_rate in (44100.0,48000.0,96000.0,192000.0):
     cutoff=min(13500.0,0.45*sample_rate)
     d=1.0-math.cos(2.0*math.pi*cutoff/sample_rate)
@@ -1413,7 +1403,7 @@ print("StrattTrack Cleansweep parameter snapshot and realtime read contract OK")
 # Output UI order and contrast are part of the user-visible contract.
 output_page = next(page for page in ui["pages"] if page["name"] == "Output")
 output_controls = [control for control in output_page["controls"] if isinstance(control, dict)]
-assert [control["param"] for control in output_controls] == ["Out Pan", "Output", "True Peak", "Loudness"]
+assert [control["param"] for control in output_controls] == ["Out Pan", "Output"]
 assert ui["kit"] == {"theme": "mpc-red", "accent": "ff20a8ff"}
 assert ui["style"]["accent"] == "ff20a8ff"
 assert ui["style"]["muted"] == "ffe6e8eb"
@@ -1430,11 +1420,9 @@ for obsolete in ('"lf_freq"', '"lf_gain"', '"lm_freq"', '"lm_gain"', '"lm_q"', '
     assert obsolete not in src
 assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","Pultec EQ","Graphic EQ","Dynamics","Colour","Output"]
 imager = next(p for p in ui["pages"] if p["name"] == "Imager")
-assert [c["param"] for c in imager["controls"] if isinstance(c,dict)] == ["Rotation","Bass Mono","Correlation","Mono Compatibility","Mono Threshold","Width","Stereo Doubler","Low Width","Mid Width","High Width","Center","Depth"]
-# Only the live GR, True Peak and integrated LUFS readouts are non-automatable telemetry.
-assert src.count(".automatable=false;") == 2
+assert [c["param"] for c in imager["controls"] if isinstance(c,dict)] == ["Stereo Doubler","Rotation","Bass Mono","Correlation","Mono Compatibility","Mono Threshold","Width","Low Width","Mid Width","High Width","Center","Depth"]
+# Only the live Comp GR readout is non-automatable telemetry.
+assert src.count(".automatable=false;") == 0
 assert src.count(".automatable = false;") == 1
 assert "compGr.automatable = false;" in src
-assert "truePeakParam.transient=truePeakParam.automatable=false" in src
-assert "loudnessParam.transient=loudnessParam.automatable=false" in src
 print("StrattTrack EQ cleanup, Imager order, page names and automation contract OK")

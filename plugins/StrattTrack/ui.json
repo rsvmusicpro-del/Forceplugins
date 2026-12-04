@@ -62,6 +62,10 @@
       "name": "Imager",
       "controls": [
         {
+          "param": "Stereo Doubler",
+          "widget": "switch"
+        },
+        {
           "param": "Rotation",
           "widget": "knob",
           "polarity": "bipolar"
@@ -86,10 +90,6 @@
         {
           "param": "Width",
           "widget": "knob"
-        },
-        {
-          "param": "Stereo Doubler",
-          "widget": "switch"
         },
         {
           "param": "Low Width",
@@ -385,6 +385,15 @@
           "widget": "knob"
         },
         {
+          "param": "Drive Model",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Drive Bass",
+          "widget": "knob"
+        },
+        {
           "param": "Warmth",
           "widget": "knob"
         },
@@ -397,31 +406,22 @@
           "widget": "knob"
         },
         {
-          "param": "Velvet",
-          "widget": "knob"
-        },
-        {
           "param": "Sampler Taste",
-          "widget": "knob"
-        },
-        {
-          "param": "Tape",
-          "widget": "knob"
-        },
-        {
-          "param": "Drive Model",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        "empty",
-        {
-          "param": "Drive Bass",
           "widget": "knob"
         },
         {
           "param": "Sampler Model",
           "widget": "knob",
           "overlay": "menu"
+        },
+        "empty",
+        {
+          "param": "Tape",
+          "widget": "knob"
+        },
+        {
+          "param": "Velvet",
+          "widget": "knob"
         },
         "empty",
         "empty",
@@ -446,14 +446,8 @@
         },
         "empty",
         "empty",
-        {
-          "param": "True Peak",
-          "widget": "readout"
-        },
-        {
-          "param": "Loudness",
-          "widget": "readout"
-        },
+        "empty",
+        "empty",
         "empty",
         "empty",
         "empty",

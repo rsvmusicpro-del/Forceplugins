@@ -1,7 +1,7 @@
 // StrattTrack — transparent SSL-style stereo channel strip for MPC / Force.
 // SPDX-License-Identifier: MIT
 // Signal flow: preamp -> L/R polarity -> M/S invert -> dual input pan -> Console7 fader ->
-// Bass Mono -> Correlation -> Mono Compatibility -> Stereo Doubler -> Width -> HP/LP -> Cleansweep -> Pultec -> graphic EQ ->
+// Stereo Doubler -> Rotation -> Bass Mono -> Correlation -> Mono Compatibility -> Width -> HP/LP -> Cleansweep -> Pultec -> graphic EQ ->
 // gate -> compressor -> selectable ADAA Drive / clean-bass protection -> Warmth -> Clarity -> Circuit Mix -> Sampler Taste model -> Tape -> Valve -> Velvet -> Out Pan -> Output.
 //
 // All clean stages use linear gain and stable cookbook biquads. The Drive/Circuit
@@ -24,7 +24,6 @@
 #include "dsp/airwindows_console7.h"
 #include "dsp_numerics.h"
 #include "dsp_summing.h"
-#include "stratttrack_metering.h"
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -45,7 +44,7 @@ enum P {
     kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,
     kMonoCompatibility, kMonoThreshold,
     kGraphicEq01, kGraphicEq02, kGraphicEq03, kGraphicEq04, kGraphicEq05, kGraphicEq06, kGraphicEq07, kGraphicEq08,
-    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kTruePeak, kLufs, kCount
+    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kCount
 };
 static const float kGraphicEqFrequencies[16] = {250.0f,315.0f,400.0f,500.0f,630.0f,800.0f,1000.0f,1250.0f,1600.0f,2000.0f,2500.0f,3150.0f,4000.0f,5000.0f,6300.0f,8000.0f};
 // Preserve the existing per-band fractional-octave width profile; centre changes do not retune Q.
@@ -567,17 +566,13 @@ public:
         addParam(mpc::choiceParam("sampler_model","Sampler Model",{"Classic","MPC60","SP1200","S950"},0));
         // Peak remains the compatibility default; RMS is a selectable power-domain detector.
         addParam(mpc::choiceParam("comp_detector","Comp Detector",{"Peak","RMS"},0));
-        mpc::Param truePeakParam=mpc::floatParam("true_peak","True Peak",-120,30,-120,"dBTP",1);
-        truePeakParam.transient=truePeakParam.automatable=false; addParam(truePeakParam);
-        mpc::Param loudnessParam=mpc::floatParam("loudness","Loudness",-120,24,-120,"LUFS",1);
-        loudnessParam.transient=loudnessParam.automatable=false; addParam(loudnessParam);
         addProgram("Clean", {
             0, 0, 0, 0, -100, 100, 20, 22000, -80, 60, 1, 120,
             0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2,
             0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0,
             0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0,
-            0, 100, 0, 0, 0, 0, 100, 100, 100, 0, 0, 0, 0, 0, 0, -120, -120
+            0, 100, 0, 0, 0, 0, 100, 100, 100, 0, 0, 0, 0, 0, 0
         });
         // Lookup data is immutable and built before the host can start process().
         buildCompressorTables();
@@ -587,10 +582,6 @@ public:
         char buffer[24];
         if(index==kCompGR) {
             std::snprintf(buffer,sizeof(buffer),"%.1f dB",finiteClamp(plainValue,0.0f,kCompGainDbMax,0.0f));
-        } else if(index==kTruePeak) {
-            std::snprintf(buffer,sizeof(buffer),"%.1f dBTP",finiteClamp(plainValue,-120.0f,30.0f,-120.0f));
-        } else if(index==kLufs) {
-            std::snprintf(buffer,sizeof(buffer),"%.1f LUFS",finiteClamp(plainValue,-120.0f,24.0f,-120.0f));
         } else return false;
         out=buffer;
         return true;
@@ -598,8 +589,6 @@ public:
     void prepare(double sr,int) override {
         sr_=(std::isfinite(sr)&&sr>=8000.0&&sr<=384000.0)?static_cast<float>(sr):44100.0f;
         stereoDoubler_.prepare(sr_);
-        truePeakMeter_.reset();
-        loudnessMeter_.prepare(sr_);
         valveDcCoef_=std::exp(-2.0f*kPi*3.0f/sr_);
         tubeHfAlpha_=nyquistSafeLowpassAlpha(sr_,18000.0f);
         velvetHfAlpha_=nyquistSafeLowpassAlpha(sr_,13500.0f);
@@ -625,8 +614,6 @@ public:
         imagerMidPower_=imagerNeutralSidePower_=imagerProcessedSidePower_=0.0f;
         detector_=compRmsDetector_=compRmsEnvelope_=gateDetector_=0.0f; gateGain_=compGain_=1.0f; gateOpen_=true; gateHoldRemaining_=0;
         compGainOut_.store(1.0f,std::memory_order_relaxed);
-        truePeakMeter_.reset();
-        loudnessMeter_.reset();
         // Host state can be restored before prepare/reset. Never seed a smoother
         // with NaN/Inf: one invalid initial value would otherwise poison it forever.
         output_.snap(db(finiteClamp(get(kOutput),-24,24,0)));
@@ -938,6 +925,16 @@ public:
             const float consoleR=ch_[1].console.process(pannedR,consoleFader);
             float xL=consoleL;
             float xR=consoleR;
+            // Stereo Doubler is the first Imager operation: generate an antisymmetric
+            // Side component before Rotation so every later Imager stage can process it.
+            if(doublerTarget>0.0f && monoDoublerMix_.v<=1.0e-4f) stereoDoubler_.reset();
+            const float doublerCoefficient=doublerTarget>monoDoublerMix_.v?doublerEngage:doublerRelease;
+            const float doublerMix=monoDoublerMix_.next(doublerTarget,doublerCoefficient);
+            const float doublerMid=0.5f*(xL+xR);
+            const float generatedDoublerSide=(doublerTarget>0.0f || doublerMix>1.0e-4f)
+                ? stereoDoubler_.process(doublerMid)*doublerMix : 0.0f;
+            xL+=generatedDoublerSide;
+            xR-=generatedDoublerSide;
             // Stereo rotation is an orthogonal L/R matrix; zero degrees is bit-transparent.
             if(rotation!=0.0f) {
                 const float rotatedL=rotationCos*xL-rotationSin*xR;
@@ -985,22 +982,11 @@ public:
             // Correlation safety -> Mono Compatibility -> Width on the live Side.
             const float imageMid=0.5f*(xL+xR);
             const float imageSide=0.5f*(xL-xR);
-            // Do not spend four biquad sections when the switch is off or
-            // the input is stereo. Reset once on re-engage after the release tail.
-            if(doublerTarget>0.0f && monoDoublerMix_.v<=1.0e-4f) stereoDoubler_.reset();
-            const float doublerCoefficient=doublerTarget>monoDoublerMix_.v?doublerEngage:doublerRelease;
-            const float doublerMix=monoDoublerMix_.next(doublerTarget,doublerCoefficient);
-            // The added Side is antisymmetric by construction. It bypasses the
-            // input-correlation guard because its L/R sum is exactly zero.
-            // Auto and Full split their requested Side attenuation around the
-            // channel-local nonlinear stages. This preserves the requested total
-            // gain on a linear path and also constrains Side regenerated by colour.
-            // Off remains untouched; the general Correlation control stays separate.
+            // Doubler Side is already part of imageSide: it entered before Rotation,
+            // so Bass Mono, Correlation, Mono Compatibility and Width all process it.
             const float monoStageGain=stratt::dsp::monoCompatibilityStageGain(
                 monoMode,monoSafety);
-            const float generatedDoublerSide=(doublerTarget>0.0f || doublerMix>1.0e-4f)
-                ? stereoDoubler_.process(imageMid)*doublerMix : 0.0f;
-            const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth;
+            const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;
             // Exact residual reconstruction splits Side into LOW (<250 Hz), MID (250 Hz–2.5 kHz) and HIGH (>2.5 kHz); unity gains sum back to the original Side with no crossover gap.
             const float lowSide=sideLowpass_.run(shapedSide);
             const float residualSide=shapedSide-lowSide;
@@ -1187,10 +1173,6 @@ public:
                 if(ctx.outputs[1]) ctx.outputs[1][i]=outputR;
                 for(int c=2;c<ctx.numOutputs;++c) if(ctx.outputs[c]) ctx.outputs[c][i]=0.0f;
             }
-            // Fixed-cost meters observe the final post-output signal. They publish
-            // atomically; formatting and host notifications remain on the worker.
-            truePeakMeter_.process(outputL,outputR);
-            loudnessMeter_.process(outputL,outputR);
             }
             // Publish once per 64-frame UI refresh, never inside the per-sample loop.
             // This is compressor-only reduction; gate attenuation and makeup are excluded.
@@ -1223,40 +1205,27 @@ private:
         }
     }
     void meterLoop() {
-        int lastTenths=-1,lastPeakTenths=-1200,lastLufsTenths=-1200;
-        float peakHoldDb=-120.0f;
+        int lastTenths=-1;
         std::unique_lock<std::mutex> lock(meterMutex_);
         while(!stopMeter_.load(std::memory_order_acquire)) {
             meterWake_.wait_for(lock,std::chrono::milliseconds(33),[this] {
                 return stopMeter_.load(std::memory_order_acquire);
             });
             if(stopMeter_.load(std::memory_order_acquire)) break;
-            loudnessMeter_.update();
             const float gain=finiteClamp(compGainOut_.load(std::memory_order_relaxed),1.0e-7f,1.0f,1.0f);
             const float reading=finiteClamp(-20.0f*std::log10(gain),0.0f,kCompGainDbMax,0.0f);
             const int tenths=mpc::clamp(static_cast<int>(std::lround(reading*10.0f)),0,1320);
-            if(truePeakMeter_.consumeReset()) peakHoldDb=-120.0f;
-            const float peak= truePeakMeter_.takePeak();
-            if(peak>0.0f) peakHoldDb=std::max(peakHoldDb,20.0f*std::log10(peak));
-            else peakHoldDb=std::max(-120.0f,peakHoldDb-0.1f);
-            const int peakTenths=mpc::clamp(static_cast<int>(std::lround(peakHoldDb*10.0f)),-1200,300);
-            const float integrated=loudnessMeter_.integratedLufs();
-            const int lufsTenths=mpc::clamp(static_cast<int>(std::lround(integrated*10.0f)),-1200,240);
-            const bool compChanged=tenths!=lastTenths;
-            const bool peakChanged=peakTenths!=lastPeakTenths;
-            const bool lufsChanged=lufsTenths!=lastLufsTenths;
-            if(!compChanged&&!peakChanged&&!lufsChanged) continue;
-            lastTenths=tenths; lastPeakTenths=peakTenths; lastLufsTenths=lufsTenths;
+            if(tenths==lastTenths) continue;
+            lastTenths=tenths;
             lock.unlock();
-            if(compChanged) { set(kCompGR,static_cast<float>(tenths)*0.1f); notifyHostParameterChanged(kCompGR); }
-            if(peakChanged) { set(kTruePeak,static_cast<float>(peakTenths)*0.1f); notifyHostParameterChanged(kTruePeak); }
-            if(lufsChanged) { set(kLufs,static_cast<float>(lufsTenths)*0.1f); notifyHostParameterChanged(kLufs); }
+            set(kCompGR,static_cast<float>(tenths)*0.1f);
+            notifyHostParameterChanged(kCompGR);
             lock.lock();
         }
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1957;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1958;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2; x.tailSamples=0; return x;
     }
     float applyPolarity(float x,int channel,bool invert) {
@@ -1294,8 +1263,6 @@ private:
     }
     Channel ch_[2]; float sr_=44100;
     std::atomic<float> compGainOut_{1.0f};
-    stratt::dsp::TruePeakMeter truePeakMeter_;
-    stratt::dsp::LoudnessMeter loudnessMeter_;
     std::atomic<bool> stopMeter_{false};
     std::mutex meterMutex_;
     std::condition_variable meterWake_;
