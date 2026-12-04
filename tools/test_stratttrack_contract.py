@@ -1311,7 +1311,7 @@ signal_stages = [
     "xR*=oR;",
     "if(monoMode>=0.5f) {",
     "stratt::dsp::applyMonoSideGain(xL,xR,monoStageGain);",
-    "if(ctx.numOutputs==1) {",
+    "outputL=ctx.outputs[0]?stratt::dsp::finiteAudioOutput(xL*og):0.0f;",
     "outputL=ctx.outputs[0]?stratt::dsp::finiteAudioOutput(xL*og):0.0f;"
 ]
 signal_stage_positions = [src.index(stage) for stage in signal_stages]
