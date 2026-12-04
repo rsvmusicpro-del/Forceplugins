@@ -594,7 +594,7 @@ public:
         driveBassAlpha_=onePoleLowpassAlpha(sr_,140.0f);
         phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));
         phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);
-        for(auto &c:ch_) { c.inputDc.prepare(sr_,2.0); c.console.prepare(sr_); c.samplerTaste.prepare(sr_); c.tape.prepare(sr_); c.driveMidHp.pass(sr_,720.0f,true); c.driveMidLp.pass(sr_,5200.0f,false); }
+        for(auto &c:ch_) { c.inputDc.prepare(sr_,2.0); c.console.prepare(sr_); c.samplerTaste.prepare(sr_); c.tape.prepare(sr_); c.tubeColour.prepare(sr_); c.driveMidHp.pass(sr_,720.0f,true); c.driveMidLp.pass(sr_,5200.0f,false); }
         reset();
         // Host/effect pointers are assigned by createEffect() before prepare().
         // Start the meter worker here, never from the real-time process callback.
