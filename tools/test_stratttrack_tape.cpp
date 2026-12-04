@@ -139,7 +139,7 @@ int main() {
     subnormal.prepare(48000.0f); clean.prepare(48000.0f);
     if(subnormal.process(1.0e-40f,0.9f)!=0.0f) return 7;
     if(subnormal.process(0.1f,0.9f)!=clean.process(0.1f,0.9f)) return 8;
-    if(!spectralCase(173,257,0.75)) return 9;
+    if(!spectralCase(1001,1301,0.75)) return 9;
     if(!spectralCase(701,997,0.75)) return 10;
     std::printf("StrattTrack Tape ADAA, transparent bypass, memory reset and sample-rate stability OK (RMS %.4f -> %.4f)\n",inputRms,outputRms);
     return 0;
