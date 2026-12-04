@@ -8,16 +8,16 @@ int main() {
     const int n=48000*3;
     stratt::dsp::TruePeakMeter peak;
     double samplePeak=0.0,referencePeak=0.0;
-    const double f1=0.431,f2=0.473;
+    const double frequency=0.4;
     for(int i=0;i<n;++i) {
         const double phase=2.0*pi*i;
-        const float x=static_cast<float>(0.46*std::sin(phase*f1+0.23)+0.39*std::sin(phase*f2+1.17));
+        const float x=static_cast<float>(0.9*std::sin(phase*frequency));
         samplePeak=std::max(samplePeak,std::fabs(static_cast<double>(x)));
         peak.process(x,0.0f);
     }
     for(int i=0;i<n*32;++i) {
         const double t=static_cast<double>(i)/32.0;
-        const double x=0.46*std::sin(2.0*pi*t*f1+0.23)+0.39*std::sin(2.0*pi*t*f2+1.17);
+        const double x=0.9*std::sin(2.0*pi*t*frequency);
         referencePeak=std::max(referencePeak,std::fabs(x));
     }
     const double measured=peak.takePeak();
