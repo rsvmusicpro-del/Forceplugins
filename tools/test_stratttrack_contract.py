@@ -1420,7 +1420,7 @@ for obsolete in ('"lf_freq"', '"lf_gain"', '"lm_freq"', '"lm_gain"', '"lm_q"', '
     assert obsolete not in src
 assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","Pultec EQ","Graphic EQ","Dynamics","Colour","Output"]
 imager = next(p for p in ui["pages"] if p["name"] == "Imager")
-assert [c["param"] for c in imager["controls"] if isinstance(c,dict)] == ["Rotation","Bass Mono","Correlation","Mono Compatibility","Mono Threshold","Width","Stereo Doubler","Low Width","Mid Width","High Width","Center","Depth"]
+assert [c["param"] for c in imager["controls"] if isinstance(c,dict)] == ["Stereo Doubler","Rotation","Bass Mono","Correlation","Mono Compatibility","Mono Threshold","Width","Low Width","Mid Width","High Width","Center","Depth"]
 # Only the live Comp GR readout is non-automatable telemetry.
 assert src.count(".automatable=false;") == 0
 assert src.count(".automatable = false;") == 1
