@@ -1427,8 +1427,10 @@ for obsolete in ('"lf_freq"', '"lf_gain"', '"lm_freq"', '"lm_gain"', '"lm_q"', '
 assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","Pultec EQ","Graphic EQ","Dynamics","Colour","Output"]
 imager = next(p for p in ui["pages"] if p["name"] == "Imager")
 assert [c["param"] for c in imager["controls"] if isinstance(c,dict)] == ["Rotation","Bass Mono","Correlation","Mono Compatibility","Mono Threshold","Width","Stereo Doubler","Low Width","Mid Width","High Width","Center","Depth"]
-# Every user-facing parameter defaults to host automation; only the live GR meter is telemetry.
-assert src.count(".automatable=false;") == 0
+# Only the live GR, True Peak and integrated LUFS readouts are non-automatable telemetry.
+assert src.count(".automatable=false;") == 2
 assert src.count(".automatable = false;") == 1
 assert "compGr.automatable = false;" in src
+assert "truePeakParam.transient=truePeakParam.automatable=false" in src
+assert "loudnessParam.transient=loudnessParam.automatable=false" in src
 print("StrattTrack EQ cleanup, Imager order, page names and automation contract OK")
