@@ -2,7 +2,7 @@
 
 This document records the research baseline and the acceptance gates for the next sound-quality iterations. It is intentionally conservative: a technique is not promoted into the live signal path until it demonstrates an audible or measurable improvement on the slowest supported MPC/Force ARM target.
 
-## Current architecture (1.9.58)
+## Current architecture (1.9.59)
 
 StrattTrack already uses a low-latency, deterministic hybrid DSP design:
 

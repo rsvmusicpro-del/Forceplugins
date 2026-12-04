@@ -1,3 +1,10 @@
+## StrattTrack 1.9.59 — fixed Sampler Taste latency and calibrated Tape poles
+
+- Declare the Sampler Taste resampler's measured 62-sample group delay in the VST host metadata; keep the latency constant while the colour control is bypassed or automated.
+- Keep the 62-sample dry compensation line running at 0% colour so the host's latency report remains truthful and wet/dry alignment does not change during automation.
+- Design Tape's 110 Hz head-bump and 15.5 kHz head-loss one-pole coefficients from the exact digital -3 dB equation; bypass a corner outside the conservative 0.49 × Fs design region.
+- Add executable latency and pole-response regressions. No parameter IDs/order, UID, presets or MPC Sample Q-Link assignments change.
+
 ## StrattTrack 1.9.58 — focused Colour workflow and output cleanup
 
 - Remove True Peak and integrated Loudness readouts, their transient host parameters, DSP implementation, regression and project documentation. Keep the live Comp GR readout.
