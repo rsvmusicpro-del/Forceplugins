@@ -154,7 +154,7 @@ assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","Pultec EQ"
 # Keep every requested page's visible parameter order aligned with the signal-flow design.
 expected_page_controls = {
     "Input": ["Preamp", "Phase L", "Phase R", "Invert L-R", "Pan L", "Pan R", "Console Fader"],
-    "Imager": ["Rotation", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold", "Width", "Stereo Doubler", "Low Width", "Mid Width", "High Width", "Center", "Depth"],
+    "Imager": ["Stereo Doubler", "Rotation", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold", "Width", "Low Width", "Mid Width", "High Width", "Center", "Depth"],
     "Filters": ["HP Freq", "LP Freq", "CS HP On", "CS HP Freq", "CS HP Ord", "CS LP On", "CS LP Freq", "CS LP Ord"],
     "Pultec EQ": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
     "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp Detector", "Comp GR", "Comp Makeup"],
