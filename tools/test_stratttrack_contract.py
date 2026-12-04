@@ -1409,7 +1409,7 @@ print("StrattTrack Cleansweep parameter snapshot and realtime read contract OK")
 # Output UI order and contrast are part of the user-visible contract.
 output_page = next(page for page in ui["pages"] if page["name"] == "Output")
 output_controls = [control for control in output_page["controls"] if isinstance(control, dict)]
-assert [control["param"] for control in output_controls] == ["Out Pan", "Output"]
+assert [control["param"] for control in output_controls] == ["Out Pan", "Output", "True Peak", "Loudness"]
 assert ui["kit"] == {"theme": "mpc-red", "accent": "ff20a8ff"}
 assert ui["style"]["accent"] == "ff20a8ff"
 assert ui["style"]["muted"] == "ffe6e8eb"
