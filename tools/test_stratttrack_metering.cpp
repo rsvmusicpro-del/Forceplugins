@@ -39,7 +39,7 @@ int main() {
         }
         const double integrated=loudness.integratedLufs();
         if(!std::isfinite(integrated)||std::fabs(integrated+20.0)>0.4) {
-            std::fprintf(stderr,"integrated LUFS %.3f at %.0f Hz (expected about -20)\\n",integrated,sr);
+            std::fprintf(stderr,"integrated LUFS %.3f at %.0f Hz (expected about -20)\n",integrated,sr);
             return 2;
         }
         const double shortTerm=loudness.shortTermLufs();
