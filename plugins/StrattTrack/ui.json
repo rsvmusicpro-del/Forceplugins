@@ -62,6 +62,10 @@
       "name": "Imager",
       "controls": [
         {
+          "param": "Stereo Doubler",
+          "widget": "switch"
+        },
+        {
           "param": "Rotation",
           "widget": "knob",
           "polarity": "bipolar"
@@ -86,10 +90,6 @@
         {
           "param": "Width",
           "widget": "knob"
-        },
-        {
-          "param": "Stereo Doubler",
-          "widget": "switch"
         },
         {
           "param": "Low Width",
