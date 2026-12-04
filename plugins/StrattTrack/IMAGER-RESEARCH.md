@@ -111,6 +111,10 @@ It preserves total two-channel energy in exact arithmetic. It is not equivalent 
 | NUGEN Stereoizer 3 | IID and ITD-based psychoacoustic widening with frequency bounds; manual describes mono-compatible operation | Perceptual widening can use level/time differences, but must be evaluated for mono fold-down and transient integrity | No IID/ITD emulation introduced; current decorrelator remains restrained and deterministic |
 | SPL Stereo Vitalizer MK2 hardware | Stereo Expander detects off-centre content and feeds an inverted contribution into the opposite channel | Hardware width circuits often alter cross-channel phase relationships; mono fold-down and side-energy behaviour must be checked | Use the principle only as a comparison; no circuit clone or undocumented analogue model |
 
+## Stage placement
+
+Stereo Doubler is the first operation inside the Imager, before Rotation. Its generated Side is therefore included in the subsequent Rotation, Bass Mono, Correlation, Mono Compatibility and Width processing rather than being injected downstream of the protection detectors. The Imager UI places the switch first as well; with `qlinkGroups: rows`, it occupies the first control of the first Q-Link row. Host parameter identity and serialized parameter order remain unchanged.
+
 ## DSP references and compatibility
 
 - framework/mpc_plugin.h and docs/host-contract.md: effect bus is two inputs / two outputs; processing is in-place; blocks vary; parameters can change concurrently; audio callback must not allocate, lock, log or perform I/O.
