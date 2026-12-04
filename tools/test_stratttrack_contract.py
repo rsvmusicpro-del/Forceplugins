@@ -577,6 +577,10 @@ assert abs(y) < 1.0e-12
 # A constant tube-stage input settles to zero after DC blocking.
 assert "const float acResidual=drivenResidual-residualDcInput_+dcPole*residualDcOutput_;" in (root/"src"/"tube_colour.h").read_text()
 assert "const float residualGain=1.0f/(1.0f+0.25f*supplySag_)" in (root/"src"/"tube_colour.h").read_text()
+assert '#include "stratttrack_metering.h"' in src
+assert "loudnessMeter_.prepare(sr_)" in src and "truePeakMeter_.process(outputL,outputR)" in src and "loudnessMeter_.process(outputL,outputR)" in src
+assert src.index("ctx.outputs[0][i]=outputL") < src.index("truePeakMeter_.process(outputL,outputR)") < src.index("loudnessMeter_.process(outputL,outputR)")
+assert "integratedLufs_.store(static_cast<float>(result)" in (root/"src"/"stratttrack_metering.h").read_text()
 
 def onepole_shelf_mag(fc,gain_db,freq,sr=44100.0):
     alpha=1.0-math.exp(-2.0*math.pi*fc/sr)
