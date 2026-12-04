@@ -86,6 +86,8 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_tape_asan
           "$cxx" "${flags[@]}" tools/test_stratttrack_metering.cpp -o /tmp/test_stratttrack_metering_asan
           ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_metering_asan
+          "$cxx" "${flags[@]}" tools/test_stratttrack_tube_colour.cpp -o /tmp/test_stratttrack_tube_colour_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_tube_colour_asan
       - name: Verify StrattTrack denormal flush boundaries
         run: |
           c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_biquad_denormals.cpp -o /tmp/test_stratttrack_biquad_denormals
