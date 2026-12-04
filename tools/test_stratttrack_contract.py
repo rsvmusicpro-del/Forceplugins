@@ -362,7 +362,7 @@ assert "tape_.next(tapeTarget,sampleSmooth)" in src
 assert 'addParam(mpc::floatParam("tape","Tape",0,100,0,"%",2))' in src
 assert "static double staticTransfer(double x)" in tape_header and "static double staticAdaa(double current, double previous)" in tape_header
 assert "magnetisation_ * (0.10f * amount)" in tape_header and "staticPrimitive(double x)" in tape_header
-assert "previousBounded_ = flushDenormal(bounded)" in tape_header and "const float residual = static_cast<float>(antialiased - midpoint)" in tape_header
+assert "previousRaw_ = flushDenormal(raw)" in tape_header and "const float residual = static_cast<float>(antialiased - midpoint)" in tape_header
 assert "hfState_ = flushDenormal(hfState_ + hfAlpha_ * (shaped - hfState_))" in tape_header
 assert "headState_ = flushDenormal(headState_ + headAlpha_ * (input - headState_))" in tape_header
 assert src.index("float driven=clean;") < src.index("if(mix>0.0f && drive>0.0f)") < src.index("tone.circuit.process(driveInput,drive,driveModel)") < src.index("float cleanTone=clean;") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("float driveTone=driven;") < src.index("driveTone=tone.driveToneWarmthLow.run(driveTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
