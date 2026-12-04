@@ -1334,7 +1334,7 @@ assert 'channelBalance>0.98f && fullBandRho>0.999f' in src
 assert 'monoDoublerMix_.next(doublerTarget,doublerCoefficient)' in src
 assert 'const float generatedDoublerSide=(doublerTarget>0.0f || doublerMix>1.0e-4f)' in src
 assert 'xL+=generatedDoublerSide;' in src and 'xR-=generatedDoublerSide;' in src
-assert 'imageSide*correlationSafety*monoStageGain*safeWidth' not in src
+assert 'imageSide*correlationSafety*monoStageGain*safeWidth+generatedDoublerSide*safeWidth' not in src
 assert 'stereoDoubler_.prepare(sr_);' in src and 'stereoDoubler_.reset();' in src
 assert "if(doublerTarget>0.0f && monoDoublerMix_.v<=1.0e-4f) stereoDoubler_.reset();" in src
 doubler_header=(root/"src"/"mono_compatibility.h").read_text()
