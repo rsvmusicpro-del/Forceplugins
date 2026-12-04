@@ -13,8 +13,11 @@ public:
         const float sr = (std::isfinite(sampleRate) && sampleRate >= 8000.0f)
             ? sampleRate : 44100.0f;
         memoryAlpha_ = 1.0f - std::exp(-1.0f / (0.0025f * sr));
-        hfAlpha_ = 1.0f - std::exp(-2.0f * 3.14159265358979323846f * 15500.0f / sr);
-        headAlpha_ = 1.0f - std::exp(-2.0f * 3.14159265358979323846f * 110.0f / sr);
+        // Match the exact digital -3 dB corner of the one-pole recurrence.
+        // The analog exp approximation shifts the 15.5 kHz head-loss corner
+        // upward substantially at 44.1/48 kHz, changing the intended tape tilt.
+        hfAlpha_ = lowpassAlpha(sr, 15500.0f);
+        headAlpha_ = lowpassAlpha(sr, 110.0f);
         reset();
     }
 

@@ -115,6 +115,28 @@ int main() {
     const double inputRms=std::sqrt(inputEnergy/count),outputRms=std::sqrt(outputEnergy/count);
     if(!(outputRms>0.05&&outputRms<inputRms*0.75)) return 3;
 
+    // The head-loss and head-bump poles must land on their requested
+    // digital -3 dB corners, rather than the shifted analog-exp approximation.
+    for(double sr: {44100.0,48000.0,96000.0,192000.0}) {
+        for(double cutoff: {110.0,15500.0}) {
+            const float alpha=stratt::dsp::TapeColour::lowpassAlpha(
+                static_cast<float>(sr),static_cast<float>(cutoff));
+            if(cutoff>=0.49*sr) {
+                if(alpha!=1.0f) return 11;
+                continue;
+            }
+            const double w=2.0*pi*cutoff/sr;
+            const double denominator=std::sqrt(
+                1.0+std::pow(1.0-static_cast<double>(alpha),2.0)
+                -2.0*(1.0-static_cast<double>(alpha))*std::cos(w));
+            const double magnitude=static_cast<double>(alpha)/denominator;
+            if(std::fabs(20.0*std::log10(magnitude)+3.01029995664)>2.0e-5)
+                return 12;
+        }
+    }
+    if(stratt::dsp::TapeColour::lowpassAlpha(8000.0f,15500.0f)!=1.0f)
+        return 13;
+
     const double rates[]={8000.0,44100.0,48000.0,96000.0,192000.0};
     for(double sr:rates) {
         stratt::dsp::TapeColour instance;
