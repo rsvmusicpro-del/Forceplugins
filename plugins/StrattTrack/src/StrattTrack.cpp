@@ -690,7 +690,15 @@ public:
     }
     void process(mpc::ProcessContext& ctx) override {
         const int n=ctx.numFrames>0?ctx.numFrames:0; // Process the full host callback; DSP work remains chunked to 64 frames.
-        if(ctx.outputs==nullptr||ctx.numOutputs<1||ctx.outputs[0]==nullptr) return;
+        if(ctx.outputs==nullptr||ctx.numOutputs<1) return;
+        // A stereo host may expose only one writable channel buffer for a callback.
+        // Keep processing the surviving side; the mono-output path still requires
+        // its single destination before it can safely fold down L/R.
+        if(ctx.numOutputs==1) {
+            if(ctx.outputs[0]==nullptr) return;
+        } else if(ctx.outputs[0]==nullptr && ctx.outputs[1]==nullptr) {
+            return;
+        }
         // Per-sample controls use a 10 ms one-pole time constant; block-rate
         // controls are advanced in bounded 64-frame chunks below so their glide
         // does not depend on the host's variable callback size.
