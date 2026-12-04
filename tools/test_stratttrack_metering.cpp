@@ -37,6 +37,7 @@ int main() {
             const float x=static_cast<float>(0.1*std::sin(2.0*pi*997.0*i/sr));
             loudness.process(x,x);
         }
+        loudness.update();
         const double integrated=loudness.integratedLufs();
         if(!std::isfinite(integrated)||std::fabs(integrated+20.0)>0.1) {
             std::fprintf(stderr,"integrated LUFS %.3f at %.0f Hz (expected about -20)\n",integrated,sr);
@@ -46,6 +47,7 @@ int main() {
         if(!std::isfinite(shortTerm)||std::fabs(shortTerm-integrated)>0.2) return 3;
         loudness.reset();
         for(int i=0;i<static_cast<int>(sr);++i) loudness.process(0.0f,0.0f);
+        loudness.update();
         if(loudness.integratedLufs()!=-120.0f) return 4;
     }
     peak.reset();
