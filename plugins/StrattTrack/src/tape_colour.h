@@ -55,7 +55,7 @@ public:
         const float residual = static_cast<float>(antialiased - midpoint);
         const float shaped = (raw + residual) / drive;
         previousRaw_ = flushDenormal(raw);
-        hasPreviousRaw_ = true;
+        hasPreviousRaw_ = previousRaw_ != 0.0f;
 
         magnetisation_ = flushDenormal(magnetisation_ + memoryAlpha_ * (shaped - magnetisation_));
         if (!std::isfinite(magnetisation_)) magnetisation_ = 0.0f;
