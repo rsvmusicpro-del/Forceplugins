@@ -15,7 +15,9 @@ int main() {
     bypass.prepare(48000.0f);
     for(int i=0;i<count;++i) {
         const float x=static_cast<float>(input[i]);
-        if(bypass.process(x,0.0f)!=x) return 1;
+        const float y=bypass.process(x,0.0f);
+        const float expected=i>=62?static_cast<float>(input[i-62]):0.0f;
+        if(std::fabs(y-expected)>1.0e-7f) return 1;
     }
 
     stratt::dsp::SamplerTaste colour;
@@ -95,12 +97,14 @@ int main() {
         const float x=0.65f*std::sin(static_cast<float>(2.0*pi*733.0*i/48000.0));
         if(!std::isfinite(toggled.process(x,1.0f))) return 10;
     }
-    toggled.process(0.0f,0.0f);
+    // Drain the fixed 62-sample delay while bypassed, then re-enable.
+    for(int i=0;i<80;++i)
+        if(!std::isfinite(toggled.process(0.0f,0.0f))) return 11;
     for(int i=0;i<16;++i)
-        if(toggled.process(0.0f,0.0f)!=0.0f) return 11;
+        if(toggled.process(0.0f,0.0f)!=0.0f) return 12;
     for(int i=0;i<32;++i) {
         const float y=toggled.process(0.0f,0.5f);
-        if(!std::isfinite(y) || std::fabs(y)>1.0e-7f) return 12;
+        if(!std::isfinite(y) || std::fabs(y)>1.0e-7f) return 13;
     }
 
     stratt::dsp::SamplerTaste left,right,reference;

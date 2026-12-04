@@ -44,6 +44,7 @@ assert "static_cast<double>(left)+static_cast<double>(right)" in summing
 
 assert "const int n=ctx.numFrames>0?ctx.numFrames:0;" in src
 assert "ctx.numFrames,0,2048" not in src
+assert "x.latencySamples=62;" in src
 assert "x.tailSamples=0;" in src
 assert "const float monoCorrelationAlpha=1.0f-std::exp(-1.0f/(0.020f*sr_));" in src
 assert "const float correlationAlpha=1.0f-std::exp(-1.0f/(0.050f*sr_));" in src

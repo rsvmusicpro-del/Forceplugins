@@ -41,6 +41,11 @@ bool changedAndFinite(const float* samples, const char* channel)
 
 int main()
 {
+    StrattTrack metadata;
+    if (metadata.info().latencySamples != 62) {
+        std::fprintf(stderr, "StrattTrack must advertise its fixed 62-sample DSP latency\n");
+        return 2;
+    }
     float inputLeft[kFrames], inputRight[kFrames];
     float outputLeft[kFrames], outputRight[kFrames];
     makeInput(inputLeft, inputRight);
