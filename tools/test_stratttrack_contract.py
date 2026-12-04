@@ -143,7 +143,7 @@ assert "\\n" not in readme, "README contains literal escaped newlines instead of
 assert "\\n" not in notes, "DSP notes contain literal escaped newlines instead of Markdown line breaks"
 assert "\\n" not in (root.parents[1]/"docs"/"changelog.md").read_text(), "changelog contains literal escaped newlines"
 assert "its legacy low-level ADAA valve voicing remains active internally" in readme
-assert "Rotation → Bass Mono → Correlation → Mono Compatibility / Mono Threshold → Width / Stereo Doubler → Low/Mid/High Width → Center / Depth" in readme
+assert "Stereo Doubler → Rotation → Bass Mono → Correlation → Mono Compatibility / Mono Threshold → Width → Low/Mid/High Width → Center / Depth" in readme
 assert "The Auto mono-protection decision acts in the Imager before width shaping." in readme
 assert "The fixed, low-level ADAA valve voicing remains Circuit Mix's final internal substage" in notes
 assert "complete nonlinear path is parallel-blended, so 0% is true clean bypass" not in notes
@@ -1299,6 +1299,8 @@ signal_stages = [
     "stratt::dsp::decodeMidSide(swapMid,swapSide,invertL,invertR);",
     "ch_[0].console.process(pannedL,consoleFader);",
     "float xL=consoleL;",
+    "float xR=consoleR;",
+    "const float doublerMid=0.5f*(xL+xR);",
     "const float generatedDoublerSide=(doublerTarget>0.0f || doublerMix>1.0e-4f)",
     "xL+=generatedDoublerSide;",
     "xR-=generatedDoublerSide;",
@@ -1306,10 +1308,6 @@ signal_stages = [
     "const float bassMid=0.5f*(xL+xR);",
     "const float rho=stratt::dsp::normalizedCorrelation(",
     "stratt::dsp::monoCompatibilityTarget(",
-    "const float generatedDoublerSide=(doublerTarget>0.0f || doublerMix>1.0e-4f)",
-    "xL+=generatedDoublerSide;",
-    "xR-=generatedDoublerSide;",
-    "const float bassMid=0.5f*(xL+xR);",
     "const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;",
     "x=s.hp.process(x); x=s.lp.process(x);",
     "float csHpWet=s.csHp.process(x);",
@@ -1334,8 +1332,8 @@ signal_stages = [
 signal_stage_positions = [src.index(stage) for stage in signal_stages]
 assert signal_stage_positions == sorted(signal_stage_positions), (
     "StrattTrack DSP signal order changed: Preamp -> Phase -> Invert L-R -> "
-    "Pan L/R -> Console Fader -> Rotation -> Bass Mono -> Correlation -> Mono Compatibility -> "
-    "Stereo Doubler -> Rotation -> Bass Mono -> Correlation -> Mono Compatibility -> Width -> HP/LP -> Cleansweep -> Pultec -> Graphic EQ -> Gate -> Comp -> "
+    "Pan L/R -> Console Fader -> Stereo Doubler -> Rotation -> Bass Mono -> Correlation -> Mono Compatibility -> "
+    "Width -> HP/LP -> Cleansweep -> Pultec -> Graphic EQ -> Gate -> Comp -> "
     "Drive -> Warmth -> Clarity -> Circuit Mix -> Out Pan -> Output"
 )
 print("StrattTrack requested end-to-end DSP signal order checks OK")
