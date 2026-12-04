@@ -583,6 +583,10 @@ assert "const float acResidual=drivenResidual-residualDcInput_+dcPole*residualDc
 assert "const float residualGain=1.0f/(1.0f+0.25f*supplySag_)" in (root/"src"/"tube_colour.h").read_text()
 assert '#include "stratttrack_metering.h"' in src
 assert "loudnessMeter_.prepare(sr_)" in src and "truePeakMeter_.process(outputL,outputR)" in src and "loudnessMeter_.process(outputL,outputR)" in src
+assert "loudnessMeter_.update();" in src
+meter_header=(root/"src"/"stratttrack_metering.h").read_text()
+meter_process=meter_header[meter_header.index("void process(float left,float right)") : meter_header.index("// Meter-thread-only consumer")]
+assert "std::log10" not in meter_process and "std::pow" not in meter_process
 assert src.index("ctx.outputs[0][i]=outputL") < src.index("truePeakMeter_.process(outputL,outputR)") < src.index("loudnessMeter_.process(outputL,outputR)")
 assert "integratedLufs_.store(static_cast<float>(result)" in (root/"src"/"stratttrack_metering.h").read_text()
 assert "double histogramEnergy_[941]" in (root/"src"/"stratttrack_metering.h").read_text()
