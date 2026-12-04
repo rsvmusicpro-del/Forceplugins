@@ -582,10 +582,6 @@ public:
         char buffer[24];
         if(index==kCompGR) {
             std::snprintf(buffer,sizeof(buffer),"%.1f dB",finiteClamp(plainValue,0.0f,kCompGainDbMax,0.0f));
-        } else if(index==kTruePeak) {
-            std::snprintf(buffer,sizeof(buffer),"%.1f dBTP",finiteClamp(plainValue,-120.0f,30.0f,-120.0f));
-        } else if(index==kLufs) {
-            std::snprintf(buffer,sizeof(buffer),"%.1f LUFS",finiteClamp(plainValue,-120.0f,24.0f,-120.0f));
         } else return false;
         out=buffer;
         return true;
