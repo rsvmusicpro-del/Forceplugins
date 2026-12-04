@@ -49,17 +49,20 @@ inline float monoSafeWidthGain(float requestedWidth, float powerL, float powerR,
         !std::isfinite(cross) || !std::isfinite(minimumPower) ||
         minimumPower < 0.0f || powerL < 0.0f || powerR < 0.0f)
         return 1.0f;
-    // Only a genuinely quiet stereo window is neutral. One quiet channel is
-    // not: its covariance can still be driven negative by M/S expansion.
-    if (powerL <= minimumPower && powerR <= minimumPower)
-        return requestedWidth;
-
+    // Validate the covariance matrix before the quiet-window shortcut.
+    // Even sub-floor powers must not let an impossible cross term authorize
+    // expansion: that state indicates corrupted detector memory.
     const double sum = static_cast<double>(powerL) + powerR;
     const double midPower = 0.25 * (sum + 2.0 * static_cast<double>(cross));
     const double sidePower = 0.25 * (sum - 2.0 * static_cast<double>(cross));
     if (!std::isfinite(midPower) || !std::isfinite(sidePower) ||
         midPower < 0.0 || sidePower < 0.0)
         return 1.0f;
+    // Only a genuinely quiet, physically valid stereo window is neutral.
+    // One quiet channel is not: its covariance can still be driven negative
+    // by M/S expansion.
+    if (powerL <= minimumPower && powerR <= minimumPower)
+        return requestedWidth;
     if (midPower <= static_cast<double>(minimumPower))
         return 1.0f;
     // Only exact zero Side is immune to expansion. A merely sub-floor Side
