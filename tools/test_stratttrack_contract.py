@@ -124,9 +124,9 @@ assert "asym*base*base" in circuit and "cleanBlend[6]" in circuit
 assert "squarePrimitive(x,k)" in circuit
 assert "static double squarePrimitive(double x,double k)" in circuit
 assert manifest["name"]=="StrattTrack" and manifest["manufacturer"]=="Stratt"
-assert manifest["version"]=="1.9.57"
-assert "x.version=1957;" in src, "Host PluginInfo version must match manifest 1.9.57"
-assert "kSamplerModel, kCompDetector, kTruePeak, kLufs, kCount" in src
+assert manifest["version"]=="1.9.58"
+assert "x.version=1958;" in src, "Host PluginInfo version must match manifest 1.9.57"
+assert "kSamplerModel, kCompDetector, kCount" in src
 assert 'addParam(mpc::choiceParam("comp_detector","Comp Detector",{"Peak","RMS"},0));' in src
 assert "compDetectorMode_.snap(finiteClamp(static_cast<float>(getInt(kCompDetector)),0,1,0));" in src
 assert "const float instantPower=std::fmax(compL*compL,compR*compR);" in src
@@ -158,8 +158,8 @@ expected_page_controls = {
     "Filters": ["HP Freq", "LP Freq", "CS HP On", "CS HP Freq", "CS HP Ord", "CS LP On", "CS LP Freq", "CS LP Ord"],
     "Pultec EQ": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
     "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp Detector", "Comp GR", "Comp Makeup"],
-    "Colour": ["Drive", "Warmth", "Clarity", "Circuit Mix", "Velvet", "Sampler Taste", "Tape", "Drive Model", "Drive Bass", "Sampler Model"],
-    "Output": ["Out Pan", "Output", "True Peak", "Loudness"],
+    "Colour": ["Drive", "Drive Model", "Drive Bass", "Warmth", "Clarity", "Circuit Mix", "Sampler Taste", "Sampler Model", "Tape", "Velvet"],
+    "Output": ["Out Pan", "Output"],
 }
 for page in ui["pages"]:
     visible = [control["param"] for control in page["controls"] if isinstance(control, dict) and "param" in control]
@@ -167,7 +167,7 @@ for page in ui["pages"]:
         assert visible == expected_page_controls[page["name"]], (page["name"], visible)
 assert ui["qlinkGroups"] == "rows"
 # Sparse pages are deliberately distributed over the full four-row surface; active controls are centered within each Q-Link row group.
-expected_rows={"Input":[4,3,0,0],"Imager":[4,4,4,0],"Filters":[4,4,0,0],"Pultec EQ":[4,4,0,0],"Graphic EQ":[4,4,4,4],"Dynamics":[4,1,4,3],"Colour":[4,4,2,0],"Output":[2,2,0,0]}
+expected_rows={"Input":[4,3,0,0],"Imager":[4,4,4,0],"Filters":[4,4,0,0],"Pultec EQ":[4,4,0,0],"Graphic EQ":[4,4,4,4],"Dynamics":[4,1,4,3],"Colour":[4,4,2,0],"Output":[2,0,0,0]}
 for page in ui["pages"]:
     assert len(page["controls"])==16, (page["name"],len(page["controls"]))
     if page["name"] in expected_rows:
@@ -240,21 +240,17 @@ assert "z1=z2=0.0f;" in src and "active=false;" in src and "active=true;" in src
 assert "if(!active) return std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;" in src
 assert src.index("for(int blockStart=0;blockStart<n;blockStart+=64)") < src.index("graphicEqGain_[band].next(") < src.index("ch_[c].graphic[band].bell(")
 assert "0.010f*std::fmax(sr_,1.0f)" in src
-assert "x.version=1957;" in src
+assert "x.version=1958;" in src
 assert len(ui["pages"])==8  # eight functional pages requested
 output_page=next(p for p in ui["pages"] if p["name"]=="Output")
-assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output","True Peak","Loudness"]
+assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
 assert all(sum(1 for page in ui["pages"] for control in page["controls"] if isinstance(control,dict) and control.get("param")==name)==1 for name in ("Output","Out Pan","Comp GR","Gate Hold"))
 assert not any(isinstance(control,dict) and control.get("param")=="Fader" for page in ui["pages"] for control in page["controls"])
-assert len(re.findall(r"addParam\(",src))==77
+assert len(re.findall(r"addParam\(",src))==75
 parameter_ids=[]
 for line in src.splitlines():
     if "addParam(compGr)" in line:
         parameter_ids.append("comp_gr")
-    elif "addParam(truePeakParam)" in line:
-        parameter_ids.append("true_peak")
-    elif "addParam(loudnessParam)" in line:
-        parameter_ids.append("loudness")
     else:
         match=re.search(r'addParam\(mpc::(?:float|log|bool|choice)Param\("([^"]+)"',line)
         if match:
@@ -334,19 +330,16 @@ assert parameter_ids==[
     "drive_model",
     "drive_bass_protect",
     "sampler_model",
-    "comp_detector",
-    "true_peak",
-    "loudness"
+    "comp_detector"
 ], "Parameter IDs/order are a serialized host-state contract"
 programs=re.findall(r'addProgram\("([^"]+)",\s*\{([^}]*)\}\)',src)
 assert programs and all(len(values.split(","))==len(parameter_ids) for _,values in programs), "Preset values must match the parameter count"
 assert [name for name,_ in programs] == ["Clean"], "Only the requested neutral Clean built-in program may ship"
 assert [(x["parameter"],x["label"]) for x in manifest["knobs"]]==[(0,"Output"),(6,"HP Freq"),(7,"LP Freq")]
-assert [(x["parameter"],x["label"]) for x in manifest["shiftKnobs"]]==[(1,"Preamp"),(17,"Drive"),(18,"Circuit")]
-assert 'floatParam("true_peak","True Peak",-120,30,-120,"dBTP",1)' in src and 'floatParam("loudness","Loudness",-120,24,-120,"LUFS",1)' in src
-assert "truePeakParam.transient=truePeakParam.automatable=false" in src and "loudnessParam.transient=loudnessParam.automatable=false" in src
-assert any(control.get("param")=="True Peak" and control.get("widget")=="readout" for page in ui["pages"] for control in page["controls"] if isinstance(control,dict))
-assert any(control.get("param")=="Loudness" and control.get("widget")=="readout" for page in ui["pages"] for control in page["controls"] if isinstance(control,dict))
+assert [(x["parameter"],x["label"]) for x in manifest["shiftKnobs"]]==[(1,"Preamp"),(17,"Drive"),(18,"Circuit Mix")]
+assert all(token not in src for token in ("True Peak","Loudness","true_peak","loudness","kTruePeak","kLufs","TruePeakMeter","LoudnessMeter","truePeakMeter_","loudnessMeter_"))
+assert not (root/"src"/"stratttrack_metering.h").exists()
+assert not (root.parents[1]/"tools"/"test_stratttrack_metering.cpp").exists()
 
 assert "console.process(" in src and "kConsoleFader" in src
 assert "kDenormalFloor = 1.0e-30" in (root.parents[1]/"framework"/"dsp"/"airwindows_console7.h").read_text()
@@ -566,7 +559,7 @@ for sample_rate in (8000.0, 44100.0, 48000.0, 96000.0, 192200.0):
         assert 0.0 < alpha < 1.0
         assert cutoff < 0.5 * sample_rate
 assert "float tubeStage(float x,float pole,float hfAlpha)" in src
-assert "x.version=1957;" in src
+assert "x.version=1958;" in src
 assert "stratt::dsp::TubeColour tubeColour;" in src and "tubeColour.reset();" in src
 assert "const float linearReference=hasPreviousTubeInput?0.5f*(x+previous/tubeDrive):x;" in src
 assert "Circuit Mix -> fixed ADAA valve stage -> output balance" not in src
@@ -581,15 +574,9 @@ assert abs(y) < 1.0e-12
 # A constant tube-stage input settles to zero after DC blocking.
 assert "const float acResidual=drivenResidual-residualDcInput_+dcPole*residualDcOutput_;" in (root/"src"/"tube_colour.h").read_text()
 assert "const float residualGain=1.0f/(1.0f+0.25f*supplySag_)" in (root/"src"/"tube_colour.h").read_text()
-assert '#include "stratttrack_metering.h"' in src
-assert "loudnessMeter_.prepare(sr_)" in src and "truePeakMeter_.process(outputL,outputR)" in src and "loudnessMeter_.process(outputL,outputR)" in src
-assert "loudnessMeter_.update();" in src
-meter_header=(root/"src"/"stratttrack_metering.h").read_text()
-meter_process=meter_header[meter_header.index("void process(float left,float right)") : meter_header.index("// Meter-thread-only consumer")]
-assert "std::log10" not in meter_process and "std::pow" not in meter_process
-assert src.index("ctx.outputs[0][i]=outputL") < src.index("truePeakMeter_.process(outputL,outputR)") < src.index("loudnessMeter_.process(outputL,outputR)")
-assert "integratedLufs_.store(static_cast<float>(result)" in (root/"src"/"stratttrack_metering.h").read_text()
-assert "double histogramEnergy_[941]" in (root/"src"/"stratttrack_metering.h").read_text()
+assert "True Peak" not in src and "Loudness" not in src
+assert "true_peak" not in src and "loudness" not in src
+assert "compGainOut_.store(compGain_,std::memory_order_relaxed);" in src
 
 def onepole_shelf_mag(fc,gain_db,freq,sr=44100.0):
     alpha=1.0-math.exp(-2.0*math.pi*fc/sr)
@@ -796,7 +783,7 @@ input_page=next(p for p in ui["pages"] if p["name"]=="Input")
 assert ui["qlinkGroups"]=="rows"
 assert [x["param"] for x in input_page["controls"] if isinstance(x,dict)]==["Preamp","Phase L","Phase R","Invert L-R","Pan L","Pan R","Console Fader"]
 assert not any(isinstance(x,dict) and x.get("param")=="Input" for x in input_page["controls"])
-assert "kInvertLR, kWidth, kCorrelation, kBassMono," in src and "kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,\n    kMonoCompatibility, kMonoThreshold," in src and "kGraphicEq01" in src and "kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kTruePeak, kLufs, kCount" in src
+assert "kInvertLR, kWidth, kCorrelation, kBassMono," in src and "kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,\n    kMonoCompatibility, kMonoThreshold," in src and "kGraphicEq01" in src and "kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kCount" in src
 assert 'addParam(mpc::boolParam("invert_lr","Invert L-R",false))' in src
 assert 'addParam(mpc::floatParam("width","Width",0,200,100,"%",3))' in src
 assert 'addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",3))' in src
@@ -811,7 +798,7 @@ assert "const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+hi
 assert "stratt::dsp::decodeMidSide(safetyMid,bandShapedSide*bandSafety,xL,xR);" in src
 assert "bassMonoSideHp_.pass(sr_,bassFreq,true);" in src
 assert "stratt::dsp::decodeMidSide(safetyMid,bandShapedSide*bandSafety,xL,xR);" in src
-assert [x["param"] for x in next(p for p in ui["pages"] if p["name"]=="Output")["controls"] if isinstance(x,dict)]==["Out Pan","Output","True Peak","Loudness"]
+assert [x["param"] for x in next(p for p in ui["pages"] if p["name"]=="Output")["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
 
 # Independent mid/side invariants: decode round-trip and mono fold-down.
 for left,right in ((1.0,1.0),(1.0,-1.0),(0.25,-0.75),(-0.3,0.8)):
@@ -873,7 +860,7 @@ for sr in (44100,48000,96000):
     for _ in range(round(0.001*sr)):
         gain += alpha*(-1.0-gain)
     assert abs(gain-(-1.0+2.0*math.exp(-1.0)))<0.002
-assert "x.version=1957;" in src
+assert "x.version=1958;" in src
 assert "phaseFallbackAlpha_=1.0f-std::exp(-1.0f/(0.001f*sr_));" in src
 assert "phaseWaitLimit_=mpc::clamp(static_cast<int>(sr_*0.020f),1,20000);" in src
 assert "phaseWait_[channel]>=phaseWaitLimit_" in src
@@ -1032,7 +1019,7 @@ eq_stage=src.index("x=s.hp.process(x);",width_stage)
 assert bass_stage < correlation_stage < mono_stage < width_stage < eq_stage
 assert src.index("xL=*samples[0];") > src.index("tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_)")
 assert "monoOutputSafety" not in src and "monoOutputCorr" not in src
-assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output","True Peak","Loudness"]
+assert [x["param"] for x in output_page["controls"] if isinstance(x,dict)]==["Out Pan","Output"]
 
 # Independent Auto transfer checks: no action above threshold, gradual Side reduction below it.
 def mono_auto_gain(rho, threshold):
@@ -1071,8 +1058,9 @@ assert "std::atomic<bool> stopMeter_{false};" in src
 assert "std::thread meterThread_;" in src
 assert "startMeterThread();" in src
 assert "meterWake_.wait_for(lock,std::chrono::milliseconds(33)" in src
-assert "notifyHostParameterChanged(kCompGR);" in src and "notifyHostParameterChanged(kTruePeak);" in src and "notifyHostParameterChanged(kLufs);" in src
-assert src.count("set(kCompGR,")==1 and src.count("set(kTruePeak,")==1 and src.count("set(kLufs,")==1
+assert "notifyHostParameterChanged(kCompGR);" in src
+assert src.count("set(kCompGR,")==1
+assert "notifyHostParameterChanged(kTruePeak)" not in src and "notifyHostParameterChanged(kLufs)" not in src
 assert "get(kCompGR)" not in src
 assert "std::this_thread" not in src
 # Positive display magnitude: unity gain is 0 dB GR; a 0.5 gain is 6.0206 dB GR.
@@ -1095,7 +1083,7 @@ assert "all %d automatable parameters restored from the chunk" in host_sim
 # Warmth / Clarity: parameter identity, placement, smoothing and response design.
 assert 'addParam(mpc::floatParam("tone_warmth","Warmth",0,100,0,"%",2))' in src
 assert 'addParam(mpc::floatParam("tone_clarity","Clarity",0,100,0,"%",2))' in src
-assert "kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kTruePeak, kLufs, kCount" in src
+assert "kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kCount" in src
 assert "toneWarmth_.snap(finiteClamp(get(kToneWarmth),0,100,0)*0.01f)" in src
 assert "toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f)" in src
 assert "toneWarmth_.next(" in src and "toneClarity_.next(" in src and "velvetColor_.next(" in src
@@ -1109,7 +1097,7 @@ assert "Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_,tape_;" in sr
 assert src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)") < src.index("const float peak=") < src.index("cleanTone=tone.toneWarmthLow.run(cleanTone)") < src.index("cleanTone=tone.toneClarityLow.run(cleanTone)") < src.index("linearBlend(cleanTone,driveTone,mix)")
 assert src.index("ch_[c].toneWarmthLow.shelf") < src.index("for(int band=0;band<16;++band) x=s.graphic[band].run(x)")
 assert all(len(values.split(","))==77 for _,values in programs)
-assert "x.version=1957;" in src
+assert "x.version=1958;" in src
 assert "At 0% both paths are exactly neutral" in readme
 # Independent centre-gain targets for the RBJ peaking sections.
 for amount in (0.0,0.25,0.5,1.0):
@@ -1335,7 +1323,7 @@ assert signal_stage_positions == sorted(signal_stage_positions), (
 print("StrattTrack requested end-to-end DSP signal order checks OK")
 
 # The mono doubler remains the final host parameter and follows global Width in the Imager layout.
-assert "kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kTruePeak, kLufs, kCount" in src
+assert "kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kCount" in src
 assert 'addParam(mpc::boolParam("stereo_doubler","Stereo Doubler",false));' in src
 assert ui["pages"][1]["name"]=="Imager"
 assert [x["param"] for x in ui["pages"][1]["controls"] if isinstance(x,dict)]==["Rotation","Bass Mono","Correlation","Mono Compatibility","Mono Threshold","Width","Stereo Doubler","Low Width","Mid Width","High Width","Center","Depth"]
@@ -1365,8 +1353,8 @@ assert "residualLowpass_+lowpassAlpha*(dc-residualLowpass_)" in velvet_header
 assert "return std::isfinite(output)?output:input;" in velvet_header
 assert "return x+(velvetLowpass-x)*(0.48f*amount);" not in src
 assert "velvetCircuit.process(x,0.28f*amount)" not in src
-assert manifest["version"]=="1.9.57"
-assert "x.version=1957;" in src
+assert manifest["version"]=="1.9.58"
+assert "x.version=1958;" in src
 for sample_rate in (44100.0,48000.0,96000.0,192000.0):
     cutoff=min(13500.0,0.45*sample_rate)
     d=1.0-math.cos(2.0*math.pi*cutoff/sample_rate)
@@ -1413,7 +1401,7 @@ print("StrattTrack Cleansweep parameter snapshot and realtime read contract OK")
 # Output UI order and contrast are part of the user-visible contract.
 output_page = next(page for page in ui["pages"] if page["name"] == "Output")
 output_controls = [control for control in output_page["controls"] if isinstance(control, dict)]
-assert [control["param"] for control in output_controls] == ["Out Pan", "Output", "True Peak", "Loudness"]
+assert [control["param"] for control in output_controls] == ["Out Pan", "Output"]
 assert ui["kit"] == {"theme": "mpc-red", "accent": "ff20a8ff"}
 assert ui["style"]["accent"] == "ff20a8ff"
 assert ui["style"]["muted"] == "ffe6e8eb"
@@ -1431,10 +1419,8 @@ for obsolete in ('"lf_freq"', '"lf_gain"', '"lm_freq"', '"lm_gain"', '"lm_q"', '
 assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","Pultec EQ","Graphic EQ","Dynamics","Colour","Output"]
 imager = next(p for p in ui["pages"] if p["name"] == "Imager")
 assert [c["param"] for c in imager["controls"] if isinstance(c,dict)] == ["Rotation","Bass Mono","Correlation","Mono Compatibility","Mono Threshold","Width","Stereo Doubler","Low Width","Mid Width","High Width","Center","Depth"]
-# Only the live GR, True Peak and integrated LUFS readouts are non-automatable telemetry.
-assert src.count(".automatable=false;") == 2
+# Only the live Comp GR readout is non-automatable telemetry.
+assert src.count(".automatable=false;") == 0
 assert src.count(".automatable = false;") == 1
 assert "compGr.automatable = false;" in src
-assert "truePeakParam.transient=truePeakParam.automatable=false" in src
-assert "loudnessParam.transient=loudnessParam.automatable=false" in src
 print("StrattTrack EQ cleanup, Imager order, page names and automation contract OK")

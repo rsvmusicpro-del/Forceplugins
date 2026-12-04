@@ -2,7 +2,7 @@
 
 This document records the research baseline and the acceptance gates for the next sound-quality iterations. It is intentionally conservative: a technique is not promoted into the live signal path until it demonstrates an audible or measurable improvement on the slowest supported MPC/Force ARM target.
 
-## Current architecture (1.9.40)
+## Current architecture (1.9.58)
 
 StrattTrack already uses a low-latency, deterministic hybrid DSP design:
 
@@ -58,25 +58,12 @@ Candidate work:
 - Test sustained tones, bursts, vocals, drums, correlated stereo, anti-phase content and low-level noise.
 - Level-match against the static path and test threshold chatter and gain-reduction recovery.
 
-### 5. Standards-based loudness and true-peak measurement
-
-Sample peak is not true peak: reconstructed continuous-time waveform peaks can exceed the largest stored sample. A true-peak meter uses oversampled reconstruction. ITU-R BS.1770-5 defines programme loudness and true-peak measurement; EBU R 128 defines broadcast loudness normalisation guidance (including its -23 LUFS programme target).
-
-Candidate work:
-- Add measurement/diagnostic facilities only where the host UI can display them clearly.
-- Use a standards-conformant K-weighted loudness implementation and a validated oversampled true-peak estimate.
-- Keep metering observational: do not silently normalise or limit the signal.
-- Do not use the EBU -23 LUFS broadcast target as a universal music-mix target.
-
-References: ITU-R BS.1770-5 (2023); EBU R 128 v5.0 (2023); EBU Tech 3343-2023.
-
 ## Proposed implementation order
 
 1. **Nonlinear quality benchmark:** expand the existing ADAA spectrum test into a multi-frequency, multi-rate suite and establish a high-rate reference. This is the gate before changing the production saturator.
 2. **ARM performance envelope:** record worst-case cost for the nonlinear stages at 8–384 kHz, variable blocks (32–512), rapid automation and stereo. Average CPU alone is insufficient.
 3. **Dynamic EQ prototype:** implement as an isolated, opt-in module with a small band count; compare it with the current static EQ and linked compressor before exposing controls.
-4. **Metering:** add true-peak and loudness diagnostics only after the UI/host contract and CPU budget are verified.
-5. **Circuit-informed colour:** investigate wave-digital-filter or grey-box models for a specific stage (valve or transformer-like saturation), with component-derived constraints and measured reference curves. Do not market a curve fit as a circuit simulation.
+4. **Circuit-informed colour:** investigate wave-digital-filter or grey-box models for a specific stage (valve or transformer-like saturation), with component-derived constraints and measured reference curves. Do not market a curve fit as a circuit simulation.
 
 ## Release gates
 
