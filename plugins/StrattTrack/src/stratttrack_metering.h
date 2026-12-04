@@ -92,31 +92,26 @@ class LoudnessMeter {
     };
     struct KWeighting {
         Biquad shelf,highpass;
+        static void from48k(Biquad& filter,double b0,double b1,double b2,double a1,double a2,double sr) {
+            // Invert the tabulated 48 kHz bilinear transform to its analog
+            // prototype, then map that same prototype at the requested rate.
+            const double r=sr/48000.0,r2=r*r;
+            const double n2=b0-b1+b2,n1=2.0*(b0-b2),n0=b0+b1+b2;
+            const double d2=1.0-a1+a2,d1=2.0*(1.0-a2),d0=1.0+a1+a2;
+            const double nb0=n2*r2+n1*r+n0;
+            const double nb1=-2.0*n2*r2+2.0*n0;
+            const double nb2=n2*r2-n1*r+n0;
+            const double da0=d2*r2+d1*r+d0;
+            const double da1=-2.0*d2*r2+2.0*d0;
+            const double da2=d2*r2-d1*r+d0;
+            filter.set(nb0,nb1,nb2,da0,da1,da2);
+        }
         void prepare(double sr) {
-            const double pi=3.14159265358979323846;
-            // ITU-R BS.1770-4 Table 1/2 coefficients at the specified 48 kHz rate.
-            if(std::fabs(sr-48000.0)<0.5) {
-                shelf.set(1.53512485958697,-2.69169618940638,1.19839281085285,
-                          1.0,-1.69065929318241,0.73248077421585);
-                highpass.set(1.0,-2.0,1.0,1.0,-1.99004745483398,0.99007225036621);
-                return;
-            }
-            // Recompute the same analog-prototype shelf and RLB high-pass
-            // with bilinear-transform cookbook coefficients at other rates.
-            const double f=1681.974450955533, gain=3.999843853973347, q=0.7071752369554196;
-            const double A=std::pow(10.0,gain/40.0),w=2.0*pi*f/sr,c=std::cos(w),s=std::sin(w);
-            const double alpha=s/(2.0*q),beta=2.0*std::sqrt(A)*alpha;
-            shelf.set(A*((A+1.0)+(A-1.0)*c+beta),
-                      -2.0*A*((A-1.0)+(A+1.0)*c),
-                      A*((A+1.0)+(A-1.0)*c-beta),
-                      (A+1.0)-(A-1.0)*c+beta,
-                      2.0*((A-1.0)-(A+1.0)*c),
-                      (A+1.0)-(A-1.0)*c-beta);
-            const double hpF=38.1354708760244,hpQ=0.5003270373238773;
-            const double hw=2.0*pi*hpF/sr,hc=std::cos(hw),hs=std::sin(hw);
-            const double ha=hs/(2.0*hpQ);
-            highpass.set((1.0+hc)*0.5,-(1.0+hc),(1.0+hc)*0.5,
-                         1.0+ha,-2.0*hc,1.0-ha);
+            // ITU-R BS.1770-4 Table 1/2: canonical 48 kHz K-weighting pair.
+            // Re-map the same analog prototypes for every other sample rate.
+            from48k(shelf,1.53512485958697,-2.69169618940638,1.19839281085285,
+                    -1.69065929318241,0.73248077421585,sr);
+            from48k(highpass,1.0,-2.0,1.0,-1.99004745483398,0.99007225036621,sr);
         }
         void reset(){shelf.reset();highpass.reset();}
         float process(float x){return highpass.process(shelf.process(x));}
