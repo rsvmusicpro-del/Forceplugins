@@ -330,13 +330,19 @@ assert parameter_ids==[
     "drive_model",
     "drive_bass_protect",
     "sampler_model",
-    "comp_detector"
+    "comp_detector",
+    "true_peak",
+    "loudness"
 ], "Parameter IDs/order are a serialized host-state contract"
 programs=re.findall(r'addProgram\("([^"]+)",\s*\{([^}]*)\}\)',src)
 assert programs and all(len(values.split(","))==len(parameter_ids) for _,values in programs), "Preset values must match the parameter count"
 assert [name for name,_ in programs] == ["Clean"], "Only the requested neutral Clean built-in program may ship"
 assert [(x["parameter"],x["label"]) for x in manifest["knobs"]]==[(0,"Output"),(6,"HP Freq"),(7,"LP Freq")]
 assert [(x["parameter"],x["label"]) for x in manifest["shiftKnobs"]]==[(1,"Preamp"),(17,"Drive"),(18,"Circuit")]
+assert 'floatParam("true_peak","True Peak",-120,24,-120,"dBTP",1)' in src and 'floatParam("loudness","Loudness",-120,10,-120,"LUFS",1)' in src
+assert "truePeakParam.transient=truePeakParam.automatable=false" in src and "loudnessParam.transient=loudnessParam.automatable=false" in src
+assert any(control.get("param")=="True Peak" and control.get("widget")=="readout" for page in ui["pages"] for control in page["controls"] if isinstance(control,dict))
+assert any(control.get("param")=="Loudness" and control.get("widget")=="readout" for page in ui["pages"] for control in page["controls"] if isinstance(control,dict))
 
 assert "console.process(" in src and "kConsoleFader" in src
 assert "kDenormalFloor = 1.0e-30" in (root.parents[1]/"framework"/"dsp"/"airwindows_console7.h").read_text()
