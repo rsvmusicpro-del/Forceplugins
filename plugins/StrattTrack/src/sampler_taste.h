@@ -41,7 +41,11 @@ public:
         if (!std::isfinite(input)) { reset(); return 0.0f; }
         pushDry(input);
         if (!std::isfinite(amount) || amount<=0.0f) { if (active_) resetDsp(); return input; }
-        const int intensity=static_cast<int>(amount>=1.0f?100.0f:amount*100.0f+0.5f);
+        // amount is a normalized 0..1 control. Clamp before converting it to
+        // a lookup-table index; otherwise finite automation above 1 can index
+        // beyond the 101-entry coefficient/quantizer tables.
+        if (amount>1.0f) amount=1.0f;
+        const int intensity=static_cast<int>(amount*100.0f+0.5f);
         model=std::isfinite(model)?std::fmax(0.0f,std::fmin(3.0f,model)):0.0f;
         const int modelLo=static_cast<int>(model);
         const int modelHi=modelLo<3?modelLo+1:modelLo;

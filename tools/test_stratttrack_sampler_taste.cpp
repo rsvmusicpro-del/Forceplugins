@@ -54,6 +54,25 @@ int main() {
         }
     }
 
+    // The normalized amount boundary must saturate above 100% instead of
+    // indexing beyond the precomputed [0..100] tables.
+    stratt::dsp::SamplerTaste clampedAmount,fullAmount;
+    clampedAmount.prepare(48000.0f); fullAmount.prepare(48000.0f);
+    for(int i=0;i<4096;++i) {
+        const float x=0.7f*std::sin(static_cast<float>(2.0*pi*1200.0*i/48000.0));
+        const float yClamped=clampedAmount.process(x,2.0f,1.5f);
+        const float yFull=fullAmount.process(x,1.0f,1.5f);
+        if(!std::isfinite(yClamped)||yClamped!=yFull) return 17;
+    }
+    stratt::dsp::SamplerTaste hugeAmount,maximumAmount;
+    hugeAmount.prepare(48000.0f); maximumAmount.prepare(48000.0f);
+    for(int i=0;i<4096;++i) {
+        const float x=0.6f*std::sin(static_cast<float>(2.0*pi*800.0*i/48000.0));
+        const float yHuge=hugeAmount.process(x,std::numeric_limits<float>::max(),2.0f);
+        const float yMax=maximumAmount.process(x,1.0f,2.0f);
+        if(!std::isfinite(yHuge)||yHuge!=yMax) return 18;
+    }
+
     // Rapid bypass/re-enable must not leak the pre-bypass programme from
     // the latency-aligned dry ring while the reset wet path is still empty.
     stratt::dsp::SamplerTaste toggled;

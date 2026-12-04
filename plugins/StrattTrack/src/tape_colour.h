@@ -22,6 +22,8 @@ public:
         magnetisation_ = 0.0f;
         hfState_ = 0.0f;
         headState_ = 0.0f;
+        previousRaw_ = 0.0f;
+        hasPreviousRaw_ = false;
     }
 
     float process(float input, float amount) {
@@ -39,9 +41,22 @@ public:
         // Calibrated drive rises with amount; feedback models short magnetic
         // memory without an unstable recursive feedback loop.
         const float drive = 1.0f + 3.0f * amount;
-        const float bounded = std::max(-3.0f, std::min(3.0f,
-            input * drive + magnetisation_ * (0.10f * amount)));
-        const float shaped = softSaturate(bounded) / drive;
+        const double driven = static_cast<double>(input) * drive +
+                              static_cast<double>(magnetisation_) * (0.10 * amount);
+        const float raw = static_cast<float>(std::max(-64.0, std::min(64.0, driven)));
+
+        // First-order ADAA integrates the complete clipped rational transfer,
+        // including its flat continuation outside +/-3. Subtract the matching
+        // interval-average identity and restore the current sample so the clean
+        // programme path does not acquire ADAA's half-sample phase shift.
+        const double previous = hasPreviousRaw_ ? previousRaw_ : raw;
+        const double midpoint = 0.5 * (static_cast<double>(raw) + previous);
+        const double antialiased = staticAdaa(raw, previous);
+        const float residual = static_cast<float>(antialiased - midpoint);
+        const float shaped = (raw + residual) / drive;
+        previousRaw_ = flushDenormal(raw);
+        hasPreviousRaw_ = !(raw != 0.0f && previousRaw_ == 0.0f);
+
         magnetisation_ = flushDenormal(magnetisation_ + memoryAlpha_ * (shaped - magnetisation_));
         if (!std::isfinite(magnetisation_)) magnetisation_ = 0.0f;
 
@@ -52,12 +67,45 @@ public:
         return std::isfinite(output) ? flushDenormal(output) : input;
     }
 
+    // Public static reference seams keep the nonlinear transfer independently
+    // testable without involving the stateful magnetic-memory approximation.
+    static double staticTransfer(double x) {
+        const double bounded = std::max(-3.0, std::min(3.0, x));
+        const double x2 = bounded * bounded;
+        return bounded * (27.0 + x2) / (27.0 + 9.0 * x2);
+    }
+
+    static double staticAdaa(double current, double previous) {
+        const double delta = current - previous;
+        const double scale = std::max(1.0, std::max(std::fabs(current), std::fabs(previous)));
+        if (std::fabs(delta) <= 1.0e-7 * scale)
+            return staticTransfer(0.5 * (current + previous));
+        return (staticPrimitive(current) - staticPrimitive(previous)) / delta;
+    }
+
 private:
-    // Odd, monotonic rational soft-knee: unity small-signal slope and a flat
-    // tangent at +/-3, with no per-sample tanh/exp calls.
-    static float softSaturate(float x) {
-        const float x2 = x * x;
-        return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+    // Integral of x(27+x^2)/(27+9x^2), with the transfer held at +/-1
+    // outside +/-3. The logarithm is range-reduced and evaluated with a
+    // short atanh series: no per-sample libm log call in the audio callback.
+    static double fastLogOnePlus(double z) {
+        // Here z is in [0,3], so one explicit range-reduction step is enough.
+        double mantissa = 1.0 + z;
+        int exponent = 0;
+        if (mantissa >= 2.0) { mantissa *= 0.5; exponent = 1; }
+        const double t = (mantissa - 1.0) / (mantissa + 1.0);
+        const double t2 = t * t;
+        const double logMantissa = 2.0 * t *
+            (1.0 + t2 * (1.0 / 3.0 + t2 * (1.0 / 5.0 +
+             t2 * (1.0 / 7.0 + t2 * (1.0 / 9.0 +
+             t2 * (1.0 / 11.0 + t2 * (1.0 / 13.0)))))));
+        return static_cast<double>(exponent) * 0.69314718055994530942 + logMantissa;
+    }
+
+    static double staticPrimitive(double x) {
+        const double a = std::fabs(x);
+        const double edge = 0.5 + (4.0 / 3.0) * 1.38629436111989061884;
+        if (a >= 3.0) return edge + (a - 3.0);
+        return (a * a) / 18.0 + (4.0 / 3.0) * fastLogOnePlus((a * a) / 3.0);
     }
 
     float memoryAlpha_ = 0.0f;
@@ -66,6 +114,8 @@ private:
     float magnetisation_ = 0.0f;
     float hfState_ = 0.0f;
     float headState_ = 0.0f;
+    float previousRaw_ = 0.0f;
+    bool hasPreviousRaw_ = false;
 };
 
 }} // namespace stratt::dsp

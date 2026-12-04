@@ -446,8 +446,14 @@
         },
         "empty",
         "empty",
-        "empty",
-        "empty",
+        {
+          "param": "True Peak",
+          "widget": "readout"
+        },
+        {
+          "param": "Loudness",
+          "widget": "readout"
+        },
         "empty",
         "empty",
         "empty",

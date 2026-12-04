@@ -21,7 +21,7 @@ VstIntPtr telemetryHostCallback(AEffect*, VstInt32 opcode, VstInt32 index,
                                 VstIntPtr, void*, float)
 {
     if(opcode==audioMasterAutomate) {
-        if(index!=kCompGR || std::this_thread::get_id()==testMainThread)
+        if((index!=kCompGR && index!=kTruePeak && index!=kLufs) || std::this_thread::get_id()==testMainThread)
             hostCallbackOnAudioThread.store(true,std::memory_order_relaxed);
         hostNotifications.fetch_add(1,std::memory_order_relaxed);
     }
@@ -945,7 +945,7 @@ int main()
     plugin.host_=&telemetryHostCallback;
     plugin.prepare(48000.0, kFrames);
     const mpc::Param& compGrParam=plugin.param(kCompGR);
-    if (plugin.numParams() != 75 || compGrParam.automatable || !compGrParam.transient || compGrParam.max != 132.0f) {
+    if (plugin.numParams() != 77 || compGrParam.automatable || !compGrParam.transient || compGrParam.max != 132.0f) {
         std::fprintf(stderr, "Comp GR telemetry contract: params=%d index=%d automatable=%d transient=%d\n", plugin.numParams(), kCompGR, compGrParam.automatable?1:0, compGrParam.transient?1:0);
         return 1;
     }
