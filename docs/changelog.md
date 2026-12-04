@@ -1,3 +1,10 @@
+## StrattTrack 1.9.58 — focused Colour workflow and output cleanup
+
+- Remove True Peak and integrated Loudness readouts, their transient host parameters, DSP implementation, regression and project documentation. Keep the live Comp GR readout.
+- Reorder Colour controls and row-based Q-Link groups to keep Drive/model/bass protection together, Sampler Taste/model together, then Tape and Velvet in the documented DSP sequence.
+- Keep the existing audio processing order and all sound-shaping controls; preserve parameter IDs/order through Comp Detector, presets, UID and MPC Sample 3+3 hardware knob mapping.
+- Update plugin/host version metadata to 1.9.58.
+
 ## StrattTrack 1.9.55 — selectable peak / RMS compressor detection
 
 - Add a Dynamics-page Peak/RMS selector, retaining Peak as the default for backward-compatible sessions.
