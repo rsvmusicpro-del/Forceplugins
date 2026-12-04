@@ -28,23 +28,26 @@ int main() {
         return 1;
     }
 
-    stratt::dsp::LoudnessMeter loudness;
-    loudness.prepare(48000.0f);
-    for(int i=0;i<48000*4;++i) {
-        const float x=static_cast<float>(0.1*std::sin(2.0*pi*1000.0*i/48000.0));
-        loudness.process(x,x);
+    const double rates[]={44100.0,48000.0,96000.0,192000.0};
+    for(double sr:rates) {
+        stratt::dsp::LoudnessMeter loudness;
+        loudness.prepare(static_cast<float>(sr));
+        const int samples=static_cast<int>(sr*4.0);
+        for(int i=0;i<samples;++i) {
+            const float x=static_cast<float>(0.1*std::sin(2.0*pi*997.0*i/sr));
+            loudness.process(x,x);
+        }
+        const double integrated=loudness.integratedLufs();
+        if(!std::isfinite(integrated)||std::fabs(integrated+20.0)>0.4) {
+            std::fprintf(stderr,"integrated LUFS %.3f at %.0f Hz (expected about -20)\\n",integrated,sr);
+            return 2;
+        }
+        const double shortTerm=loudness.shortTermLufs();
+        if(!std::isfinite(shortTerm)||std::fabs(shortTerm-integrated)>0.2) return 3;
+        loudness.reset();
+        for(int i=0;i<static_cast<int>(sr);++i) loudness.process(0.0f,0.0f);
+        if(loudness.integratedLufs()!=-120.0f) return 4;
     }
-    const double integrated=loudness.integratedLufs();
-    if(!std::isfinite(integrated)||std::fabs(integrated+20.7)>1.0) {
-        std::fprintf(stderr,"integrated LUFS %.3f (expected about -20.7)\n",integrated);
-        return 2;
-    }
-    const double shortTerm=loudness.shortTermLufs();
-    if(!std::isfinite(shortTerm)||std::fabs(shortTerm-integrated)>0.2) return 3;
-
-    loudness.reset();
-    for(int i=0;i<48000;++i) loudness.process(0.0f,0.0f);
-    if(loudness.integratedLufs()!=-120.0f) return 4;
     peak.reset();
     if(peak.consumeReset()!=true||peak.takePeak()!=0.0f) return 5;
     std::puts("True-peak 4x interpolation and BS.1770 K-weighted integrated loudness OK");
