@@ -950,6 +950,10 @@ int main()
         return 1;
     }
     plugin.reset();
+    if (!waitForOutputTelemetry(plugin,-120.0f,0.01f,500)) {
+        std::fprintf(stderr, "Output meter reset was not published\\n");
+        return 1;
+    }
     if (!waitForTelemetry(plugin,1.0e-6f,0.0f)) {
         std::fprintf(stderr, "Comp GR reset was not published\n");
         return 1;
