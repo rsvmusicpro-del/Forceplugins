@@ -68,16 +68,16 @@ G(x)=\frac{|x|}{k}-\frac{\ln(1+k|x|)}{k^2}
 
 for \(k>0\), with the continuous limit \(G(x)=x^2/2\) at \(k=0\). An asymmetric component proportional to \(g(x)^2\) requires its own analytically matched primitive.
 
-## Stereo matrix and width
+## Input L/R inversion
 
-Mid/Side encoding and decoding are
+The Input-page Invert L-R control reverses the Side polarity while preserving Mid:
 
 \[
 M=\frac{L+R}{2},\quad S=\frac{L-R}{2},\qquad
-L=M+S,\quad R=M-S.
+L'=M-gS,\quad R'=M+gS
 \]
 
-A width control scales Side: \(S'=wS\). Mono fold-down is \((L'+R')/2=M\), so the linear M/S width operation preserves the centre signal. Expansion can nevertheless increase channel peaks and alter inter-channel covariance; bound expansion using measured signal power/covariance rather than assuming every band can independently consume the full stereo safety margin.
+The smoothed polarity coefficient moves from \(g=1\) (normal) to \(g=-1\) (channels exchanged). The mono fold-down remains \((L'+R')/2=M\). This is an input polarity operation; it does not create stereo width or add a stereo-imaging processor.
 
 Accumulate matrix products in double precision and sanitize at the float audio-bus boundary. Exact dry and wet endpoints should bypass arithmetic to preserve transparent identity.
 

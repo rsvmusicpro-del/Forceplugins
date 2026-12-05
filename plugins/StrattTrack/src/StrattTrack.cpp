@@ -1,8 +1,9 @@
 // StrattTrack — transparent SSL-style stereo channel strip for MPC / Force.
 // SPDX-License-Identifier: MIT
-// Signal flow: preamp -> L/R polarity -> M/S invert -> dual input pan -> Console7 fader ->
-// Stereo Doubler -> Rotation -> Bass Mono -> Correlation -> Mono Compatibility -> Width -> HP/LP -> Cleansweep -> Pultec -> graphic EQ ->
-// gate -> compressor -> selectable ADAA Drive / clean-bass protection -> Warmth -> Clarity -> Circuit Mix -> Sampler Taste model -> Tape -> Valve -> Velvet -> Out Pan -> Output.
+// Signal flow: preamp -> L/R polarity -> input M/S inversion -> dual input pan -> Console7 fader ->
+// HP/LP -> Cleansweep -> Pultec -> graphic EQ -> gate -> compressor ->
+// selectable ADAA Drive / clean-bass protection -> Warmth -> Clarity -> Circuit Mix ->
+// Sampler Taste model -> Tape -> Valve -> Velvet -> Out Pan -> Output.
 //
 // All clean stages use linear gain and stable cookbook biquads. The Drive/Circuit
 // control affects only its parallel colour path; the fixed Valve remains
@@ -17,7 +18,6 @@
 #include "sampler_taste.h"
 #include "tape_colour.h"
 #include "tube_colour.h"
-#include "mono_compatibility.h"
 
 #include "input_conditioning.h"
 #include "clarity_dynamics.h"
@@ -40,11 +40,10 @@ enum P {
     kCompThresh, kCompRatio, kCompAttack, kCompRelease, kCompMakeup,
     kDrive, kCircuitMix, kOutPan,
     kPtLowFreq, kPtLowBoost, kPtLowAtten, kPtHighFreq,
-    kPtHighBoost, kPtBandwidth, kPtHighAttenFreq, kPtHighAtten, kConsoleFader, kInvertLR, kWidth, kCorrelation, kBassMono,
+    kPtHighBoost, kPtBandwidth, kPtHighAttenFreq, kPtHighAtten, kConsoleFader, kInvertLR,
     kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,
-    kMonoCompatibility, kMonoThreshold,
     kGraphicEq01, kGraphicEq02, kGraphicEq03, kGraphicEq04, kGraphicEq05, kGraphicEq06, kGraphicEq07, kGraphicEq08,
-    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kImagerRotation, kImagerCenter, kImagerDepth, kImagerLowWidth, kImagerMidWidth, kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kCount
+    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kCount
 };
 static const float kGraphicEqFrequencies[16] = {250.0f,315.0f,400.0f,500.0f,630.0f,800.0f,1000.0f,1250.0f,1600.0f,2000.0f,2500.0f,3150.0f,4000.0f,5000.0f,6300.0f,8000.0f};
 // Preserve the existing per-band fractional-octave width profile; centre changes do not retune Q.
@@ -504,11 +503,8 @@ public:
         addParam(mpc::choiceParam("pt_hf_atten_freq","HF Attenuation Frequency",{"5k","10k","20k"},1));
         addParam(mpc::floatParam("pt_hf_atten","HF Attenuation",0,16,0,"dB",2));
         addParam(mpc::floatParam("console_fader","Console Fader",0,1,0.772f,"",4));
-        // Input-channel stereo controls.
+        // Input-channel stereo polarity control; retained on the Input page.
         addParam(mpc::boolParam("invert_lr","Invert L-R",false));
-        addParam(mpc::floatParam("width","Width",0,200,100,"%",3));
-        addParam(mpc::floatParam("correlation","Correlation",0,100,0,"%",3));
-        addParam(mpc::logParam("bass_mono","Bass Mono",20,400,120,"Hz",1));
         // Independent second serial filter bank; disabled by default for transparent recall.
         addParam(mpc::boolParam("cs_hp_on","CS HP On",false));
         addParam(mpc::logParam("cs_hp_freq","CS HP Freq",20,11000,20,"Hz",0));
@@ -516,9 +512,6 @@ public:
         addParam(mpc::boolParam("cs_lp_on","CS LP On",false));
         addParam(mpc::logParam("cs_lp_freq","CS LP Freq",20,22000,22000,"Hz",0));
         addParam(mpc::choiceParam("cs_lp_order","CS LP Ord",{"1","2","3","4","5","6"},0));
-        // Mono-protection controls.
-        addParam(mpc::choiceParam("mono_compatibility","Mono Compatibility",{"Off","Auto","Full"},0));
-        addParam(mpc::floatParam("mono_threshold","Mono Threshold",0,100,50,"%",3));
         // Fixed-frequency 16-band graphic EQ controls.
         addParam(mpc::floatParam("eq_20","250 Hz",-12,12,0,"dB",2));
         addParam(mpc::floatParam("eq_31_5","315 Hz",-12,12,0,"dB",2));
@@ -549,15 +542,6 @@ public:
         addParam(mpc::floatParam("velvet_color","Velvet",0,100,0,"%",2));
         // Vintage-sampler texture control; default zero preserves a clean signal.
         addParam(mpc::floatParam("sampler_taste","Sampler Taste",0,100,0,"%",2));
-        // Stereo-image controls.
-        addParam(mpc::floatParam("imager_rotation","Rotation",-180,180,0,"deg",1));
-        addParam(mpc::floatParam("imager_center","Center",-12,12,0,"dB",1));
-        addParam(mpc::floatParam("imager_depth","Depth",0,100,0,"%",1));
-        addParam(mpc::floatParam("imager_low_width","Low Width",0,200,100,"%",1));
-        addParam(mpc::floatParam("imager_mid_width","Mid Width",0,200,100,"%",1));
-        addParam(mpc::floatParam("imager_high_width","High Width",0,200,100,"%",1));
-        // Optional mono-to-stereo enhancement.
-        addParam(mpc::boolParam("stereo_doubler","Stereo Doubler",false));
         // Appended to preserve all existing parameter identities and indices.
         addParam(mpc::floatParam("tape","Tape",0,100,0,"%",2));
         // New controls are appended: existing parameter IDs, automation and MPC Sample mappings stay fixed.
@@ -567,12 +551,17 @@ public:
         // Peak remains the compatibility default; RMS is a selectable power-domain detector.
         addParam(mpc::choiceParam("comp_detector","Comp Detector",{"Peak","RMS"},0));
         addProgram("Clean", {
-            0, 0, 0, 0, -100, 100, 20, 22000, -80, 60, 1, 120,
-            0, 2, 10, 100, 0, 0, 0, 0, 2, 0, 0, 2,
-            0, 50, 1, 0, 0.772f, 0, 100, 0, 120, 0, 20, 0,
-            0, 22000, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0,
-            0, 100, 0, 0, 0, 0, 100, 100, 100, 0, 0, 0, 0, 0, 0
+            0, 0, 0, 0, -100, 100,
+            20, 22000, -80, 60, 1, 120,
+            0, 2, 10, 100, 0, 0,
+            0, 0, 2, 0, 0, 2,
+            0, 50, 1, 0, 0.772f, 0,
+            0, 20, 0, 0, 22000, 0,
+            0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0.0f,
+            0, 0, 100, 0, 0, 0,
+            0, 0, 0 
         });
         // Lookup data is immutable and built before the host can start process().
         buildCompressorTables();
@@ -588,7 +577,6 @@ public:
     }
     void prepare(double sr,int) override {
         sr_=(std::isfinite(sr)&&sr>=8000.0&&sr<=384000.0)?static_cast<float>(sr):44100.0f;
-        stereoDoubler_.prepare(sr_);
         valveDcCoef_=std::exp(-2.0f*kPi*3.0f/sr_);
         tubeHfAlpha_=nyquistSafeLowpassAlpha(sr_,18000.0f);
         velvetHfAlpha_=nyquistSafeLowpassAlpha(sr_,13500.0f);
@@ -608,10 +596,6 @@ public:
     }
     void reset() override {
         for(auto &c:ch_) c.reset();
-        stereoDoubler_.reset();
-        monoDoublerMix_.snap(0.0f);
-        imagerBandSafety_.snap(1.0f);
-        imagerMidPower_=imagerNeutralSidePower_=imagerProcessedSidePower_=0.0f;
         detector_=compRmsDetector_=compRmsEnvelope_=gateDetector_=0.0f; gateGain_=compGain_=1.0f; gateOpen_=true; gateHoldRemaining_=0;
         compGainOut_.store(1.0f,std::memory_order_relaxed);
         // Host state can be restored before prepare/reset. Never seed a smoother
@@ -647,38 +631,14 @@ public:
         ptHighAttenFreq_.snap(ptHighAttenFrequency(mpc::clamp(getInt(kPtHighAttenFreq),0,2)));
         ptHighAtten_.snap(finiteClamp(get(kPtHighAtten),0,16,0));
         invertLR_.snap(getBool(kInvertLR)?1.0f:0.0f);
-        width_.snap(finiteClamp(get(kWidth),0,200,100)*0.01f);
-        correlation_.snap(finiteClamp(get(kCorrelation),0,100,0)*0.01f);
-        bassMonoFreq_.snap(finiteClamp(get(kBassMono),20,400,120));
-        monoCompatibility_.snap(finiteClamp(static_cast<float>(getInt(kMonoCompatibility)),0,2,0));
-        monoThreshold_.snap(finiteClamp(get(kMonoThreshold),0,100,50)*0.01f);
         toneWarmth_.snap(finiteClamp(get(kToneWarmth),0,100,0)*0.01f);
         toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f);
         velvetColor_.snap(finiteClamp(get(kVelvetColor),0,100,0)*0.01f);
         samplerTaste_.snap(finiteClamp(get(kSamplerTaste),0,100,0)*0.01f);
         samplerModel_.snap(finiteClamp(static_cast<float>(getInt(kSamplerModel)),0,3,0));
         tape_.snap(finiteClamp(get(kTape),0,100,0)*0.01f);
-        imagerRotation_.snap(finiteClamp(get(kImagerRotation),-180,180,0));
-        imagerCenter_.snap(finiteClamp(get(kImagerCenter),-12,12,0));
-        imagerDepth_.snap(finiteClamp(get(kImagerDepth),0,100,0)*0.06f);
-        imagerLowWidth_.snap(finiteClamp(get(kImagerLowWidth),0,200,100)*0.01f);
-        imagerMidWidth_.snap(finiteClamp(get(kImagerMidWidth),0,200,100)*0.01f);
-        imagerHighWidth_.snap(finiteClamp(get(kImagerHighWidth),0,200,100)*0.01f);
-        sideLowpass_.reset(); sideMidpass_.reset();
-        sideLowpass_.pass(sr_,250.0f,false); sideMidpass_.pass(sr_,2500.0f,false);
         toneCoefficientsValid_=false;
         clarityDynamics_.prepare(sr_);
-        monoSafety_.snap(1.0f);
-        correlationSafety_.snap(1.0f);
-        monoCorrPowerL_=monoCorrPowerR_=monoCorrCross_=0.0f;
-        bassMonoSideHp_.reset();
-        bassMonoSideHp_.pass(sr_,bassMonoFreq_.v,true);
-        for(int c=0;c<2;++c) {
-            correlationDetectorHp_[c].reset();
-            correlationDetectorHp_[c].pass(sr_,bassMonoFreq_.v,true);
-        }
-        corrPowerL_=corrPowerR_=corrCross_=0.0f;
-        widthPowerL_=widthPowerR_=widthCross_=0.0f;
         hpFreq_.snap(finiteClamp(get(kHpFreq),20,1000,20));
         lpFreq_.snap(finiteClamp(get(kLpFreq),1000,22000,22000));
         for(int i=0;i<16;++i) graphicEqGain_[i].snap(finiteClamp(get(kGraphicEq01+i),-12.0f,12.0f,0.0f));
@@ -718,10 +678,6 @@ public:
         const float cmix=finiteClamp(get(kCircuitMix)*0.01f,0,1,0);
         const float samplerTasteTarget=finiteClamp(get(kSamplerTaste),0,100,0)*0.01f;
         const float tapeTarget=finiteClamp(get(kTape),0,100,0)*0.01f;
-        const bool monoInputBus=ctx.numInputs<2 || ctx.inputs==nullptr || ctx.inputs[1]==nullptr;
-        const float doublerEngage=1.0f-std::exp(-1.0f/(0.010f*std::fmax(sr_,1.0f)));
-        const float doublerRelease=1.0f-std::exp(-1.0f/(0.080f*std::fmax(sr_,1.0f)));
-
         const bool phaseTargetL=getBool(kPhaseL), phaseTargetR=getBool(kPhaseR);
         const float hpTarget=finiteClamp(get(kHpFreq),20,1000,20);
         const float lpTarget=finiteClamp(get(kLpFreq),1000,22000,22000);
@@ -729,36 +685,11 @@ public:
         const float csLpTarget=finiteClamp(get(kCsLpFreq),20,22000,22000);
         const int csHpOrder=mpc::clamp(getInt(kCsHpOrder)+1,1,6);
         const int csLpOrder=mpc::clamp(getInt(kCsLpOrder)+1,1,6);
-        const float correlationAlpha=1.0f-std::exp(-1.0f/(0.050f*sr_));
-        // Width protection measures the same full-band signal that Width will
-        // expand. The separate HP correlation detector above remains frequency-aware.
-        const float widthCovarianceAlpha=1.0f-std::exp(-1.0f/(0.050f*sr_));
-        const float imagerSafetyPowerAlpha=widthCovarianceAlpha;
-        const float monoCorrelationAlpha=1.0f-std::exp(-1.0f/(0.020f*sr_));
-        // Smooth the Side-gain target so the soft knee cannot flutter with programme correlation.
-        const float correlationEngage=1.0f-std::exp(-1.0f/(0.008f*sr_));
-        const float correlationRelease=1.0f-std::exp(-1.0f/(0.120f*sr_));
-        // Dedicated faster Mono Compatibility estimator; its coefficient is declared above.
-        // Engage mono protection in 5 ms; restore stereo width over 100 ms.
-        // The asymmetric release prevents rapid image pumping around the Auto threshold.
-        const float monoSafetyEngage=1.0f-std::exp(-1.0f/(0.005f*sr_));
-        const float monoSafetyRelease=1.0f-std::exp(-1.0f/(0.100f*sr_));
         // The shared HP/LP section uses the same 10 ms logarithmic glide and
         // 64-frame coefficient cadence in both Stratt plugins.
         for(int blockStart=0;blockStart<n;blockStart+=64) {
             const int blockFrames=mpc::clamp(n-blockStart,1,64);
             const float filterSmooth=1.0f-std::exp(-static_cast<float>(blockFrames)/(0.010f*std::fmax(sr_,1.0f)));
-            const bool stereoDoublerEnabled=getBool(kStereoDoubler);
-            // Reuse the smoothed full-band covariance at the existing 64-frame
-            // control cadence; do not add another square-root calculation per sample.
-            const float fullBandRho=stratt::dsp::normalizedCorrelation(
-                widthCross_,widthPowerL_,widthPowerR_,1.0e-9f);
-            const float maximumChannelPower=std::fmax(widthPowerL_,widthPowerR_);
-            const float channelBalance=maximumChannelPower>1.0e-9f
-                ? std::fmin(widthPowerL_,widthPowerR_)/maximumChannelPower : 0.0f;
-            const bool dualMonoInput=maximumChannelPower>1.0e-9f &&
-                channelBalance>0.98f && fullBandRho>0.999f;
-            const float doublerTarget=(stereoDoublerEnabled && (monoInputBus||dualMonoInput))?1.0f:0.0f;
             const bool csHpOrderChanged=csHpOrderFade_.v>=0.9999f && ch_[0].csHp.order()!=csHpOrder;
             const bool csLpOrderChanged=csLpOrderFade_.v>=0.9999f && ch_[0].csLp.order()!=csLpOrder;
             const int csHpAppliedOrder=csHpOrderChanged?csHpOrder:ch_[0].csHp.order();
@@ -811,33 +742,6 @@ public:
             const float oR=op<0?std::cos(-op*kHalfPi*0.5f):1.0f;
             const float invertLR=invertLR_.next(getBool(kInvertLR)?1.0f:0.0f,filterSmooth);
             const float swapSideGain=std::cos(invertLR*kPi);
-            const float width=width_.next(finiteClamp(get(kWidth),0,200,100)*0.01f,filterSmooth);
-            const float rotation=imagerRotation_.next(finiteClamp(get(kImagerRotation),-180,180,0),filterSmooth)*(kPi/180.0f);
-            const float rotationCos=std::cos(rotation), rotationSin=std::sin(rotation);
-            const float centerGain=db(imagerCenter_.next(finiteClamp(get(kImagerCenter),-12,12,0),filterSmooth));
-            const float depthGain=db(imagerDepth_.next(finiteClamp(get(kImagerDepth),0,100,0)*0.06f,filterSmooth));
-            const float lowWidth=imagerLowWidth_.next(finiteClamp(get(kImagerLowWidth),0,200,100)*0.01f,filterSmooth);
-            const float midWidth=imagerMidWidth_.next(finiteClamp(get(kImagerMidWidth),0,200,100)*0.01f,filterSmooth);
-            const float highWidth=imagerHighWidth_.next(finiteClamp(get(kImagerHighWidth),0,200,100)*0.01f,filterSmooth);
-            // Calculate the covariance ceiling once per 64-frame chunk; the
-            // correlation detector itself continues to update sample-by-sample.
-            // A cold/quiet detector cannot authorize expansion. Narrowing remains
-            // available immediately; expansion waits for valid broadband energy.
-            const float safeWidth=width<=1.0f?width:
-                ((widthPowerL_>1.0e-9f && widthPowerR_>1.0e-9f)
-                    ? stratt::dsp::monoSafeWidthGain(
-                        width,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f)
-                    : 1.0f);
-            const float correlation=correlation_.next(finiteClamp(get(kCorrelation),0,100,0)*0.01f,filterSmooth);
-            const float monoMode=monoCompatibility_.next(finiteClamp(static_cast<float>(getInt(kMonoCompatibility)),0,2,0),filterSmooth);
-            const float monoThreshold=monoThreshold_.next(finiteClamp(get(kMonoThreshold),0,100,50)*0.01f,filterSmooth);
-            const float bassFreq=smoothLog(bassMonoFreq_.v,finiteClamp(get(kBassMono),20,400,120),filterSmooth);
-            bassMonoFreq_.snap(bassFreq);
-            bassMonoSideHp_.pass(sr_,bassFreq,true);
-            // Correlation is measured above the Bass Mono crossover. Low-frequency
-            // Side is already controlled by the dedicated bass fold-down, so a
-            // low-band phase anomaly must not collapse otherwise healthy upper width.
-            for(int c=0;c<2;++c) correlationDetectorHp_[c].pass(sr_,bassFreq,true);
             float graphicEqGains[16];
             float graphicEqQValues[16];
             // Warmth adds restrained low-body and softens the top; Clarity trims
@@ -897,11 +801,6 @@ public:
             }
             if(csHpOrderChanged) csHpOrderFade_.snap(0.0f);
             if(csLpOrderChanged) csLpOrderFade_.snap(0.0f);
-            // The previous 64-frame window sets a bounded target for the
-            // combined three-band Side signal. The sample loop updates the
-            // power estimates from the actual recombined signal.
-            const float imagerBandSafetyTarget=stratt::dsp::imagerBandSafetyGain(
-                imagerMidPower_,imagerNeutralSidePower_,imagerProcessedSidePower_,1.0e-9f);
             const bool csHpEnabledTarget=getBool(kCsHpEnable);
             const bool csLpEnabledTarget=getBool(kCsLpEnable);
             const int blockEnd=blockStart+blockFrames;
@@ -915,7 +814,7 @@ public:
             const float mix=circuitMix_.next(cmix,sampleSmooth);
             const float consoleFader=consoleFader_.next(consoleTarget,consoleSmoothing);
             const float l=(ctx.inputs&&ctx.numInputs>0&&ctx.inputs[0])?ctx.inputs[0][i]:0.0f;
-            const float r=monoInputBus?l:((ctx.inputs&&ctx.numInputs>1&&ctx.inputs[1])?ctx.inputs[1][i]:0.0f);
+            const float r=(ctx.numInputs<2 || ctx.inputs==nullptr || ctx.inputs[1]==nullptr)?l:ctx.inputs[1][i];
             const float conditionedL=ch_[0].inputDc.process(finiteClamp(l,-16,16,0));
             const float conditionedR=ch_[1].inputDc.process(finiteClamp(r,-16,16,0));
             const float phaseL=applyPolarity(conditionedL*pg,0,phaseTargetL);
@@ -933,95 +832,6 @@ public:
             const float consoleR=ch_[1].console.process(pannedR,consoleFader);
             float xL=consoleL;
             float xR=consoleR;
-            // Stereo Doubler is the first Imager operation: generate an antisymmetric
-            // Side component before Rotation so every later Imager stage can process it.
-            if(doublerTarget>0.0f && monoDoublerMix_.v<=1.0e-4f) stereoDoubler_.reset();
-            const float doublerCoefficient=doublerTarget>monoDoublerMix_.v?doublerEngage:doublerRelease;
-            const float doublerMix=monoDoublerMix_.next(doublerTarget,doublerCoefficient);
-            const float doublerMid=0.5f*(xL+xR);
-            const float generatedDoublerSide=(doublerTarget>0.0f || doublerMix>1.0e-4f)
-                ? stereoDoubler_.process(doublerMid)*doublerMix : 0.0f;
-            xL+=generatedDoublerSide;
-            xR-=generatedDoublerSide;
-            // Stereo rotation is an orthogonal L/R matrix; zero degrees is bit-transparent.
-            if(rotation!=0.0f) {
-                const float rotatedL=rotationCos*xL-rotationSin*xR;
-                const float rotatedR=rotationSin*xL+rotationCos*xR;
-                xL=rotatedL; xR=rotatedR;
-            }
-            // Bass Mono is the first stereo-image operation: retain Mid and high-pass
-            // only Side, then decode before measuring the resulting correlation.
-            const float bassMid=0.5f*(xL+xR);
-            const float bassSide=0.5f*(xL-xR);
-            const float bassMonoSide=bassMonoSideHp_.run(bassSide);
-            stratt::dsp::decodeMidSide(bassMid,bassMonoSide,xL,xR);
-            // Full-band covariance follows the actual post-Bass-Mono programme.
-            // Width acts on this complete signal, so a high-passed-only estimate
-            // could miss residual low-frequency Side and permit unsafe expansion.
-            widthPowerL_+=widthCovarianceAlpha*(xL*xL-widthPowerL_);
-            widthPowerR_+=widthCovarianceAlpha*(xR*xR-widthPowerR_);
-            widthCross_+=widthCovarianceAlpha*(xL*xR-widthCross_);
-            // Correlation is measured after Bass Mono and above its crossover so
-            // low-frequency anti-phase content cannot narrow healthy upper width.
-            const float corrL=correlationDetectorHp_[0].run(xL);
-            const float corrR=correlationDetectorHp_[1].run(xR);
-            corrPowerL_+=correlationAlpha*(corrL*corrL-corrPowerL_);
-            corrPowerR_+=correlationAlpha*(corrR*corrR-corrPowerR_);
-            corrCross_+=correlationAlpha*(corrL*corrR-corrCross_);
-            const float rho=stratt::dsp::normalizedCorrelation(
-                corrCross_,corrPowerL_,corrPowerR_,1.0e-9f);
-            const float correlationTarget=stratt::dsp::correlationSideGain(rho,correlation);
-            const float correlationSafety=stratt::dsp::smoothMonoSideGain(
-                correlationSafety_.v,correlationTarget,correlationEngage,correlationRelease);
-            correlationSafety_.snap(correlationSafety);
-            // Keep the dedicated 20 ms Mono Compatibility estimator separate from
-            // the 50 ms general Correlation control, using post-Bass-Mono audio.
-            monoCorrPowerL_+=monoCorrelationAlpha*(corrL*corrL-monoCorrPowerL_);
-            monoCorrPowerR_+=monoCorrelationAlpha*(corrR*corrR-monoCorrPowerR_);
-            monoCorrCross_+=monoCorrelationAlpha*(corrL*corrR-monoCorrCross_);
-            const bool monoCorrActive=monoCorrPowerL_>1.0e-9f && monoCorrPowerR_>1.0e-9f;
-            const float monoRho=stratt::dsp::normalizedCorrelation(
-                monoCorrCross_,monoCorrPowerL_,monoCorrPowerR_,1.0e-9f);
-            const float monoSafetyTarget=stratt::dsp::monoCompatibilityTarget(
-                monoMode,monoRho,monoCorrActive,monoThreshold);
-            const float monoSafety=stratt::dsp::smoothMonoSideGain(
-                monoSafety_.v,monoSafetyTarget,monoSafetyEngage,monoSafetyRelease);
-            monoSafety_.snap(monoSafety);
-            // Correlation safety -> Mono Compatibility -> Width on the live Side.
-            const float imageMid=0.5f*(xL+xR);
-            const float imageSide=0.5f*(xL-xR);
-            // Doubler Side is already part of imageSide: it entered before Rotation,
-            // so Bass Mono, Correlation, Mono Compatibility and Width all process it.
-            const float monoStageGain=stratt::dsp::monoCompatibilityStageGain(
-                monoMode,monoSafety);
-            const float shapedSide=imageSide*correlationSafety*monoStageGain*safeWidth;
-            // Exact residual reconstruction splits Side into LOW (<250 Hz), MID (250 Hz–2.5 kHz) and HIGH (>2.5 kHz); unity gains sum back to the original Side with no crossover gap.
-            const float lowSide=sideLowpass_.run(shapedSide);
-            const float residualSide=shapedSide-lowSide;
-            const float midSide=sideMidpass_.run(residualSide);
-            const float highSide=residualSide-midSide;
-            // All three bands share the same covariance ceiling. Compute its
-            // square root once, then clamp each requested width independently.
-            // This preserves the per-sample safety response while removing two
-            // redundant double-precision square roots per stereo frame; the shared
-            // ceiling is algebraically identical for all three requested widths.
-            const float safeBandMaximum=(widthPowerL_<=1.0e-9f||widthPowerR_<=1.0e-9f)
-                ?1.0f:stratt::dsp::monoSafeWidthGain(2.0f,widthPowerL_,widthPowerR_,widthCross_,1.0e-9f);
-            const float safeLowWidth=std::fmin(lowWidth,safeBandMaximum);
-            const float safeMidWidth=std::fmin(midWidth,safeBandMaximum);
-            const float safeHighWidth=std::fmin(highWidth,safeBandMaximum);
-            const float bandShapedSide=(lowSide*safeLowWidth+midSide*safeMidWidth+highSide*safeHighWidth)*depthGain;
-            const float safetyMid=imageMid*centerGain;
-            const float neutralSide=shapedSide*depthGain;
-            const float midPowerSample=safetyMid*safetyMid;
-            const float neutralSidePowerSample=neutralSide*neutralSide;
-            const float processedSidePowerSample=bandShapedSide*bandShapedSide;
-            imagerMidPower_+=imagerSafetyPowerAlpha*(finiteClamp(midPowerSample,0.0f,1.0e12f,0.0f)-imagerMidPower_);
-            imagerNeutralSidePower_+=imagerSafetyPowerAlpha*(finiteClamp(neutralSidePowerSample,0.0f,1.0e12f,0.0f)-imagerNeutralSidePower_);
-            imagerProcessedSidePower_+=imagerSafetyPowerAlpha*(finiteClamp(processedSidePowerSample,0.0f,1.0e12f,0.0f)-imagerProcessedSidePower_);
-            const float safetyCoefficient=imagerBandSafetyTarget<imagerBandSafety_.v?monoSafetyEngage:monoSafetyRelease;
-            const float bandSafety=imagerBandSafety_.next(imagerBandSafetyTarget,safetyCoefficient);
-            stratt::dsp::decodeMidSide(safetyMid,bandShapedSide*bandSafety,xL,xR);
             float *samples[2]={&xL,&xR};
             // Clean filtering and EQ precede the linked dynamics detector.
             for(int ch=0;ch<2;++ch) {
@@ -1162,13 +972,8 @@ public:
             xL=*samples[0];
             xR=*samples[1];
             // Output balance and independent channel-local colour histories can
-            // regenerate Side after the Imager. Apply the second half of Auto/Full
-            // protection here, without changing Mid or adding another detector.
             xL*=oL;
             xR*=oR;
-            if(monoMode>=0.5f) {
-                stratt::dsp::applyMonoSideGain(xL,xR,monoStageGain);
-            }
             // The final master Output gain follows the mono-safe output balance.
             float outputL=0.0f,outputR=0.0f;
             if(ctx.numOutputs==1) {
@@ -1286,22 +1091,11 @@ private:
     bool phaseHasPrevious_[2]={false,false};
     int phaseWait_[2]={0,0};
     bool phaseFallback_[2]={false,false};
-    Smooth invertLR_,width_,correlation_,bassMonoFreq_;
-    Smooth monoCompatibility_,monoThreshold_,monoSafety_,correlationSafety_;
+    Smooth invertLR_;
     Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_,tape_;
-    Smooth imagerRotation_,imagerCenter_,imagerDepth_,imagerLowWidth_,imagerMidWidth_,imagerHighWidth_,monoDoublerMix_;
-    Smooth imagerBandSafety_;
-    float imagerMidPower_=0.0f,imagerNeutralSidePower_=0.0f,imagerProcessedSidePower_=0.0f;
-    stratt::dsp::StereoDoubler stereoDoubler_;
-    Biquad sideLowpass_,sideMidpass_;
     stratt::dsp::ClarityDynamics clarityDynamics_;
     float toneWarmthCached_=0.0f,toneClarityCached_=0.0f;
     bool toneCoefficientsValid_=false;
-    float monoCorrPowerL_=0.0f, monoCorrPowerR_=0.0f, monoCorrCross_=0.0f;
-    Biquad bassMonoSideHp_;
-    Biquad correlationDetectorHp_[2];
-    float corrPowerL_=0.0f, corrPowerR_=0.0f, corrCross_=0.0f;
-    float widthPowerL_=0.0f, widthPowerR_=0.0f, widthCross_=0.0f;
     Smooth hpFreq_,lpFreq_;
     Smooth graphicEqGain_[16];
     Smooth ptLowFreq_,ptLowBoost_,ptLowAtten_,ptHighFreq_,ptHighBoost_,ptBandwidth_,ptHighAttenFreq_,ptHighAtten_;
