@@ -47,6 +47,12 @@ int main()
     tinySmoother.snap(1.0e-31f);
     if(tinySmoother.next(0.0f,0.5f)!=0.0f) return 3;
 
+    Channel driveState;
+    driveState.drivePathActive=true;
+    driveState.driveMidActive=true;
+    driveState.reset();
+    if(driveState.drivePathActive || driveState.driveMidActive) return 4;
+
     StrattTrack metadata;
     if (metadata.info().latencySamples != 62) {
         std::fprintf(stderr, "StrattTrack must advertise its fixed 62-sample DSP latency\n");
