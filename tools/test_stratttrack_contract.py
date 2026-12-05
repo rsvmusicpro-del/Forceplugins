@@ -102,6 +102,11 @@ reset_end = src.index("\n    void process(", reset_start)
 assert "clarityDynamics_.reset();" in src[reset_start:reset_end]
 assert "x.latencySamples=62;" in src
 assert "x.tailSamples=0;" in src
+# Drive and its optional mid-band filters are reset only on bypass/model edges.
+assert "tone.drivePathActive=true;" in src
+assert "if(tone.drivePathActive) {" in src
+assert "tone.driveMidActive=true;" in src
+assert "else if(tone.driveMidActive)" in src
 assert all(token not in src.lower() for token in (
     "imager", "stereo_doubler", "stereodoubler", "bass_mono", "mono_compatibility",
     "mono_threshold", "correlation", "kwidth", "kcorrelation", "kbassmono",
