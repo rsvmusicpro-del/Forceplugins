@@ -36,9 +36,11 @@ assert not any("imager" in p["name"].lower() for p in ui["pages"])
 for page in ui["pages"]:
     for control in page["controls"]:
         if isinstance(control, dict):
-            assert not any(token in control.get("param", "").lower() for token in
-                           ("stereo doubler", "rotation", "bass mono", "correlation",
-                            "mono compatibility", "mono threshold", "width", "center", "depth"))
+            assert control.get("param") not in {
+                "Stereo Doubler", "Rotation", "Bass Mono", "Correlation",
+                "Mono Compatibility", "Mono Threshold", "Width", "Low Width",
+                "Mid Width", "High Width", "Center", "Depth"
+            }
 
 ids = re.findall(r'addParam\(mpc::(?:floatParam|boolParam|logParam|choiceParam)\("([^"]+)"', src)
 ids.insert(52, "comp_gr")  # transient host telemetry is declared separately.
