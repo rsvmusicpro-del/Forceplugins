@@ -869,6 +869,11 @@ public:
                 s.ptLowAttenState=stratt::dsp::flushDenormal(s.ptLowAttenState+ptLowAttenAlpha*(x-s.ptLowAttenState)); x+=(ptLowAttenGain-1.0f)*s.ptLowAttenState;
                 x=s.ptLfInteraction.run(x); x=s.ptHighBoost.run(x);
                 s.ptHighAttenState=stratt::dsp::flushDenormal(s.ptHighAttenState+ptHighAttenAlpha*(x-s.ptHighAttenState)); x=s.ptHighAttenState+ptHighAttenGain*(x-s.ptHighAttenState);
+                // The original first inactive biquad also sanitized non-finite
+                // input and flushed denormals. Preserve that boundary when the
+                // active-band list skips one or more leading neutral bands.
+                if(graphicEqActiveCount==0 || graphicEqActiveBands[0]>0)
+                    x=std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;
                 // The active-band list is built once per 64-frame block, so
                 // neutral bands cost no per-sample branch or biquad call.
                 for(int active=0;active<graphicEqActiveCount;++active)
