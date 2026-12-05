@@ -1,3 +1,9 @@
+## StrattTrack 1.9.63 — expanded sanitizer coverage
+
+- Preserve the complete 64-parameter, seven-page MPC/FORCE contract, UID, presets, audio routing, DSP order, latency and MPC Sample 3+3 Q-Link assignments.
+- Extend the CI AddressSanitizer/UBSan matrix to cover input conditioning, Butterworth Cleansweep, compressor detector, gate runtime and Velvet residual coloration in addition to the existing DSP regressions.
+- No controls, parameter identities, mappings or audible processing stages are added or removed.
+
 ## StrattTrack 1.9.62 — dedicated Peak meter and project cleanup
 
 - Give Output Peak its own read-only publication function, independent from Dynamics Gain Reduction, while retaining one shared low-priority 30 Hz worker.
