@@ -143,6 +143,63 @@ int main()
         }
     }
 
+    // Drive reactivation after a long dry interval must match a fresh dry-path
+    // reference. This exercises the active -> bypass -> active state lifecycle.
+    {
+        StrattTrack transitioned,reference;
+        transitioned.set(17,75.0f);
+        transitioned.set(18,100.0f);
+        transitioned.set(61,3.0f); // Mid OD exercises the optional mid-band filters.
+        reference.set(17,0.0f);
+        reference.set(18,100.0f);
+        reference.set(61,3.0f);
+        transitioned.prepare(44100.0, kFrames);
+        reference.prepare(44100.0, kFrames);
+        float transitionedL[kFrames],transitionedR[kFrames];
+        float referenceL[kFrames],referenceR[kFrames];
+        auto processBlock=[&](StrattTrack& plugin,float* outL,float* outR) {
+            const float* in[2]={inputLeft,inputRight};
+            float* out[2]={outL,outR};
+            mpc::ProcessContext context;
+            context.inputs=in; context.outputs=out;
+            context.numInputs=2; context.numOutputs=2;
+            context.numFrames=kFrames; context.sampleRate=44100.0;
+            plugin.process(context);
+        };
+        for(int block=0;block<12;++block) {
+            for(int i=0;i<kFrames;++i) {
+                const int n=block*kFrames+i;
+                const float sample=0.15f*std::sin(2.0f*3.14159265358979323846f*330.0f*n/44100.0f);
+                inputLeft[i]=sample; inputRight[i]=sample*0.8f;
+            }
+            processBlock(transitioned,transitionedL,transitionedR);
+            processBlock(reference,referenceL,referenceR);
+        }
+        transitioned.set(17,0.0f);
+        // Three seconds of silence lets downstream nonlinear memories settle,
+        // while the Drive circuit and its mid filters cross into bypass.
+        for(int block=0;block<259;++block) {
+            for(int i=0;i<kFrames;++i) inputLeft[i]=inputRight[i]=0.0f;
+            processBlock(transitioned,transitionedL,transitionedR);
+            processBlock(reference,referenceL,referenceR);
+        }
+        transitioned.set(17,75.0f);
+        reference.set(17,75.0f);
+        for(int i=0;i<kFrames;++i) {
+            const float sample=0.15f*std::sin(2.0f*3.14159265358979323846f*330.0f*i/44100.0f);
+            inputLeft[i]=sample; inputRight[i]=sample*0.8f;
+        }
+        processBlock(transitioned,transitionedL,transitionedR);
+        processBlock(reference,referenceL,referenceR);
+        for(int i=0;i<kFrames;++i) {
+            if(std::fabs(transitionedL[i]-referenceL[i])>1.0e-5f ||
+               std::fabs(transitionedR[i]-referenceR[i])>1.0e-5f) {
+                std::fprintf(stderr,"Drive reactivation retained stale state at frame %d\n",i);
+                return 5;
+            }
+        }
+    }
+
     std::puts("StrattTrack partial stereo output regressions: PASS");
     return 0;
 }
