@@ -66,6 +66,7 @@ assert "stratt::dsp::monoFoldDown(xL,xR)*og" in src
 assert "stratt::dsp::finiteAudioOutput(" in src
 assert "const int n=ctx.numFrames>0?ctx.numFrames:0;" in src
 assert "for(int blockStart=0;blockStart<n;blockStart+=64)" in src
+assert "if(graphicEqGains[band]!=0.0f) x=s.graphic[band].run(x);" in src
 assert "if (!p.automatable[(size_t)i]) { ++skipped; continue; }" in host_sim
 assert "bool  transient = false;" in framework
 assert "compGr.transient = true;" in src
