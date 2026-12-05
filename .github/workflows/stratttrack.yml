@@ -108,10 +108,6 @@ jobs:
         run: |
           c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iplugins/StrattTrack/src tools/test_stratttrack_summing.cpp -o /tmp/test_stratttrack_summing
           /tmp/test_stratttrack_summing
-      - name: Verify StrattTrack mono compatibility M/S transfer
-        run: |
-          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_mono_compatibility.cpp -o /tmp/test_stratttrack_mono_compatibility
-          /tmp/test_stratttrack_mono_compatibility
       - name: Verify live compressor gain-reduction telemetry
         run: |
           c++ -std=c++11 -O2 -Wall -Wextra -Werror -pthread -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_gain_reduction.cpp -o /tmp/test_stratttrack_gain_reduction
@@ -192,7 +188,7 @@ jobs:
         run: python tools/validate.py plugins/StrattTrack
       - name: Render stereo reference WAV
         run: .sdk-tools/host_sim plugins/StrattTrack/build/native/stratttrack.so test --seconds 5 --sr 44100 --block 128 --wav plugins/StrattTrack/build/test.wav
-      - name: Run mathematical stereo audio simulation and inspect real plugin render
+      - name: Inspect rendered stereo audio quality after Imager removal
         run: python tools/test_stratttrack_audio_simulation.py --render plugins/StrattTrack/build/test.wav
       - name: Package installable ZIP
         run: python tools/package.py plugins/StrattTrack
@@ -204,6 +200,5 @@ jobs:
           path: |
             plugins/StrattTrack/dist/*.zip
             plugins/StrattTrack/build/test.wav
-            plugins/StrattTrack/build/audio-simulation/*.wav
             plugins/StrattTrack/build/audio-simulation/*.json
           if-no-files-found: error
