@@ -51,7 +51,7 @@ for i in range(1000):
 
 checked = 0
 for branch, plugin, ui_name, param_count, ver in [
-    ("feature/stratttrack", "StrattTrack", "Input", 75, "1.9.59"),
+    ("feature/stratttrack", "StrattTrack", "Input", 63, "1.9.60"),
     ("feature/strattpultek", "StrattPultek", "CONSOLE", 17, "1.9.9"),
 ]:
     project=root/"plugins"/plugin
@@ -71,19 +71,9 @@ for branch, plugin, ui_name, param_count, ver in [
     assert "consoleFader" in source
     assert "dsp/airwindows_console7.h" in source
     assert "Console7" in manifest["description"]
-# Auto and Full Mono Compatibility split the target Side gain across the Imager
-# and post-colour guard. Each point applies sqrt(g), so the linear-path product
-# is g rather than g*g; Off bypasses both points.
-for i in range(1001):
-    target = i / 1000.0
-    half_gain = math.sqrt(target)
-    assert abs(half_gain * half_gain - target) < 1.0e-12
-
 stratt_source = (root / "plugins/StrattTrack/src/StrattTrack.cpp").read_text()
-assert "monoStageGain" in stratt_source
-assert "monoCompatibilityStageGain" in stratt_source
 assert "x.version=1959;" in stratt_source
 assert "ptLfF*10.0f" in stratt_source  # Pultec LF interaction contour follows the measured decade-above centre.
 
 assert checked == 1
-print("Airwindows Console7 and StrattTrack Full mono-gain regression checks OK")
+print("Airwindows Console7 and StrattTrack integration checks OK")
