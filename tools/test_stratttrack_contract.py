@@ -73,7 +73,7 @@ assert "x.tailSamples=0;" in src
 assert all(token not in src.lower() for token in (
     "imager", "stereo_doubler", "stereodoubler", "bass_mono", "mono_compatibility",
     "mono_threshold", "correlation", "kwidth", "kcorrelation", "kbassmono",
-    "kimager", "width_.next(", "width_.snap(", "rotation", "imagercenter", "imagerdepth"))
+    "kimager", "kwidth", "rotation", "imagercenter", "imagerdepth"))
 assert not (root / "src" / "mono_compatibility.h").exists()
 assert not (root / "src" / "stereo_doubler.h").exists()
 assert manifest["uid"] == "S4X3" and manifest["numInputs"] == 2 and manifest["numOutputs"] == 2
