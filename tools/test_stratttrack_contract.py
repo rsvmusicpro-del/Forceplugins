@@ -99,4 +99,4 @@ assert [(x["parameter"], x["label"]) for x in manifest["shiftKnobs"]] == [(1, "P
 programs = re.findall(r'addProgram\("([^"]+)",\s*\{([^}]*)\}\)', src)
 assert [name for name, _ in programs] == ["Clean"]
 assert all(len(values.split(",")) == len(ids) for _, values in programs)
-print("StrattTrack seven-page UI, 64-parameter ABI, Input inversion, DSP bypass and MPC Sample Q-Link contract OK")
+print("StrattTrack eight-page UI, 74-parameter ABI, Gate telemetry, Colour bypass, Input inversion and MPC Sample Q-Link contract OK")
