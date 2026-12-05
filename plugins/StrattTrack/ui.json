@@ -356,7 +356,10 @@
           "widget": "knob",
           "overlay": "menu"
         },
-        "empty",
+        {
+          "param": "Drive Bypass",
+          "widget": "switch"
+        },
         {
           "param": "Tape",
           "widget": "knob"
