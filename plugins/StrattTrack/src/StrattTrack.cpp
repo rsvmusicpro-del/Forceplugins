@@ -43,7 +43,7 @@ enum P {
     kPtHighBoost, kPtBandwidth, kPtHighAttenFreq, kPtHighAtten, kConsoleFader, kInvertLR,
     kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,
     kGraphicEq01, kGraphicEq02, kGraphicEq03, kGraphicEq04, kGraphicEq05, kGraphicEq06, kGraphicEq07, kGraphicEq08,
-    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kCount
+    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kOutLevel, kCount
 };
 static const float kGraphicEqFrequencies[16] = {250.0f,315.0f,400.0f,500.0f,630.0f,800.0f,1000.0f,1250.0f,1600.0f,2000.0f,2500.0f,3150.0f,4000.0f,5000.0f,6300.0f,8000.0f};
 // Preserve the existing per-band fractional-octave width profile; centre changes do not retune Q.
@@ -534,6 +534,7 @@ public:
         compGr.automatable = false;
         compGr.transient = true;
         addParam(compGr);
+        // Read-only peak telemetry of the final plugin output; never saved or automated.
         // Broad tone-shaping controls; neutral defaults keep the signal transparent.
         addParam(mpc::floatParam("tone_warmth","Warmth",0,100,0,"%",2));
         addParam(mpc::floatParam("tone_clarity","Clarity",0,100,0,"%",2));
@@ -550,6 +551,11 @@ public:
         addParam(mpc::choiceParam("sampler_model","Sampler Model",{"Classic","MPC60","SP1200","S950"},0));
         // Peak remains the compatibility default; RMS is a selectable power-domain detector.
         addParam(mpc::choiceParam("comp_detector","Comp Detector",{"Peak","RMS"},0));
+        // Appended read-only telemetry preserves every existing parameter index and preset mapping.
+        mpc::Param outLevel = mpc::floatParam("out_level", "Out Level", -120.0f, 24.0f, -120.0f, "dB", 1);
+        outLevel.automatable = false;
+        outLevel.transient = true;
+        addParam(outLevel);
         addProgram("Clean", {
             0, 0, 0, 0, -100, 100,
             20, 22000, -80, 60, 1, 120,
@@ -561,7 +567,7 @@ public:
             0, 0, 0, 0, 0, 0,
             0, 0, 0, 0, 0, 0.0f,
             0, 0, 100, 0, 0, 0,
-            0, 0, 0 
+            0, 0, 0, -120.0f
         });
         // Lookup data is immutable and built before the host can start process().
         buildCompressorTables();
@@ -571,6 +577,10 @@ public:
         char buffer[24];
         if(index==kCompGR) {
             std::snprintf(buffer,sizeof(buffer),"%.1f dB",finiteClamp(plainValue,0.0f,kCompGainDbMax,0.0f));
+        } else if(index==kOutLevel) {
+            const float level=finiteClamp(plainValue,-120.0f,24.0f,-120.0f);
+            if(level<=-120.0f) std::snprintf(buffer,sizeof(buffer),"-inf dB");
+            else std::snprintf(buffer,sizeof(buffer),"%.1f dB",level);
         } else return false;
         out=buffer;
         return true;
@@ -598,6 +608,8 @@ public:
         for(auto &c:ch_) c.reset();
         detector_=compRmsDetector_=compRmsEnvelope_=gateDetector_=0.0f; gateGain_=compGain_=1.0f; gateOpen_=true; gateHoldRemaining_=0;
         compGainOut_.store(1.0f,std::memory_order_relaxed);
+        outputPeakHold_=0.0f;
+        outputPeakOut_.store(0.0f,std::memory_order_relaxed);
         // Host state can be restored before prepare/reset. Never seed a smoother
         // with NaN/Inf: one invalid initial value would otherwise poison it forever.
         output_.snap(db(finiteClamp(get(kOutput),-24,24,0)));
@@ -804,6 +816,7 @@ public:
             const bool csHpEnabledTarget=getBool(kCsHpEnable);
             const bool csLpEnabledTarget=getBool(kCsLpEnable);
             const int blockEnd=blockStart+blockFrames;
+            float outputBlockPeak=0.0f;
             for(int i=blockStart;i<blockEnd;++i) {
             const float og=output_.next(outGain,sampleSmooth);
             const float pg=preamp_.next(preampGain,sampleSmooth);
@@ -986,7 +999,16 @@ public:
                 if(ctx.outputs[1]) ctx.outputs[1][i]=outputR;
                 for(int c=2;c<ctx.numOutputs;++c) if(ctx.outputs[c]) ctx.outputs[c][i]=0.0f;
             }
+            // Observe only the already-computed output samples. This read-only
+            // peak calculation does not feed back into, scale, or otherwise alter audio.
+            outputBlockPeak=std::fmax(outputBlockPeak,std::fabs(outputL));
+            if(ctx.numOutputs>1) outputBlockPeak=std::fmax(outputBlockPeak,std::fabs(outputR));
             }
+            // A short 500 ms exponential peak release keeps transients visible
+            // between UI refreshes; the telemetry calculation does not alter audio.
+            const float peakRelease=mpc::clamp(1.0f-static_cast<float>(blockFrames)/(0.5f*std::fmax(sr_,1.0f)),0.0f,1.0f);
+            outputPeakHold_=std::fmax(outputBlockPeak,outputPeakHold_*peakRelease);
+            outputPeakOut_.store(outputPeakHold_,std::memory_order_relaxed);
             // Publish once per 64-frame UI refresh, never inside the per-sample loop.
             // This is compressor-only reduction; gate attenuation and makeup are excluded.
             // Publish linear compressor gain only; all logarithms and host/UI
@@ -1019,6 +1041,7 @@ private:
     }
     void meterLoop() {
         int lastTenths=-1;
+        int lastOutputTenths=-1201;
         std::unique_lock<std::mutex> lock(meterMutex_);
         while(!stopMeter_.load(std::memory_order_acquire)) {
             meterWake_.wait_for(lock,std::chrono::milliseconds(33),[this] {
@@ -1028,17 +1051,29 @@ private:
             const float gain=finiteClamp(compGainOut_.load(std::memory_order_relaxed),1.0e-7f,1.0f,1.0f);
             const float reading=finiteClamp(-20.0f*std::log10(gain),0.0f,kCompGainDbMax,0.0f);
             const int tenths=mpc::clamp(static_cast<int>(std::lround(reading*10.0f)),0,1320);
-            if(tenths==lastTenths) continue;
-            lastTenths=tenths;
-            lock.unlock();
-            set(kCompGR,static_cast<float>(tenths)*0.1f);
-            notifyHostParameterChanged(kCompGR);
-            lock.lock();
+            if(tenths!=lastTenths) {
+                lastTenths=tenths;
+                lock.unlock();
+                set(kCompGR,static_cast<float>(tenths)*0.1f);
+                notifyHostParameterChanged(kCompGR);
+                lock.lock();
+            }
+            const float peak=finiteClamp(outputPeakOut_.load(std::memory_order_relaxed),0.0f,16.0f,0.0f);
+            const float level=peak<=1.0e-6f?-120.0f:
+                finiteClamp(20.0f*std::log10(peak),-120.0f,24.0f,-120.0f);
+            const int outputTenths=mpc::clamp(static_cast<int>(std::lround(level*10.0f)),-1200,240);
+            if(outputTenths!=lastOutputTenths) {
+                lastOutputTenths=outputTenths;
+                lock.unlock();
+                set(kOutLevel,static_cast<float>(outputTenths)*0.1f);
+                notifyHostParameterChanged(kOutLevel);
+                lock.lock();
+            }
         }
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1960;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1961;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2;
         // Sampler Taste's 63-tap decimator + interpolator contributes 31+31
         // samples. Its dry path is latency-aligned even at 0% colour.
@@ -1079,6 +1114,8 @@ private:
     }
     Channel ch_[2]; float sr_=44100;
     std::atomic<float> compGainOut_{1.0f};
+    std::atomic<float> outputPeakOut_{0.0f};
+    float outputPeakHold_=0.0f; // Audio-thread-only state; never read by the UI worker.
     std::atomic<bool> stopMeter_{false};
     std::mutex meterMutex_;
     std::condition_variable meterWake_;
