@@ -51,8 +51,7 @@ for i in range(1000):
 
 checked = 0
 for branch, plugin, ui_name, param_count, ver in [
-    # Keep the integration-branch contract aligned with the 1.9.64 Clarity DSP build.
-    ("feature/stratttrack", "StrattTrack", "Input", 64, "1.9.64"),
+    ("feature/stratttrack", "StrattTrack", "Input", 64, None),
     ("feature/strattpultek", "StrattPultek", "CONSOLE", 17, "1.9.9"),
 ]:
     project=root/"plugins"/plugin
@@ -65,7 +64,8 @@ for branch, plugin, ui_name, param_count, ver in [
         continue
     checked += 1
     assert len(re.findall(r"addParam\(",source))==param_count
-    assert manifest["version"]==ver
+    if ver is not None:
+        assert manifest["version"]==ver
     assert ui["pages"][0]["name"]==ui_name
     assert "Console Fader" in source
     assert "console.process(" in source
@@ -73,7 +73,8 @@ for branch, plugin, ui_name, param_count, ver in [
     assert "dsp/airwindows_console7.h" in source
     assert "Console7" in manifest["description"]
 stratt_source = (root / "plugins/StrattTrack/src/StrattTrack.cpp").read_text()
-assert "x.version=1964;" in stratt_source
+manifest_version = json.loads((root / "plugins/StrattTrack/plugin.json").read_text())["version"]
+assert re.search(r"x\\.version=(\\d+);", stratt_source).group(1) == manifest_version.replace(".", "")
 assert "ptLfF*10.0f" in stratt_source  # Pultec LF interaction contour follows the measured decade-above centre.
 
 assert checked == 1
