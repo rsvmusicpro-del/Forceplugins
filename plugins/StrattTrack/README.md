@@ -1,3 +1,10 @@
+## StrattTrack 1.9.60 — retire the Imager interface
+
+- Remove the Imager page and all of its visible controls from the MPC/FORCE touch UI.
+- Preserve historical parameter slots and indices internally so saved MPC projects, automation and the MPC Sample 3+3 mapping are not shifted or reinterpreted. These legacy slots are not presented as controls in the current UI.
+- Keep the remaining Input, Filters, Pultec EQ, Graphic EQ, Dynamics, Colour and Output pages and their control order unchanged.
+- Add contract assertions for the seven-page UI and absence of an Imager tab.
+
 ## StrattTrack 1.9.59 — fixed Sampler Taste latency and calibrated Tape poles
 
 - Declare the Sampler Taste resampler's measured 62-sample group delay in the VST host metadata; keep the latency constant while the colour control is bypassed or automated.

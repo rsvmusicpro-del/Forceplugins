@@ -151,11 +151,11 @@ assert "complete nonlinear path is parallel-blended, so 0% is true clean bypass"
 assert manifest["uid"]=="S4X3" and manifest["numInputs"]==2 and manifest["numOutputs"]==2
 assert len(manifest["knobs"])==3 and len(manifest["shiftKnobs"])==3
 assert all(0<=x["parameter"]<71 for x in manifest["knobs"]+manifest["shiftKnobs"])
-assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","Pultec EQ","Graphic EQ","Dynamics","Colour","Output"]
+assert [p["name"] for p in ui["pages"]]==["Input","Filters","Pultec EQ","Graphic EQ","Dynamics","Colour","Output"]
+assert all(p["name"] != "Imager" for p in ui["pages"])
 # Keep every requested page's visible parameter order aligned with the signal-flow design.
 expected_page_controls = {
     "Input": ["Preamp", "Phase L", "Phase R", "Invert L-R", "Pan L", "Pan R", "Console Fader"],
-    "Imager": ["Stereo Doubler", "Rotation", "Bass Mono", "Correlation", "Mono Compatibility", "Mono Threshold", "Width", "Low Width", "Mid Width", "High Width", "Center", "Depth"],
     "Filters": ["HP Freq", "LP Freq", "CS HP On", "CS HP Freq", "CS HP Ord", "CS LP On", "CS LP Freq", "CS LP Ord"],
     "Pultec EQ": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
     "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp Detector", "Comp GR", "Comp Makeup"],
@@ -168,7 +168,7 @@ for page in ui["pages"]:
         assert visible == expected_page_controls[page["name"]], (page["name"], visible)
 assert ui["qlinkGroups"] == "rows"
 # Sparse pages are deliberately distributed over the full four-row surface; active controls are centered within each Q-Link row group.
-expected_rows={"Input":[4,3,0,0],"Imager":[4,4,4,0],"Filters":[4,4,0,0],"Pultec EQ":[4,4,0,0],"Graphic EQ":[4,4,4,4],"Dynamics":[4,1,4,3],"Colour":[4,4,2,0],"Output":[2,0,0,0]}
+expected_rows={"Input":[4,3,0,0],"Filters":[4,4,0,0],"Pultec EQ":[4,4,0,0],"Graphic EQ":[4,4,4,4],"Dynamics":[4,1,4,3],"Colour":[4,4,2,0],"Output":[2,0,0,0]}
 for page in ui["pages"]:
     assert len(page["controls"])==16, (page["name"],len(page["controls"]))
     if page["name"] in expected_rows:
@@ -1421,11 +1421,11 @@ print("StrattTrack Output page order, high-contrast accent and label contrast ch
 # Obsolete four-band EQ and unused parameter slots are fully removed.
 for obsolete in ('"lf_freq"', '"lf_gain"', '"lm_freq"', '"lm_gain"', '"lm_q"', '"hm_freq"', '"hm_gain"', '"hm_q"', '"hf_freq"', '"hf_gain"', '"comp_mix"', '"Legacy Comp Mix"', 'kLegacyInputSlot', 'kCompMix', '"input"'):
     assert obsolete not in src
-assert [p["name"] for p in ui["pages"]]==["Input","Imager","Filters","Pultec EQ","Graphic EQ","Dynamics","Colour","Output"]
-imager = next(p for p in ui["pages"] if p["name"] == "Imager")
-assert [c["param"] for c in imager["controls"] if isinstance(c,dict)] == ["Stereo Doubler","Rotation","Bass Mono","Correlation","Mono Compatibility","Mono Threshold","Width","Low Width","Mid Width","High Width","Center","Depth"]
+assert [p["name"] for p in ui["pages"]]==["Input","Filters","Pultec EQ","Graphic EQ","Dynamics","Colour","Output"]
+assert all(p["name"] != "Imager" for p in ui["pages"])
+# Legacy stereo parameter slots remain registered for saved-project index compatibility; none are exposed by the UI.
 # Only the live Comp GR readout is non-automatable telemetry.
 assert src.count(".automatable=false;") == 0
 assert src.count(".automatable = false;") == 1
 assert "compGr.automatable = false;" in src
-print("StrattTrack EQ cleanup, Imager order, page names and automation contract OK")
+print("StrattTrack UI page removal, remaining page order and automation contract OK")
