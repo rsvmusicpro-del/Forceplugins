@@ -39,6 +39,21 @@ int main() {
     active.process(bypassL,bypassR,0.0f);
     assert(bypassL==0.25f && bypassR==-0.125f);
     assert(active.envelope()==0.0);
+    // Repeated dry bypass calls must remain equivalent to a freshly cleared
+    // instance; the bypass path should not need to clear the same state again.
+    stratt::dsp::ClarityDynamics fresh;
+    fresh.prepare(48000.0);
+    for(int i=0;i<1024;++i) {
+        float l=0.3f*std::sin(0.13f*i),r=-0.2f*std::cos(0.17f*i);
+        const float originalL=l,originalR=r;
+        active.process(l,r,0.0f);
+        assert(l==originalL && r==originalR);
+    }
+    float activeL=0.42f,activeR=-0.31f,freshL=activeL,freshR=activeR;
+    active.process(activeL,activeR,1.0f);
+    fresh.process(freshL,freshR,1.0f);
+    assert(activeL==freshL && activeR==freshR);
+    assert(active.envelope()==fresh.envelope());
     // Re-engagement must not inherit the detector history from before bypass.
     float reengageL=0.0f,reengageR=0.0f;
     active.process(reengageL,reengageR,1.0f);
