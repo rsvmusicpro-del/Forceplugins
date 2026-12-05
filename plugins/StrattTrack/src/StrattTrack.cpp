@@ -584,9 +584,6 @@ public:
         // Lookup data is immutable and built before the host can start process().
         buildCompressorTables();
     }
-    float gateGainDebug() const { return gateGain_; }
-    float gateFloorDebug() const { return db(-gateRangeDb_.v); }
-    bool gateOpenDebug() const { return gateOpen_; }
     // Host-facing text formatter; called by the UI, not the real-time audio callback.
     bool formatValue(int index,float plainValue,std::string& out) override {
         char buffer[24];
@@ -1096,7 +1093,8 @@ private:
     // convert to dB off the audio thread, and notify only when the display changes.
     void publishGateGainReductionMeter(std::unique_lock<std::mutex>& lock,int& lastTenths) {
         const float gain=finiteClamp(gateGainOut_.load(std::memory_order_relaxed),1.0e-4f,1.0f,1.0f);
-        const int tenths=mpc::clamp(static_cast<int>(std::lround(-20.0f*std::log10(gain))),0,800);
+        const float reading=finiteClamp(-20.0f*std::log10(gain),0.0f,80.0f,0.0f);
+        const int tenths=mpc::clamp(static_cast<int>(std::lround(reading*10.0f)),0,800);
         if(tenths==lastTenths) return;
         lastTenths=tenths;
         lock.unlock();
