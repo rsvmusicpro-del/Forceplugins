@@ -55,7 +55,7 @@ expected_ids = [
     "eq_80", "eq_125", "eq_200", "eq_315", "eq_500", "eq_800", "eq_1250", "eq_2000",
     "eq_3150", "eq_5000", "eq_8000", "eq_12500", "eq_20000", "comp_gr", "tone_warmth",
     "tone_clarity", "gate_hold", "velvet_color", "sampler_taste", "tape", "drive_model",
-    "drive_bass_protect", "sampler_model", "comp_detector",
+    "drive_bass_protect", "sampler_model", "comp_detector", "out_level",
 ]
 assert ids == expected_ids, (len(ids), ids)
 assert len(ids) == 64
