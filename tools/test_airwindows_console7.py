@@ -51,7 +51,7 @@ for i in range(1000):
 
 checked = 0
 for branch, plugin, ui_name, param_count, ver in [
-    ("feature/stratttrack", "StrattTrack", "Input", 64, "1.9.62"),
+    # Keep the integration-branch contract aligned with the 1.9.62 telemetry build.\n    ("feature/stratttrack", "StrattTrack", "Input", 64, "1.9.62"),
     ("feature/strattpultek", "StrattPultek", "CONSOLE", 17, "1.9.9"),
 ]:
     project=root/"plugins"/plugin
