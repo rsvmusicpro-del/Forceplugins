@@ -895,8 +895,8 @@ int main()
         return 1;
     }
 
-    // Exercise the upper meter range with real post-EQ programme level. The
-    // old 60 dB clamp concealed valid reductions above the former readout limit.
+    // Exercise the upper Comp GR range with real post-EQ programme level. The
+    // readout must retain valid reductions above the former 60 dB ceiling.
     plugin.set(kCompThresh,-40.0f);
     plugin.set(kCompRatio,20.0f);
     plugin.set(kPreamp,18.0f);
