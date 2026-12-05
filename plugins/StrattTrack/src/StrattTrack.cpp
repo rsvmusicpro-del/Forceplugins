@@ -1117,7 +1117,7 @@ private:
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1963;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1964;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2;
         // Sampler Taste's 63-tap decimator + interpolator contributes 31+31
         // samples. Its dry path is latency-aligned even at 0% colour.
