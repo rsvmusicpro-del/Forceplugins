@@ -74,6 +74,9 @@ jobs:
           flags=(-std=c++11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all -Iframework -Iplugins/StrattTrack/src)
           "$cxx" "${flags[@]}" -pthread tools/test_stratttrack_partial_output.cpp -o /tmp/test_stratttrack_partial_output_asan
           ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_partial_output_asan
+          # Run the complete StrattTrack engine (including its telemetry worker) under both sanitizers.
+          "$cxx" "${flags[@]}" -pthread tools/test_stratttrack_gain_reduction.cpp -o /tmp/test_stratttrack_full_engine_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_full_engine_asan
           "$cxx" "${flags[@]}" tools/test_stratttrack_summing.cpp -o /tmp/test_stratttrack_summing_asan
           ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_summing_asan
           "$cxx" "${flags[@]}" tools/test_stratttrack_circuit_adaa.cpp -o /tmp/test_stratttrack_circuit_adaa_asan
