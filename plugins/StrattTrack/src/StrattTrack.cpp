@@ -43,7 +43,7 @@ enum P {
     kPtHighBoost, kPtBandwidth, kPtHighAttenFreq, kPtHighAtten, kConsoleFader, kInvertLR,
     kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,
     kGraphicEq01, kGraphicEq02, kGraphicEq03, kGraphicEq04, kGraphicEq05, kGraphicEq06, kGraphicEq07, kGraphicEq08,
-    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kOutLevel, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kCount
+    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kOutLevel, kCount
 };
 static const float kGraphicEqFrequencies[16] = {250.0f,315.0f,400.0f,500.0f,630.0f,800.0f,1000.0f,1250.0f,1600.0f,2000.0f,2500.0f,3150.0f,4000.0f,5000.0f,6300.0f,8000.0f};
 // Preserve the existing per-band fractional-octave width profile; centre changes do not retune Q.
@@ -535,10 +535,6 @@ public:
         compGr.transient = true;
         addParam(compGr);
         // Read-only peak telemetry of the final plugin output; never saved or automated.
-        mpc::Param outLevel = mpc::floatParam("out_level", "Out Level", -120.0f, 24.0f, -120.0f, "dB", 1);
-        outLevel.automatable = false;
-        outLevel.transient = true;
-        addParam(outLevel);
         // Broad tone-shaping controls; neutral defaults keep the signal transparent.
         addParam(mpc::floatParam("tone_warmth","Warmth",0,100,0,"%",2));
         addParam(mpc::floatParam("tone_clarity","Clarity",0,100,0,"%",2));
@@ -555,6 +551,11 @@ public:
         addParam(mpc::choiceParam("sampler_model","Sampler Model",{"Classic","MPC60","SP1200","S950"},0));
         // Peak remains the compatibility default; RMS is a selectable power-domain detector.
         addParam(mpc::choiceParam("comp_detector","Comp Detector",{"Peak","RMS"},0));
+        // Appended read-only telemetry preserves every existing parameter index and preset mapping.
+        mpc::Param outLevel = mpc::floatParam("out_level", "Out Level", -120.0f, 24.0f, -120.0f, "dB", 1);
+        outLevel.automatable = false;
+        outLevel.transient = true;
+        addParam(outLevel);
         addProgram("Clean", {
             0, 0, 0, 0, -100, 100,
             20, 22000, -80, 60, 1, 120,
@@ -1003,9 +1004,9 @@ public:
             outputBlockPeak=std::fmax(outputBlockPeak,std::fabs(outputL));
             if(ctx.numOutputs>1) outputBlockPeak=std::fmax(outputBlockPeak,std::fabs(outputR));
             }
-            // A short peak hold with a 500 ms exponential release keeps transients
-            // visible between UI refreshes without adding work to the sample path.
-            const float peakRelease=std::exp(-static_cast<float>(blockFrames)/(0.5f*std::fmax(sr_,1.0f)));
+            // A short 500 ms linear peak release keeps transients visible between
+            // UI refreshes; the telemetry calculation does not alter audio.
+            const float peakRelease=mpc::clamp(1.0f-static_cast<float>(blockFrames)/(0.5f*std::fmax(sr_,1.0f)),0.0f,1.0f);
             outputPeakHold_=std::fmax(outputBlockPeak,outputPeakHold_*peakRelease);
             outputPeakOut_.store(outputPeakHold_,std::memory_order_relaxed);
             // Publish once per 64-frame UI refresh, never inside the per-sample loop.
