@@ -47,7 +47,7 @@ ids = re.findall(r'addParam\(mpc::(?:floatParam|boolParam|logParam|choiceParam)\
 ids.insert(52, "comp_gr")  # transient host telemetry is declared separately.
 ids.append("out_level")  # appended read-only output telemetry preserves existing parameter indices.
 ids.append("gate_gr")
-ids.extend(["drive_bypass", "warmth_bypass", "clarity_bypass", "circuit_bypass", "sampler_bypass", "tape_bypass", "valve_bypass", "velvet_bypass", "colour_bypass"])
+# Appended bypass IDs are already captured by the addParam(boolParam(...)) scan.
 expected_ids = [
     "output", "preamp", "phase_l", "phase_r", "pan_l", "pan_r", "hp_freq", "lp_freq",
     "gate_thresh", "gate_range", "gate_attack", "gate_release", "comp_thresh", "comp_ratio",
