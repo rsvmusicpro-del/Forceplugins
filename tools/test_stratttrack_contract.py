@@ -68,6 +68,8 @@ assert "const int n=ctx.numFrames>0?ctx.numFrames:0;" in src
 assert "for(int blockStart=0;blockStart<n;blockStart+=64)" in src
 assert "graphicEqActiveBands[graphicEqActiveCount++]=band;" in src
 assert "x=s.graphic[graphicEqActiveBands[active]].run(x);" in src
+assert "if(graphicEqActiveCount==0 || graphicEqActiveBands[0]>0)" in src
+assert "x=std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;" in src
 assert "if(!std::isfinite(x)) x=0.0f;" in src
 # Recursive Pultec and Peak-detector memories must not linger in subnormal range.
 assert "s.ptLowBoostState=stratt::dsp::flushDenormal(" in src
