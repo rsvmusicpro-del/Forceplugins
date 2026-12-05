@@ -453,17 +453,12 @@ void checkFullPathStress()
         plugin.set(kPtHighAtten,16.0f);
         plugin.set(kConsoleFader,1.0f);
         plugin.set(kInvertLR,1.0f);
-        plugin.set(kWidth,200.0f);
-        plugin.set(kCorrelation,100.0f);
-        plugin.set(kBassMono,400.0f);
         plugin.set(kCsHpEnable,1.0f);
         plugin.set(kCsHpFreq,80.0f);
         plugin.set(kCsHpOrder,5.0f);
         plugin.set(kCsLpEnable,1.0f);
         plugin.set(kCsLpFreq,18000.0f);
         plugin.set(kCsLpOrder,5.0f);
-        plugin.set(kMonoCompatibility,1.0f);
-        plugin.set(kMonoThreshold,40.0f);
         plugin.set(kToneWarmth,100.0f);
         plugin.set(kToneClarity,100.0f);
         plugin.set(kVelvetColor,100.0f);
@@ -484,8 +479,6 @@ void checkFullPathStress()
                 const bool alternate=((blockIndex/12)&1)!=0;
                 plugin.set(kDrive,alternate?25.0f:100.0f);
                 plugin.set(kCircuitMix,alternate?40.0f:100.0f);
-                plugin.set(kWidth,alternate?50.0f:200.0f);
-                plugin.set(kMonoCompatibility,alternate?0.0f:1.0f);
                 plugin.set(kToneWarmth,alternate?0.0f:100.0f);
                 plugin.set(kToneClarity,alternate?100.0f:0.0f);
                 plugin.set(kVelvetColor,alternate?0.0f:100.0f);
@@ -522,54 +515,6 @@ void checkFullPathStress()
         }
     }
 }
-
-void checkMonoCompatibilityFull()
-{
-    StrattTrack plugin;
-    plugin.set(kOutput,0.0f);
-    plugin.set(kPreamp,0.0f);
-    plugin.set(kGateThresh,-80.0f);
-    plugin.set(kCompThresh,0.0f);
-    plugin.set(kDrive,0.0f);
-    plugin.set(kCircuitMix,0.0f);
-    plugin.set(kWidth,200.0f);
-    plugin.set(kMonoCompatibility,2.0f);
-    plugin.set(kOutPan,0.0f);
-    plugin.prepare(48000.0,128);
-    float inL[128],inR[128],outL[128],outR[128];
-    const float* inputs[2]={inL,inR};
-    float* outputs[2]={outL,outR};
-    double phaseL=0.0,phaseR=0.73;
-    const double twoPi=6.28318530717958647692;
-    double maxDifference=0.0;
-    for(int block=0;block<600;++block) {
-        for(int i=0;i<128;++i) {
-            inL[i]=0.3f*static_cast<float>(std::sin(phaseL));
-            inR[i]=0.2f*static_cast<float>(std::sin(phaseR));
-            phaseL+=twoPi*440.0/48000.0;
-            phaseR+=twoPi*731.0/48000.0;
-        }
-        mpc::ProcessContext context;
-        context.inputs=inputs; context.outputs=outputs;
-        context.numInputs=2; context.numOutputs=2;
-        context.numFrames=128; context.sampleRate=48000.0;
-        plugin.process(context);
-        // Allow the fixed 3 Hz post-valve DC blocker to flush its channel-local history before comparing dual-mono outputs.
-        if(block>400) for(int i=0;i<128;++i) {
-            if(!std::isfinite(outL[i])||!std::isfinite(outR[i])) {
-                std::fprintf(stderr,"Mono Compatibility Full produced non-finite output\\n");
-                std::exit(1);
-            }
-            maxDifference=std::max(maxDifference,std::fabs(static_cast<double>(outL[i])-outR[i]));
-        }
-    }
-    if(maxDifference>1.0e-5) {
-        std::fprintf(stderr,"Mono Compatibility Full failed dual-mono convergence: %.9g\\n",maxDifference);
-        std::exit(1);
-    }
-}
-
-
 
 double measureMakeupAutomationSample(int hostBlock)
 {
@@ -730,102 +675,60 @@ void checkRapidCleansweepOrderAutomation()
     checkRapidCleansweepOrderAutomationFor(kCsLpEnable,kCsLpFreq,kCsLpOrder,300.0,"LP");
 }
 
-struct StereoMetrics { double leftRms=0.0, rightRms=0.0, differenceRms=0.0; };
+struct PanMetrics { double leftRms=0.0, rightRms=0.0; };
 
-StereoMetrics measureStereoScenario(float width,float correlation,float bassMono,
-                                    int monoMode,double frequency,double rightPolarity,
-                                    float panLeft=-100.0f,int frames=24000)
+PanMetrics measureInputPan(float panLeft)
 {
     StrattTrack plugin;
     plugin.set(kGateThresh,-80.0f);
     plugin.set(kCompThresh,0.0f);
     plugin.set(kDrive,0.0f);
     plugin.set(kCircuitMix,0.0f);
-    plugin.set(kWidth,width);
-    plugin.set(kCorrelation,correlation);
-    plugin.set(kBassMono,bassMono);
-    plugin.set(kMonoCompatibility,static_cast<float>(monoMode));
     plugin.set(kPanL,panLeft);
     plugin.set(kPanR,100.0f);
     plugin.prepare(48000.0,128);
     float inL[128],inR[128],outL[128],outR[128];
     const float* inputs[2]={inL,inR};
     float* outputs[2]={outL,outR};
-    const double twoPi=6.28318530717958647692;
-    double phase=0.0,left=0.0,right=0.0,difference=0.0;
+    double phase=0.0,left=0.0,right=0.0;
     int measured=0;
-    for(int offset=0;offset<frames;offset+=128) {
-        const int count=std::min(128,frames-offset);
+    for(int offset=0;offset<24000;offset+=128) {
+        const int count=std::min(128,24000-offset);
         for(int i=0;i<count;++i) {
-            const float sample=0.005f*static_cast<float>(std::sin(phase));
-            inL[i]=sample;
-            inR[i]=static_cast<float>(rightPolarity)*sample;
-            phase+=twoPi*frequency/48000.0;
-            if(phase>=twoPi) phase-=twoPi;
+            inL[i]=0.005f*static_cast<float>(std::sin(phase));
+            inR[i]=0.0f;
+            phase+=6.28318530717958647692*997.0/48000.0;
+            if(phase>=6.28318530717958647692) phase-=6.28318530717958647692;
         }
         mpc::ProcessContext context;
         context.inputs=inputs; context.outputs=outputs;
         context.numInputs=2; context.numOutputs=2;
         context.numFrames=count; context.sampleRate=48000.0;
         plugin.process(context);
-        if(offset>=frames/2) for(int i=0;i<count;++i) {
+        if(offset>=12000) for(int i=0;i<count;++i) {
             if(!std::isfinite(outL[i])||!std::isfinite(outR[i])) {
-                std::fprintf(stderr,"stereo-control scenario produced non-finite output\\n");
+                std::fprintf(stderr,"Input Pan produced non-finite output\\n");
                 std::exit(1);
             }
             left+=static_cast<double>(outL[i])*outL[i];
             right+=static_cast<double>(outR[i])*outR[i];
-            const double delta=static_cast<double>(outL[i])-outR[i];
-            difference+=delta*delta;
             ++measured;
         }
     }
     const double scale=1.0/static_cast<double>(measured);
-    StereoMetrics result;
+    PanMetrics result;
     result.leftRms=std::sqrt(left*scale);
     result.rightRms=std::sqrt(right*scale);
-    result.differenceRms=std::sqrt(difference*scale);
     return result;
 }
 
-void checkStereoControlIntegration()
+void checkInputPanIntegration()
 {
-    // Use correlated but level-asymmetric channels: this provides real Side
-    // energy while leaving positive covariance, so Width expansion remains allowed.
-    const StereoMetrics mono=measureStereoScenario(0.0f,0.0f,20.0f,0,997.0, 0.5);
-    const StereoMetrics normal=measureStereoScenario(100.0f,0.0f,20.0f,0,997.0, 0.5);
-    const StereoMetrics wide=measureStereoScenario(200.0f,0.0f,20.0f,0,997.0, 0.5);
-    if(mono.differenceRms>1.0e-7 || !(normal.differenceRms>1.0e-4) ||
-       std::fabs(wide.differenceRms/normal.differenceRms-2.0)>0.06) {
-        std::fprintf(stderr,"Width integration mismatch: mono %.8g normal %.8g wide %.8g\\n",
-                     mono.differenceRms,normal.differenceRms,wide.differenceRms);
-        std::exit(1);
-    }
-
-    const StereoMetrics correlation=measureStereoScenario(100.0f,100.0f,20.0f,0,997.0,-1.0);
-    const StereoMetrics autoMono=measureStereoScenario(100.0f,0.0f,20.0f,1,997.0,-1.0);
-    const StereoMetrics off=measureStereoScenario(100.0f,0.0f,20.0f,0,997.0,-1.0);
-    if(correlation.differenceRms>1.0e-6 || autoMono.differenceRms>1.0e-6 ||
-       !(off.differenceRms>1.0e-4)) {
-        std::fprintf(stderr,"Correlation/Mono Compatibility integration mismatch: corr %.8g auto %.8g off %.8g\\n",
-                     correlation.differenceRms,autoMono.differenceRms,off.differenceRms);
-        std::exit(1);
-    }
-
-    const StereoMetrics bassLow=measureStereoScenario(100.0f,0.0f,400.0f,0,40.0,-1.0);
-    const StereoMetrics bassHigh=measureStereoScenario(100.0f,0.0f,400.0f,0,1000.0,-1.0);
-    if(!(bassHigh.differenceRms>1.0e-4) ||
-       !(bassLow.differenceRms < bassHigh.differenceRms*0.15)) {
-        std::fprintf(stderr,"Bass Mono integration mismatch: 40 Hz %.8g, 1 kHz %.8g\\n",
-                     bassLow.differenceRms,bassHigh.differenceRms);
-        std::exit(1);
-    }
-
-    const StereoMetrics hardLeft=measureStereoScenario(100.0f,0.0f,20.0f,0,997.0,0.0,-100.0f);
-    const StereoMetrics hardRight=measureStereoScenario(100.0f,0.0f,20.0f,0,997.0f,0.0,100.0f);
+    const PanMetrics hardLeft=measureInputPan(-100.0f);
+    const PanMetrics hardRight=measureInputPan(100.0f);
     if(!(hardLeft.leftRms>1.0e-4) || hardLeft.rightRms>0.02*hardLeft.leftRms ||
        hardRight.leftRms>0.02*hardRight.rightRms || !(hardRight.rightRms>1.0e-4)) {
-        std::fprintf(stderr,"Input pan integration mismatch: L %.8g/%.8g R %.8g/%.8g\\n",
+        std::fprintf(stderr,"Input Pan integration mismatch: L %.8g/%.8g R %.8g/%.8g\\n",
                      hardLeft.leftRms,hardLeft.rightRms,hardRight.leftRms,hardRight.rightRms);
         std::exit(1);
     }
@@ -933,8 +836,7 @@ int main()
     checkToneReset();
     checkToneAutomation();
     checkFullPathStress();
-    checkMonoCompatibilityFull();
-    checkStereoControlIntegration();
+    checkInputPanIntegration();
     checkDynamicsAutomationBlockInvariant();
     checkRapidCleansweepOrderAutomation();
 
@@ -947,7 +849,7 @@ int main()
     plugin.host_=&telemetryHostCallback;
     plugin.prepare(48000.0, kFrames);
     const mpc::Param& compGrParam=plugin.param(kCompGR);
-    if (plugin.numParams() != 75 || compGrParam.automatable || !compGrParam.transient || compGrParam.max != 132.0f) {
+    if (plugin.numParams() != 63 || compGrParam.automatable || !compGrParam.transient || compGrParam.max != 132.0f) {
         std::fprintf(stderr, "Comp GR telemetry contract: params=%d index=%d automatable=%d transient=%d\n", plugin.numParams(), kCompGR, compGrParam.automatable?1:0, compGrParam.transient?1:0);
         return 1;
     }

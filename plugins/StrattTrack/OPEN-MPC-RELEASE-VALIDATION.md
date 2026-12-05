@@ -72,7 +72,7 @@ Documented verdict thresholds:
 
 Use `tools/bench.sh <device-so> <device-ip> -j` on hardware where this toolchain is available; `release.py --bench` can carry the result into release notes. The x86 local mode is for relative comparison only. The benchmark has known limitations for work performed by independent/background threads; observe actual device CPU while playing in those cases. Gen2 denormal behavior deserves explicit attention: ARM64 does not automatically flush denormals in the same way as armv7, so inspect FPCR.FZ / wrapper behavior and measure release tails and automation spikes.
 
-**StrattTrack-specific extension:** Open-MPC's bench is a packaging/release CPU gate, not a complete DSP quality test. Keep our separate offline/CI tests for aliasing, ADAA reference error, intermodulation, transient behavior, frequency/phase response, stereo/mono compatibility, numerical stability, denormals and automation. Add target-device CPU runs at representative sample rates and variable host block sizes when feasible; do not claim those broader conditions are covered by the upstream default bench.
+**StrattTrack-specific extension:** Open-MPC's bench is a packaging/release CPU gate, not a complete DSP quality test. Keep our separate offline/CI tests for aliasing, ADAA reference error, intermodulation, transient behavior, frequency/phase response, retained Input L/R inversion, independent input/output pan, mono-bus fold-down, numerical stability, denormals and automation. Add target-device CPU runs at representative sample rates and variable host block sizes when feasible; do not claim those broader conditions are covered by the upstream default bench.
 
 ## 6. Hardware test evidence and trust tiers
 

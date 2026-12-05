@@ -80,11 +80,8 @@ int main()
                          block,peak.left,rms.left);
             return 1;
         }
-        if(std::fabs(peak.left-peak.right)>1.0e-6*peak.left ||
-           std::fabs(rms.left-rms.right)>1.0e-6*rms.left) {
-            std::fprintf(stderr,"Dual-mono image mismatch at block %d\n",block);
-            return 2;
-        }
+        // The removed Imager no longer forces a dual-mono image invariant.
+        // This regression is limited to detector mode separation and block-size stability.
         if(block==32) { peakReference=peak.left; rmsReference=rms.left; }
         else if(std::fabs(peak.left-peakReference)>0.005*peakReference ||
                 std::fabs(rms.left-rmsReference)>0.005*rmsReference) {
@@ -97,9 +94,9 @@ int main()
             std::fprintf(stderr,"Hard-panned detector produced invalid output at block %d\n",block);
             return 4;
         }
-        std::printf("Block %d: Peak %.4f, RMS %.4f; dual-mono and hard-pan finite\n",
+        std::printf("Block %d: Peak %.4f, RMS %.4f; stereo and hard-pan finite\n",
                     block,peak.left,rms.left);
     }
-    std::puts("StrattTrack Peak/RMS detector, block-size and stereo regressions OK");
+    std::puts("StrattTrack Peak/RMS detector and block-size regressions OK");
     return 0;
 }

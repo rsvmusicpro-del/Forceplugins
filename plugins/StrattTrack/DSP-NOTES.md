@@ -44,17 +44,11 @@ The standard second-order Butterworth LP and the optional 1st-6th-order Cleanswe
 
 The Input page's raw stereo inputs now pass through independent 2 Hz first-order DC blockers before Preamp, Phase L/R and Console7. The coefficient is prepared outside the audio callback, state uses double precision, invalid samples reset only the affected channel's blocker, and recursive memories flush below 1e-30. At 20 Hz the magnitude loss remains below 0.1 dB; steady DC offset decays to numerical silence. This removes converter/interface DC before the +18 dB Preamp and Console7's nonlinear gain-cubed drive. No control, parameter ID, preset, latency or Console7 transfer change is introduced.
 
-## StrattTrack 1.9.35 — near-mono covariance-safe Width expansion
-
 The previous `sidePower <= minimumPower` early return was too broad: a nonzero Side component below the activity floor could still be multiplied by the requested Width and exceed Mid power, making a positive L/R covariance negative. The guard now bypasses the covariance ceiling only for mathematically exact zero Side power. Any nonzero Side power proceeds through the double-precision ceiling, while the existing two-channel quiet-window bypass remains unchanged. This preserves exact mono transparency and prevents covariance reversal for near-mono low-level material.
-
-## StrattTrack 1.9.34 — one-sided covariance-safe Width expansion
 
 The Width covariance guard no longer treats a single near-silent channel as a globally quiet detector window. With one active channel, the M/S expansion can generate an anti-correlated pair even when input covariance is zero; the previous early return could permit this at 200% Width. The guard now retains the neutral bypass only when both channel powers are below the activity floor and otherwise computes the ceiling from broadband Mid/Side powers in double precision. A regression covers exact and near-silent left channels against an active right channel. Genuine stereo silence, narrowing, 100% Width, parameter identities, presets and latency are unchanged.
 
 ## StrattTrack 1.9.33 — full-band covariance guard for Width
-
-The Width ceiling now uses a dedicated 50 ms covariance estimator on the complete post-Bass-Mono L/R signal, matching the spectrum to which the Width control is applied. The separate high-passed correlation detector remains unchanged and continues to ignore low-frequency anti-phase content when making the musical Correlation/Auto decisions. This closes a cross-band gap: a high-passed estimate could see correlated upper content while residual low-frequency Side still made the complete signal anti-correlated. Expansion is held at unity until valid broadband detector energy is available; narrowing and 100% Width remain immediate. The detector adds three scalar states and one bounded EMA update per sample, no new parameters, no allocation, no per-sample transcendental calls, no latency, and no change to presets, saved-state IDs or Q-Link mappings. A deterministic 48 kHz regression combines 80 Hz anti-phase Side with 1 kHz in-phase Mid and proves that the old high-band-only ceiling would allow expansion that worsens an already negative full-band covariance, while the new ceiling caps expansion at unity.
 
 ## StrattTrack 1.9.29 — Velvet coloration stage
 
@@ -70,8 +64,6 @@ The fitted EQP-1A low-frequency interaction contour is centred at 10 × the sele
 
 ## StrattTrack 1.9.26 — covariance-bounded stereo width
 
-The Width control retains its Mid/Side matrix, so the mono fold-down reference (Mid) remains unchanged. For expansion above 100%, a block-rate ceiling is derived from the measured high-passed L/R covariance: widening cannot create negative output cross-covariance from a non-negative starting point; already negative covariance is not made worse because expansion is capped to unity. Positively correlated material can still widen up to the covariance limit; neutral or anti-correlated material is not pushed further toward phase opposition. Narrowing and 100% width remain unchanged. The correlation detector continues updating sample-by-sample; only the square-root ceiling is evaluated once per 64-frame chunk. No parameter IDs/order, defaults, presets, Q-Link mappings, latency or saved-state layout change. Compiled regressions cover positive, zero and negative correlation, unequal channel powers, quiet/invalid detector windows and the covariance inequality.
-
 ## StrattTrack 1.9.25 — asymmetric Drive harmonics
 
 Drive/Circuit now adds a restrained, Drive-scaled even-harmonic component to its existing rational soft-saturation curve. The asymmetry is zero at Drive=0 and rises smoothly to 5.5% at full Drive, adding a subtle second-harmonic character without changing the existing control layout, parameter IDs, automation range, presets, or signal order. The ADAA antiderivative now includes the exact integral of the squared saturation branch; a cancellation-safe small-signal series and the existing adaptive input/Drive trajectory integration keep the new component antialiased under fast automation. The downstream 3 Hz DC servo removes the asymmetric transfer's DC component. Independent numerical tests compare the transfer and integrated output against high-resolution Simpson references.
@@ -82,15 +74,11 @@ A final finite-value guard now protects every host output channel, including mon
 
 ## StrattTrack 1.9.23 — finite-safe M/S sample boundary
 
-The shared M/S matrix now contains non-finite channel samples locally (invalid samples become silence), treats a non-finite Side gain as transparent unity, and bounds the Side gain to the Imager's supported 0–200% range. Double-precision matrix arithmetic remains in place and the final float conversion is bounded to the representable float range. Valid in-range programme material is unchanged. Regression coverage includes NaN/Inf in either channel, invalid gain, and the maximum supported Width.
-
 ## StrattTrack 1.9.21 — correlation power-domain guard
 
 Normalized correlation is defined only for non-negative mean-square powers and a non-negative activity floor. The shared helper now fails neutral (rho = 0) for negative powers, zero/negative channel powers, or an invalid negative floor before forming the double-precision denominator. The live detector supplies positive EMA powers and a positive 1e-9 floor, so normal programme transfer, the activity threshold, smoothing, Side gain, Mid invariance, CPU path and parameter/state compatibility are unchanged. Independent regression vectors cover negative powers, invalid floors, zero power and the valid zero-floor boundary.
 
 ## StrattTrack 1.9.20 — shared normalized correlation
-
-The dedicated 20 ms Mono Compatibility estimator now calls `normalizedCorrelation()` rather than forming `sqrt(powerL * powerR)` in float. The shared helper promotes the product and division to double precision, rejects non-finite and below-floor windows, and clamps rho to [-1, +1]. This removes a duplicate estimator implementation and makes the general Correlation and Auto Mono Compatibility paths numerically consistent. No audible transfer is changed for ordinary bounded programme levels; detector time constants, thresholds, parameter/state identities, presets and latency remain unchanged. Regression vectors include very large finite powers whose float product would overflow, plus asymmetric power normalization.
 
 ## StrattTrack 1.9.19 — lower-cost Drive automation integration
 
@@ -98,15 +86,11 @@ The adaptive five-point Gauss–Legendre Drive/Circuit integrator now uses a 1e-
 
 ## StrattTrack 1.9.15 — shared Full Mono gain computation
 
-The Full-mode square-root Side-gain split is calculated once per sample and reused at both the Imager and final post-Out-Pan guard. This halves the repeated square-root work in that mode while preserving the exact gain value, smoothing response, Mid component, output balance, parameters, presets, latency and project-state compatibility.
-
 ## StrattTrack 1.9.14 — Full Mono protection after output balance
 
 Out Pan is applied before the final Full-mode Side guard. This closes a mono-compatibility hole: asymmetric output balance can regenerate Side after an earlier M/S collapse. The final guard reuses the existing 5 ms engage / 100 ms recovery gain and detector, preserving the mono Mid component without a new detector, parameter, latency or allocation. Off and Auto modes retain their existing output-balance law.
 
 ## StrattTrack 1.9.12 — requested signal-path contract
-
-The eight-page MPC layout and the requested processing order are now stated consistently across the implementation and documentation. The fixed legacy ADAA valve voicing is explicitly owned by Circuit Mix as its final internal substage; this is a structural clarification only, with the same transfer function, per-channel memory, ordering relative to the parallel blend, output level and latency. It is not a separate user-visible processor after Circuit Mix. The full Mono Compatibility mode retains its final strict dual-mono invariant by reusing the Imager's smoothed Side-gain decision; Auto continues to act in the Imager before Width.
 
 ## StrattTrack 1.9.7 — bounded Drive automation quadrature
 
@@ -114,15 +98,9 @@ The Drive/Circuit ADAA continues to integrate the same rational transfer along t
 
 ## StrattTrack 1.9.6 — eight-page UI and explicit DSP ordering
 
-The MPC UI exposes eight functional pages — Input, Imager, Filters, Pultec EQ, Graphic EQ, Dynamics, Colour and Output. The Input page presents Preamp; Phase L/R; Invert L-R; Pan L/R; Console Fader. Imager controls follow the DSP order: Stereo Doubler; Rotation; Bass Mono; Correlation; Mono Compatibility / Mono Threshold; Width; Low/Mid/High Width; Center; Depth. The overall DSP order is: Preamp; Phase L/R; Invert L-R; dual input Pan L/R matrix; Console7 (Console Fader); Stereo Doubler; Rotation; Bass Mono; Correlation; Mono Compatibility / Mono Threshold; Width; multiband Width; Center / Depth; HP/LP; Cleansweep; Pultec EQ; Graphic EQ; Gate; Compressor; Drive; Warmth; Clarity; Circuit Mix; Out Pan; Output. The fixed, low-level ADAA valve voicing remains Circuit Mix's final internal substage. Mono Compatibility Auto acts in the Imager before width shaping; Full mode reuses the same smoothed Side-gain decision as a final strict dual-mono invariant. The obsolete four-band EQ, its ten parameters, and the unused input and compressor-mix parameter slots are removed. All useful user controls are host-automatable; Comp GR is read-only telemetry.
-
 ## StrattTrack 1.9.5 — frequency-aware mono-compatible width
 
-The INPUT-page Correlation detector now measures normalized L/R correlation above the smoothed Bass Mono crossover. This prevents anti-phase sub/bass energy from unnecessarily reducing the width of healthy upper-frequency stereo content. The Bass Mono Side high-pass continues to attenuate low-frequency Side independently; the correlation safeguard then acts on the full Side path using the upper-band correlation decision. The normalized estimator rejects non-finite and below-floor energy, uses double precision for its denominator, and clamps rho to [-1, 1]. The existing smooth knee and 8/120 ms Side-gain smoothing are unchanged. Mid remains untouched by Side processing, so mono fold-down level is preserved. No parameter, preset, Q-Link, latency, allocation or project-state change is introduced.
-
 ## StrattTrack 1.9.4 — musical negative-correlation Side control
-
-The INPUT-page Correlation control now has a smooth soft knee: it is transparent for rho >= -0.15 and progressively attenuates only the Side component as correlation approaches -0.90. A smoothstep curve gives zero slope at the knee boundaries, avoiding an abrupt width change; the selected 0–100% control sets the maximum reduction depth. Its Side-gain target engages over 8 ms and recovers over 120 ms, preventing flutter when programme material crosses the knee. Mid is preserved exactly by the M/S reconstruction, so mono fold-down level is unchanged. The separate final Mono Compatibility Auto/Full safeguard retains its independent 20 ms detector and 5/100 ms asymmetric smoothing. No parameter, preset, Q-Link, latency, allocation or project-state change is introduced.
 
 ## StrattTrack 1.9.3 — exact-unity biquad bypass for ARM CPU headroom
 
@@ -130,17 +108,7 @@ The channel-strip RBJ biquad now recognizes an exact unity transfer after its do
 
 ## StrattTrack 1.9.2 — double-precision final stereo-safety matrix
 
-The final Mono Compatibility stage now promotes L/R to double precision before forming Mid and Side, scales Side in double precision, and converts back to float only at the output boundary. This avoids an unnecessary float rounding step in the last stereo matrix, where nearly identical or opposite channels can expose cancellation error. The mode transfer, 20 ms correlation estimator, 5 ms engagement, 100 ms recovery, stage order, output balance and mono fold-down contract are unchanged. The standalone helper regression now checks the matrix against an independent double-precision reference across near-adjacent float samples and 41 signal exponents. No parameters, state layout, latency, allocation or per-sample transcendental work are added.
-
 ## StrattTrack 1.9.0 — faster final mono-compatibility response
-
-The final Mono Compatibility safeguard now maintains a dedicated 20 ms normalized L/R correlation estimator; the general Correlation width safeguard remains at 50 ms. This shortens detection of a newly anti-correlated stereo image while keeping the existing independent 5 ms Side-gain engagement and 100 ms recovery smoothing. The estimate is taken after the permanent valve stage, so the protection evaluates the signal that reaches output balance. Mid and the mono fold-down remain invariant. No parameter IDs/order, presets, Q-Link mappings, latency, allocation or project-state changes are introduced. The dedicated time constant is checked by the static DSP contract and the complete host validation workflow.
-
-
-
-## StrattTrack 1.8.9 — asymmetric mono-protection recovery
-
-Mono Compatibility Auto now uses asymmetric Side-gain smoothing: protection engages with a 5 ms time constant, while stereo width recovers over 100 ms. The correlation estimator and threshold transfer remain unchanged. This responds quickly to sustained anti-correlated material but avoids rapid width pumping when the 50 ms correlation estimate moves around the threshold. Mid and the mono fold-down remain invariant; Off and Full retain their previous target behavior. The two coefficients are calculated once per host callback, with no added per-sample transcendental work, parameters, latency, allocation or project-state changes. A compiled helper regression checks fast engagement, slow recovery and eventual convergence.
 
 ## Design references
 
@@ -245,7 +213,6 @@ The fixed 18 kHz valve-residual smoothing pole and selectable 5/10/20 kHz Pultec
 
 The shared Airwindows Console7 input stage flushes recursive biquad and ADAA-history values below 1e-30 to exact zero. This avoids subnormal slowdowns on ARM during long decays and near-silence; the threshold is far below the representable audio floor and does not alter audible programme material. Existing non-finite recovery, bounded input, Airwindows MIT attribution and the EQ coefficient-stability guard remain intact. A dedicated compiled C++ regression exercises Console7 across 8–384 kHz, five fader positions, sustained tones, malformed host samples and recovery.
 
-
 # StrattTrack DSP notes
 
 ## Shared HP/LP filter standard (1.1.2)
@@ -298,15 +265,11 @@ simulation of a specified valve, transformer or measured circuit. ADAA reduces
 waveshaper aliasing but is not a claim of zero aliasing; host-simulator renders
 and hardware listening remain necessary validation.
 
-
-
 ## Host-state and sample-rate hardening (1.1.1)
 
 The reset/prepare path now validates every restored continuous control before seeding its smoother and clamps all choice indices before table lookup. This matters because a non-finite value stored by a host or restored project can otherwise poison a one-pole smoother: once its internal state becomes NaN, later valid automation cannot recover it. The shared smoother also rejects non-finite state, targets and coefficients defensively. The active sample rate is constrained to the supported 8–384 kHz range, with a 44.1 kHz fallback for malformed host input, before the Console7 filter and valve DC-blocker coefficients are prepared. Parameter IDs, parameter order, preset values and signal-path topology are unchanged.
 
 ## Airwindows Console7 input console stage
-
-After the Input page's Preamp, Phase L/R, M/S inversion and dual-input Pan L/R matrix, the signal passes through a Console7Channel-derived stereo input console. Its Airwindows reference control is retained as a single **Fader** control (0.000–1.000; default 0.772). It reproduces the reference channel topology: 20 kHz low-pass (Q=1.618), the original nonlinear gain law (Fader × 1.2720196495, gain cubed before the transfer and divided by gain afterwards), and the original 80:20 Spiral/Density transfer. The control is smoothed over 1.5 ms and Console7 is processed independently on the two panned stereo channels before the Imager, filters, EQ and dynamics stages.
 
 For the MPC ARM real-time budget, the trigonometric transfer is replaced by its degree-21 convergent polynomial (maximum static-curve error below 1.5e-7 over the clipped ±1.097 domain) and first-order antiderivative antialiasing. This preserves the Airwindows curve to numerical precision while reducing alias foldback; it is intentionally not bit-identical to the original non-antialiased VST. The original Airwindows Console7Channel source is MIT licensed; this implementation is an attributed adaptation, not a binary/source copy of the VST wrapper. The channel stage is used here as a single-plugin insert; the full multitrack Console system's separate buss decode/summing stage is not represented.
 
@@ -314,27 +277,17 @@ For the MPC ARM real-time budget, the trigonometric transfer is replaced by its 
 
 A console pass is generally used for coherent summing, subtle harmonic/intermodulation density, gentle peak rounding, a little dynamic softening and a more cohesive spatial impression while retaining source identity, transient intelligibility and tonal balance. The selected Console7 channel curve contributes this controlled nonlinear density; no noise, arbitrary EQ tilt or aggressive compression is added. The pre-existing valve stage remains a separate output coloration stage with its own analytic ADAA transfer and DC blocker, so the input-console emulation does not replace or bypass it.
 
-
 ## Per-sample control smoothing correction (1.1.3)
 
 The 10 ms control one-pole coefficient is now calculated for one sample, because every `Smooth::next()` call occurs inside the sample loop. The previous coefficient was calculated for the entire host block and then reused for every sample, making parameter transitions block-size dependent and up to the block length faster than intended. The corrected coefficient is `alpha = 1 - exp(-1 / (0.010 * fs))`; after 10 ms the smoother reaches approximately 63.2% of a step at 44.1, 48 and 96 kHz, independently of whether the host processes 32, 128 or 512 frames per call. This affects control trajectories only; steady-state EQ, dynamics, gain curves, parameter identities, presets and signal-path topology are unchanged.
 
-
 ## Input stereo field controls (1.1.6)
 
-- Invert L-R: smooth M/S-domain exchange; Mid is invariant and Side is multiplied by cos(πt), yielding exact normal/swapped endpoints without a mono-level bump. It is separate from L/R polarity inversion.
-- Width: M=(L+R)/2, S=(L−R)/2, decode L=M+wS, R=M−wS. 100% is unity; 0% collapses to mono; values above 100% amplify only existing Side content.
-- Correlation: 50 ms exponentially weighted estimates of E[L²], E[R²] and E[LR], normalized to rho=E[LR]/sqrt(E[L²]E[R²]). The 0–100% amount attenuates Side proportionally to max(0,−rho). This is a negative-correlation safeguard, not phase alignment, delay estimation, a display meter, or a guarantee of compatibility.
-- Bass Mono: one-pole low-pass extraction of Side below a 20–400 Hz cutoff, then removal of that low band from Side. Mid remains intact; cutoff is smoothed and filter state is per instance.
-- Controls are smoothed; no allocations, locks, logging or I/O are introduced in process().
-
 Engineering basis: mid/side and mono-sum behaviour are described by iZotope's M/S processing guide and PatchLab's stereo/mono notes; negative correlation and low-frequency centering are discussed by sonible's mono-compatibility guide and Sweetwater's phase-meter reference. These controls do not replace auditioning the actual mono fold-down.
-
 
 ## Click-safe polarity switching (1.1.6)
 
 Phase L/R are polarity inversions (0°/180°), not continuous phase rotation controls. A parameter change now commits at the first per-channel zero crossing after valid previous-sample history has been seeded, preserving full amplitude and avoiding the artificial 10 ms cancellation trough caused by linearly smoothing +1 to -1. The initial reset value is never treated as a real crossing. For DC or near-DC material without a crossing, a 20 ms bounded wait switches to a 1 ms one-pole fallback. The previous sample, requested polarity, wait counter and fallback state are independent per channel and reset deterministically. No allocation, locks, trigonometric operations or I/O are added to the sample path.
-
 
 ## Sample-rate-invariant gain smoothing (1.2.0)
 
@@ -342,11 +295,9 @@ Output master trim, Preamp and parallel circuit mix now use an explicit one-pole
 
 The StrattTrack contract test verifies the sample-rate-derived one-sample coefficient against the 10 ms response at 44.1, 48 and 96 kHz and enforces explicit coefficients at all gain-control smoother call sites.
 
-
 ## Compressor transfer accuracy and headroom (1.2.1)
 
 The compressor's static gain-computer lookup now uses a 1,024-interval fourth-power overdrive grid spanning 1× to 8,388,608× threshold (approximately +138.5 dB). The denser grid near unity resolves the hard-knee transition accurately, while its extended upper range prevents the compressor ratio from flattening prematurely on hot signals. The sample loop maps the normalized detector overdrive with two square roots and table interpolation; it performs no per-sample logarithm or power operation. Independent numerical checks cover ratios from 1:1 through 20:1 across the full table range, with maximum relative interpolation error below 0.2%. The plugin binary and manifest version are incremented to 1.2.1; parameter identity, order, presets, state compatibility and signal-path order are unchanged.
-
 
 ## Independent serial Cleansweep filter bank (1.2.2)
 
@@ -354,31 +305,23 @@ The existing HP/LP Butterworth filters are unchanged. A second, independently en
 
 The implementation provides the bx_cleansweep Pro Butterworth order family as a compact MPC-ARM-friendly clean-room design; it does not claim the proprietary Anti-Crush algorithm or reproduce the Pro-only Bessel, Chebyshev I/II, elliptic or resonant-Butterworth modes. The original HP/LP pair, EQ/dynamics stages, Console7 and MPC Sample Q-Link assignments remain otherwise unchanged. LF and HF parametric EQ bands are now bell sections (fixed Q=0.7071), matching the LM/HM bell topology. Output master gain is the only final level control; Out Pan is placed before it and redundant Fader is removed.
 
-
 ## Cleansweep order-transition refinement (1.2.3)
 
 When an HP or LP order changes, the old per-channel filter instance is retained as a shadow state and crossfaded against the new cascade over the existing 10 ms sample-rate-aware one-pole smoother. The 10 ms value is its time constant, not a fixed completion duration. Further order requests are queued until the current crossfade reaches its completion threshold; the latest requested order is then applied in a new transition. Newly activated pole sections are reset before use; cutoff-only changes do not reset state. The shadow filter is evaluated only during the transition, keeping steady-state CPU cost unchanged.
-
 
 ## Reference and scope
 
 The [official Brainworx bx_cleansweep Pro manual](https://files.plugin-alliance.com/products/bx_cleansweep_pro/bx_cleansweep_pro_manual.pdf) documents Butterworth, Bessel, Chebyshev I/II, Elliptic and Resonant Butterworth modes, each with order and type-dependent parameter behavior. StrattTrack 1.2.3 implements the independent Butterworth 1st–6th-order family with cutoff and enable per side; the other four/five prototype variants, type-dependent ripple/selectivity/resonance controls, analyzer and proprietary Anti-Crush are explicitly outside this implementation's scope.
 
-
 ## Input gain consolidation (1.2.4)
 
 The separate −24 to +24 dB Input trim and its gain multiplication have been removed. Preamp is the only active user input-gain stage before Console7. The former `input` parameter ID remains as a hidden, zero-range, non-automatable compatibility slot at index 1, preserving the 50-parameter VST order and factory-program layout without an active UI control or audio-path read. The compressor's 8,388,608× lookup ceiling is retained as conservative headroom for combined EQ peaks; its 1,024-interval accuracy is independently verified across ratios 1:1–20:1 with less than 0.2% relative interpolation error.
 
-
 ## Documentation/implementation contract correction
-
-
-
 
 ## StrattTrack 1.2.6 — parametric EQ automation refinement
 
 The four channel-EQ bands now advance their 10 ms parameter smoothers and recalculate RBJ coefficients every 64 frames, matching the existing HP/LP refresh cadence. Previously, LF/LM/HM/HF coefficients were updated only once per host callback; with a 512-frame callback this produced comparatively coarse control steps during fast automation. The revised cadence reduces zipper-like modulation while preserving the static response, neutral gain, parameter IDs/order, factory programs, signal-path position and MPC Sample mapping. The one-pole coefficient for each update uses the actual chunk length N: `α = 1 − exp(−N/(τ·fs))`, with τ = 10 ms, so partial final chunks and variable host block sizes retain the intended time constant.
-
 
 ## StrattTrack 1.2.7 — hybrid triode voicing
 
@@ -411,14 +354,7 @@ References:
 - Mullard EL34: https://tubedata.tubes.se/sheets/129/e/EL34_Mullard.pdf
 - RCA 6L6GC: https://www.robkalmeijer.nl/techniek/electronica/datasheets/6/6l6gc.pdf
 
-
 ## StrattTrack 1.2.9 — stereo image refinement
-
-- **Phase L/R:** retain discrete polarity inversion committed at the next valid zero crossing, with a bounded 20 ms wait and 1 ms fallback for DC-like material; this follows the practical polarity-switch function documented for the Maselec MTC-1X without pretending to be continuous phase rotation.
-- **Invert L-R:** keep the Mid component invariant and use a raised-cosine Side sign transition; update its 10 ms glide at 64-frame intervals so host block size does not dictate automation granularity.
-- **Width:** preserve the transparent M/S law and exact mono fold-down (`M` is unchanged for every width); refresh the control every 64 frames. This follows the Maselec mono-preserving image principle and the Drawmer 1976's dedicated width stage, while avoiding an undocumented loudness normalization that would change the centre signal.
-- **Pan:** retain the trigonometric equal-power law (`gL²+gR²=1`) and refresh input/output pan coefficients every 64 frames with elapsed-frame smoothing, reducing block-edge zippering on 512-frame host callbacks.
-- **Bass Mono:** replace the first-order Side subtraction with a dedicated second-order Butterworth high-pass on Side (12 dB/octave, 20–400 Hz), coefficient-updated every 64 frames; Mid is untouched. This is a clean digital analogue of the Maselec MTC-1X elliptical low-frequency Side reduction and Drawmer 1976's recommendation to keep the low band narrow/mono, not a claim of circuit-level replication.
 
 The 50 parameter IDs/order, UI, presets and MPC Sample mappings remain unchanged.
 
@@ -436,46 +372,7 @@ algorithm or a replacement for listening to the mono fold-down.
 
 ### Hardware design references and target principles
 
-- **SPL Stereo Vitalizer Mk2-T** — inter-channel phase-derived stereo expander; its
-  manufacturer-published specifications include 10 Hz–100 kHz (−3 dB), 0.0019%
-  THD+N, 121 dB dynamic range, −99 dBu A-weighted noise, balanced XLR/TRS I/O.
-  Its manual explicitly recommends goniometer/mono checks at aggressive settings.
-  https://spl.audio/de/alle-technischen-daten/?post_id=17918
-  https://www.spl.audio/wp-content/uploads/stereo_vitalizer_mk2_9526_manual.pdf
-- **Drawmer 1976** — three independent low/mid/high width and saturation bands,
-  M/S width processing, 70 Hz–1.5 kHz and 800 Hz–15 kHz crossovers; manufacturer
-  specs list 20 Hz–20 kHz ±0.2 dB, crosstalk below −75 dB at 1 kHz and 0.007% THD+N
-  at 1 kHz (0 dB ref +4 dBu). Its manual warns that width changes band level and
-  supplies band-level compensation.
-  https://www.drawmer.com/products/70s_series/1976_three_band_saturation.php
-  https://drawmer.com/uploads/manuals/1976_operators_manual.pdf
-- **Dangerous Music S&M** — analog M/S encode/insert/decode matrix for separate
-  centre and side processing; manufacturer specs: 1 Hz–100 kHz ±0.1 dB,
-  THD+N below 0.002%, IMD60 4:1 below 0.002%, M/S separation −78 dB,
-  dynamic range 108 dB, +23 dBu maximum input.
-  https://www.dangerousmusic.com/product/s-m
-- **Maselec MTC-1X** — mastering image section with an elliptical filter that
-  folds non-correlated low-frequency content toward mono and a two-step stereo
-  width control; its manual states that these image functions preserve the mono
-  signal. The available manual copy is secondary-hosted, so values are not
-  represented here as manufacturer-verified electrical specifications.
-  https://studyres.com/doc/7801228/mtc-1x---maselec
-
 ### Mathematical and psychoacoustic acceptance criteria
-
-Use the explicit M/S convention already used by StrattTrack:
-`M=(L+R)/2`, `S=(L-R)/2`, `L'=M+wS`, `R'=M-wS`.
-Therefore `(L'+R')/2=M` for every finite width `w`: widening must not change
-the mono fold-down. Width 0% is mono, 100% is unity reconstruction, and 200%
-doubles Side without inventing Side for a dual-mono input. The normalized
-correlation coefficient is bounded to [−1,+1]; +1 means identical channels,
-0 means uncorrelated channels, and −1 means polarity-opposed channels.
-The input pan uses the equal-power law `gL=cos((p+1)π/4)`,
-`gR=sin((p+1)π/4)`, so `gL²+gR²=1`. The Bass Mono side filter is a second-order
-Butterworth high-pass: its magnitude is 1/sqrt(2) at the selected cutoff and
-approaches zero below cutoff at 12 dB/octave. The polarity switch remains a discrete
-0°/180° inversion committed at a zero crossing, with a bounded 1 ms fallback
-for DC-like material; it is not described as continuous phase rotation.
 
 Reference foundations:
 - Wickelmaier & Choisel, AES, M/S-based stereo-width manipulation and listening tests:
@@ -485,33 +382,17 @@ Reference foundations:
 - Audio Engineering Society, stereo imaging and perception literature:
   https://aes.org/
 
-
-Stereo-image references for 1.2.9:
-- Maselec MTC-1X operator manual: phase invert, mono-preserving width, and elliptical low-frequency Side filtering: https://studyres.com/doc/7801228/mtc-1x---maselec
-- Drawmer 1976 operator manual: independent low/mid/high width, gain compensation, mono auditioning and advice to keep lows mono: https://drawmer.com/uploads/manuals/1976_operators_manual.pdf
-- Dangerous Music S&M: analogue M/S encode/insert/decode architecture and channel separation specification: https://www.dangerousmusic.com/product/s-m
-- CMU equal-power pan law derivation: https://www.cs.cmu.edu/~music/icm-online/readings/panlaws/
-
-
-## Mono Compatibility (1.3.0)
-
-Mono Compatibility is the final stereo-image stage immediately before the permanent valve stage, after filters, EQ, dynamics and Drive/Circuit. Its dedicated 50 ms normalized L/R correlation estimator therefore measures the signal that is about to enter the valve. Off leaves Side unchanged. Auto uses an adjustable threshold T (0–100%, interpreted as rho threshold −T/100); at or below that threshold, Side gain ramps linearly to zero at rho=−1. Full sets Side gain to zero, yielding dual mono at the valve input. The protection gain is smoothed over 10 ms and Mid is never changed. Auto reduces correlation-related mono risk but does not mathematically guarantee compatibility for every subsequent nonlinear or time-varying process. Out Pan remains downstream and is not constrained by this protection.
-
-
 ## StrattTrack 1.3.1 — valve-stage fault containment
 
 The fixed hybrid ADAA stage now treats a non-finite input as a local state fault: it clears the previous driven sample, nonlinear-residual low-pass memory and DC-blocker memory, marks the previous input history invalid, and outputs zero for that sample. Finite samples are bounded to ±64 before the nonlinear antiderivative is evaluated. This prevents NaN/Inf propagation and limits pathological upstream excursions without changing normal programme levels, parameter identity, signal-path order or the nominal valve curve. A dedicated independent regression test differentiates the hybrid primitive, checks the ADAA divided difference against split five-point Gauss–Legendre quadrature across every knee, and exercises short intervals around the branch boundaries.
-
 
 ## Adaptive proportional-Q 16-band graphic EQ (1.5.0)
 
 The graphic EQ uses a serial minimum-phase IIR cascade of sixteen gain-dependent proportional-Q peaking biquads. Fixed centres: 250 / 315 / 400 / 500 / 630 / 800 / 1k / 1.25k / 1.6k / 2k / 2.5k / 3.15k / 4k / 5k / 6.3k / 8k Hz. Q rises linearly with absolute slider travel from 0.707 near 0 dB to 2.146 at ±12 dB, so gentle moves remain broad and stronger corrections focus automatically. Boost and cut are symmetrical; 0 dB remains an exact unity transfer. Each band is gain-only (−12 to +12 dB), with sample-rate-aware 10 ms smoothing and coefficient recalculation every 64 frames. No FIR latency or per-sample coefficient math is used. The old four-band filter objects, parameter slots and active DSP path are removed completely. See `GRAPHIC-EQ-RESEARCH.md`.
 
-
 ## Adaptive graphic-EQ bandwidth and Q (1.5.1)
 
 For band centre `f0`, sample rate `Fs`, digital radian frequency `ω0 = 2πf0/Fs`, and bandwidth `BW` in octaves, the RBJ bilinear-transform mapping is `Q = 1 / (2 sinh((ln 2 / 2) BW ω0 / sin ω0))`. This is the frequency-warp-correct conversion from octave bandwidth to the peaking-biquad Q parameter; using the analog approximation without `ω0/sin(ω0)` would make high bands progressively wider as they approach Nyquist. The adaptive target bandwidth is `BW(g) = BWbroad + (BWnarrow − BWbroad) s(t)`, with `t = clamp(|g|/12,0,1)` and `s(t)=t²(3−2t)`. `BWbroad=1.9` octaves gives Q≈0.707 at low frequencies in the low-frequency limit; `BWnarrow` is calculated from geometric midpoints between adjacent fixed centres. Both bandwidth endpoints are capped by `2 log2(Fs/(2f0))`, so a band close to Nyquist cannot request an impossible symmetric upper/lower span. The gain sign is excluded from the law, ensuring identical bandwidth for equal-magnitude cuts and boosts. Q and coefficients are calculated at the existing bounded 64-frame refresh, not per sample; the 10 ms gain smoother and independent left/right filter states remain intact.
-
 
 ## Drive/Circuit antiderivative antialiasing (1.6.0)
 
@@ -519,51 +400,33 @@ The Drive/Circuit path preserves its bounded rational transfer f(x)=x/(1+k|x|), 
 
 CI independently differentiates the primitive, compares interval averages with high-resolution Simpson integration, and checks short-interval and non-finite recovery behaviour.
 
-
 ## Graphic-EQ numerical hardening (1.5.2)
 
 The existing proportional-Q law remains defined in octave bandwidth: (BW(g)=BW_b+(BW_n-BW_b)s(t)), with (t=\mathrm{clamp}(|g|/12,0,1)) and (s(t)=t^2(3-2t)). The digital Q inversion uses the RBJ bilinear-warp term (\omega_0/\sin(\omega_0)), now evaluated in double precision. The peaking-biquad coefficient normalizer also uses double intermediates, then validates the stored float denominator with the second-order Jury conditions (|a_2|<1), (1+a_1+a_2>0), and (1-a_1+a_2>0); non-finite or unstable updates are rejected without replacing the last valid coefficients. This guard applies to the plugin's biquad designs and adds no work to the per-sample audio loop.
-
 
 ## Real-time compressor gain-reduction telemetry (1.6.1)
 
 A non-automatable, transient `Comp GR` telemetry parameter publishes the linked compressor's actual gain coefficient as a positive reduction magnitude, `GR = -20 log10(g_comp)`, clamped to 0–60 dB. It refreshes once per existing 64-frame processing chunk, not per sample; the logarithm therefore adds bounded low-rate work and no per-sample transcendental cost. The value excludes the independent gate gain and compressor makeup, so it isolates the compressor's gain computer. The parameter is appended after all existing controls and is serialized at its default rather than persisting a stale meter reading, and its DYNAMICS-page knob slot sits between Comp Release and Comp Makeup; existing parameter IDs, indices, presets, signal flow and MPC Sample knob assignments remain intact.
 
-
-## StrattTrack — post-valve Mono Compatibility safeguard
-
-Mono Compatibility now measures the 50 ms normalized correlation **after** the permanent nonlinear valve stage and attenuates Side immediately afterwards, before output balance and master gain. This closes a subtle gap in the earlier placement: a channel-wise nonlinear stage can alter the L/R relationship after an upstream mono-safety decision. The safeguard therefore responds to the signal that actually reaches the output, while preserving Mid at that final point. The 5 ms engagement / 100 ms recovery smoothing remains unchanged. Output Pan stays downstream and can intentionally alter the final mono fold-down when used away from centre. No parameter IDs, serialized state, presets, UI mappings, latency or sample-rate behavior change.
-
-
 ## StrattTrack 1.8.9 — host-block coverage and tail declaration
 
 Process the complete positive `ProcessContext::numFrames` supplied by the host instead of truncating callbacks at 2,048 samples. The existing 64-frame internal chunking still bounds control smoothing and coefficient refresh, including a partial final chunk. The VST metadata now reports an unknown tail (`tailSamples=0`) rather than incorrectly claiming no tail (`1`), because the plugin contains recursive filters and stateful envelope/nonlinear stages. No parameter identity, preset, UI mapping, signal-flow or latency change is made.
-
-
-## StrattTrack 1.9.8 — exact Imager mono-protection placement
-
-The user-facing Mono Compatibility / Mono Threshold stage now runs only in the Imager block, after Bass Mono and Correlation and immediately before Width, matching the documented signal path. The redundant second correlation detector and Side attenuation after the fixed nonlinear colour stage have been removed. This avoids applying the same user control at a hidden downstream point, retains the existing 20 ms detector and 5 ms/100 ms engage/release smoothing at the intended stage, and leaves the fixed valve coloration, parameter IDs/order, serialized state and preset values unchanged. The UI now separates HP/LP and Cleansweep into a dedicated Filters page, with Pultec EQ and Graphic EQ as separate pages; all eight pages use four-row Q-Link groupings. The control accent is dark blue.
-
 
 ## StrattTrack 1.9.9 — detector tap correction
 
 Let the post-EQ stereo samples be \(x_L[n]\) and \(x_R[n]\). The linked detector input is now \(p[n]=\max(|x_L[n]|,|x_R[n]|)\), sampled after the full HP/LP → Cleansweep → Pultec → graphic-EQ cascade. Both Gate and Compressor use this same post-EQ peak, so their thresholds respond to actual programme level after tone shaping. This corrects the former stale-variable tap without changing the detector envelope equations, attack/release coefficients, gate hysteresis, compressor soft knee, or any parameter/state contract.
 
-
 ## StrattTrack 1.9.10 — graphic-EQ Nyquist margin consistency
 
 The graphic-EQ centre clamp now uses \(f_{max}=0.49F_s\), matching both the explicit band-availability test and the RBJ bell designer. The former 0.45 \(F_s\) clamp was unnecessarily moving the nominal 20 kHz band to 19.845 kHz at 44.1 kHz even though 20 kHz is below the 0.49 \(F_s\) design limit. The corrected centre preserves the advertised frequency while retaining Nyquist headroom and the existing coefficient stability checks.
-
 
 ## StrattTrack 1.9.11 — mono output balance
 
 For a mono host output, the fold-down now uses \(y=(g_Lx_L+g_Rx_R)/2\), where \(g_L\) and \(g_R\) are the same Out Pan balance gains used by the stereo path. This makes the control consistent across host output configurations without changing its stereo law or the final master gain.
 
-
 ## StrattTrack 1.9.12 — Pultec upper attenuation frequency
 
 The one-pole splitter coefficient \(\alpha=\sqrt{d^2+2d}-d\), \(d=1-\cos(2\pi f_c/F_s)\), is stable for the extended \(f_c\le0.49F_s\) range and preserves the exact −3.0103 dB low-pass corner. At 44.1 kHz, the Pultec's 20 kHz high-attenuation choice therefore stays at 20 kHz rather than being clipped to 0.45 \(F_s\). The upper bound remains below Nyquist and the response regression covers all supported sample-rate boundaries.
-
 
 ## StrattTrack 1.9.30 — residual-only Velvet colour
 
@@ -571,21 +434,17 @@ Let the ADAA saturation output be s[n] and the bounded input be x[n]. The colour
 
 No parameter identity/order, range, display precision, automation mapping, factory preset, Q-Link mapping, host ABI, latency or signal-chain position changes.
 
-
 ## StrattTrack 1.9.31 — Valve residual-only voicing
 
 The hybrid ECC83/6SN7 ADAA output is compared with the identity-path interval average, not the instantaneous sample: for current input x[n] and previous input x[n−1], the linear reference is (x[n]+x[n−1])/2. The nonlinear residual is r[n]=ADAA_Tube(x[n],x[n−1])−(x[n]+x[n−1])/2. The existing 3 Hz DC servo and 18 kHz HF shade operate only on r[n], and the original dry path is summed unchanged with the established 72% shaded / 28% direct harmonic residual. This prevents the DC servo from imposing low-frequency phase shift or attenuation on the complete programme and prevents first-order ADAA's half-sample linear response from contaminating the harmonic branch. The transfer curve, drive factor, hybrid blend, asymmetry, knees, parameter IDs, presets, Q-Link mappings, latency and stage position remain unchanged. The compiled regression verifies dry-path transparency, residual DC rejection, headroom, finite recovery and independent L/R state.
-
 
 ## Sampler Taste — vintage sampler texture
 
 Sampler Taste is an optional channel-local colour stage placed immediately before the permanent Valve stage. At 0% it returns the input sample unchanged and clears its own memory. Increasing the control progressively moves the converter model from 16-bit toward 12-bit quantization, applies a 14.5 kHz one-pole reconstruction shade, and adds a restrained asymmetric low-order transfer for body. A 4 Hz DC servo removes the offset from the even-harmonic component. The clean signal is blended with this model by the same smoothed amount, so the control is click-safe and its default is transparent. The intentional quantization texture is part of the effect; this stage is not claimed to recreate a specific AKAI model or to be bit-identical to period hardware. The filter coefficient is calculated in prepare(), with no allocation or per-sample transcendental calls. Stereo state is independent.
 
-
 ## Graphic EQ update — hybrid musical / proportional-Q response
 
 The sixteen graphic bands now combine the broad, low-ripple behaviour desired for small tonal moves with proportional-Q focus for stronger corrections. Bandwidth remains at the broad endpoint through ±2 dB, then follows a smoothstep transition from 2 to 12 dB toward the existing per-band fractional-octave target. This keeps ±1–2 dB adjustments deliberately musical, progressively tightens the response around ±4–8 dB, and reaches the established focused width at ±12 dB. The law uses absolute gain, so boost and cut remain exactly symmetrical. The 16 centre frequencies, parameter IDs/order, gain range, per-band endpoint widths, RBJ coefficient equations, 64-frame coefficient cadence, 10 ms smoothing, and independent stereo filter states are unchanged.
-
 
 ## Serial channel-strip compressor
 

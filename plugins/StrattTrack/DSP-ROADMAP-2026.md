@@ -2,7 +2,7 @@
 
 This document records the research baseline and the acceptance gates for the next sound-quality iterations. It is intentionally conservative: a technique is not promoted into the live signal path until it demonstrates an audible or measurable improvement on the slowest supported MPC/Force ARM target.
 
-## Current architecture (1.9.59)
+## Current architecture (1.9.60)
 
 StrattTrack already uses a low-latency, deterministic hybrid DSP design:
 
@@ -10,7 +10,6 @@ StrattTrack already uses a low-latency, deterministic hybrid DSP design:
 - First-order antiderivative antialiasing (ADAA) for the rational Drive/Circuit nonlinearity, including a bounded adaptive quadrature path for simultaneous input/Drive movement.
 - Independent channel histories for Console7, valve and Velvet colour; finite-value recovery and denormal flushing.
 - 64-frame coefficient/control updates, smoothed automation, no allocation/locks/I/O in the audio callback.
-- Stereo Mid/Side processing with covariance-bounded width expansion and dedicated mono-compatibility protection.
 - Sample-rate-aware bypass for controls whose requested corner is outside the representable Nyquist region.
 
 These are valuable foundations. The next step is not to stack expensive algorithms indiscriminately; it is to improve the nonlinear and dynamic stages under measured CPU and signal-quality budgets.
