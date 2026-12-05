@@ -69,6 +69,12 @@ assert "for(int blockStart=0;blockStart<n;blockStart+=64)" in src
 assert "graphicEqActiveBands[graphicEqActiveCount++]=band;" in src
 assert "x=s.graphic[graphicEqActiveBands[active]].run(x);" in src
 assert "if(!std::isfinite(x)) x=0.0f;" in src
+# Recursive Pultec and Peak-detector memories must not linger in subnormal range.
+assert "s.ptLowBoostState=stratt::dsp::flushDenormal(" in src
+assert "s.ptLowAttenState=stratt::dsp::flushDenormal(" in src
+assert "s.ptHighAttenState=stratt::dsp::flushDenormal(" in src
+assert "detector_=stratt::dsp::flushDenormal(" in src
+assert "outputPeakHold_=stratt::dsp::flushDenormal(" in src
 
 # Stateful colour modules clear their wet memories only on the active-to-bypass
 # transition, avoiding repeated per-sample resets while preserving clean bypass.
