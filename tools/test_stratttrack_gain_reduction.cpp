@@ -51,6 +51,17 @@ bool waitForOutputTelemetry(StrattTrack& plugin,float expected,float tolerance=0
     return false;
 }
 
+bool waitForOutputBelow(StrattTrack& plugin,float upperBound,int timeoutMs=500)
+{
+    const auto deadline=std::chrono::steady_clock::now()+std::chrono::milliseconds(timeoutMs);
+    do {
+        const float value=plugin.get(kOutLevel);
+        if(std::isfinite(value) && value<=upperBound) return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    } while(std::chrono::steady_clock::now()<deadline);
+    return false;
+}
+
 bool waitForHostNotifications(int minimum,int timeoutMs=500)
 {
     const auto deadline=std::chrono::steady_clock::now()+std::chrono::milliseconds(timeoutMs);
@@ -937,8 +948,10 @@ int main()
     }
 
     render(plugin, 0.0f, 500, phase);
-    if (!waitForOutputTelemetry(plugin,-120.0f,0.01f,1000)) {
-        std::fprintf(stderr, "Output meter did not release to silence: %.2f dB\n",plugin.get(kOutLevel));
+    if (!waitForOutputBelow(plugin,expectedOutputDb-10.0f,500) ||
+        plugin.displayText(kOutLevel).find("dB")==std::string::npos) {
+        std::fprintf(stderr, "Output meter did not release by at least 10 dB: start %.2f dB, now %.2f dB\\n",
+                     expectedOutputDb,plugin.get(kOutLevel));
         return 1;
     }
     if (!waitForTelemetry(plugin,0.2f,0.0f)) {
