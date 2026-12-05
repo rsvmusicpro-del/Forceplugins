@@ -989,7 +989,7 @@ int main()
     plugin.set(kGateAttack,1.0f); plugin.set(kGateRelease,5.0f); plugin.set(kGateHold,0.0f);
     render(plugin,0.01f,400,phase);
     if(!waitForGateTelemetry(plugin,62.0f,58.0f) || plugin.displayText(kGateGR).find("dB")==std::string::npos) {
-        std::fprintf(stderr,"closed Gate GR was not published: %.2f dB\n",plugin.get(kGateGR)); return 1;
+        std::fprintf(stderr,"closed Gate GR was not published: %.2f dB (threshold %.2f range %.2f idx %d)\n",plugin.get(kGateGR),plugin.get(kGateThresh),plugin.get(kGateRange),kGateGR); return 1;
     }
     render(plugin,0.8f,400,phase);
     if(!waitForGateTelemetry(plugin,0.2f,0.0f)) {
