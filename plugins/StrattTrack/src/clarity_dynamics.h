@@ -51,6 +51,7 @@ public:
     }
 
     void reset() {
+        active_=false;
         left_.reset(); right_.reset(); resetEnvelope();
     }
 
@@ -65,7 +66,13 @@ public:
         // A fully bypassed adaptive stage must not keep running its detector.
         // Clear its histories so re-engagement starts from the current programme,
         // rather than inheriting a stale envelope accumulated while bypassed.
-        if(amount<=1.0e-6f) { reset(); return; }
+        if(amount<=1.0e-6f) {
+            // Clear detector and filter memory once when leaving the active path.
+            // Repeating the same reset on every bypassed sample only adds stores.
+            if(active_) reset();
+            return;
+        }
+        active_=true;
         const double bandL=left_.process(static_cast<double>(left));
         const double bandR=right_.process(static_cast<double>(right));
         const double detector=std::max(std::fabs(bandL),std::fabs(bandR));
@@ -96,6 +103,7 @@ private:
     void resetEnvelope() { envelope_=0.0; }
     Bandpass left_,right_;
     double attack_=0.0,release_=0.0,envelope_=0.0;
+    bool active_=false;
 };
 
 }} // namespace stratt::dsp
