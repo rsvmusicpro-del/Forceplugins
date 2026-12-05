@@ -866,7 +866,12 @@ public:
                 s.ptLowAttenState+=ptLowAttenAlpha*(x-s.ptLowAttenState); x+=(ptLowAttenGain-1.0f)*s.ptLowAttenState;
                 x=s.ptLfInteraction.run(x); x=s.ptHighBoost.run(x);
                 s.ptHighAttenState+=ptHighAttenAlpha*(x-s.ptHighAttenState); x=s.ptHighAttenState+ptHighAttenGain*(x-s.ptHighAttenState);
-                for(int band=0;band<16;++band) x=s.graphic[band].run(x);
+                for(int band=0;band<16;++band) {
+                    // A zero-dB or Nyquist-unavailable band is an exact identity;
+                    // skip its biquad entirely instead of paying 16 bypass checks
+                    // per channel/sample in the common neutral-EQ configuration.
+                    if(graphicEqGains[band]!=0.0f) x=s.graphic[band].run(x);
+                }
                 *samples[ch]=x;
             }
             // One linked-stereo dynamics detector/gain computer: both channels
