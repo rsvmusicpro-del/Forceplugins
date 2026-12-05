@@ -43,7 +43,7 @@ enum P {
     kPtHighBoost, kPtBandwidth, kPtHighAttenFreq, kPtHighAtten, kConsoleFader, kInvertLR,
     kCsHpEnable, kCsHpFreq, kCsHpOrder, kCsLpEnable, kCsLpFreq, kCsLpOrder,
     kGraphicEq01, kGraphicEq02, kGraphicEq03, kGraphicEq04, kGraphicEq05, kGraphicEq06, kGraphicEq07, kGraphicEq08,
-    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kOutLevel, kCount
+    kGraphicEq09, kGraphicEq10, kGraphicEq11, kGraphicEq12, kGraphicEq13, kGraphicEq14, kGraphicEq15, kGraphicEq16, kCompGR, kToneWarmth, kToneClarity, kGateHold, kVelvetColor, kSamplerTaste, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kOutLevel, kGateGR, kDriveBypass, kWarmthBypass, kClarityBypass, kCircuitBypass, kSamplerBypass, kTapeBypass, kValveBypass, kVelvetBypass, kColourBypass, kCount
 };
 static const float kGraphicEqFrequencies[16] = {250.0f,315.0f,400.0f,500.0f,630.0f,800.0f,1000.0f,1250.0f,1600.0f,2000.0f,2500.0f,3150.0f,4000.0f,5000.0f,6300.0f,8000.0f};
 // Preserve the existing per-band fractional-octave width profile; centre changes do not retune Q.
@@ -556,6 +556,17 @@ public:
         outLevel.automatable = false;
         outLevel.transient = true;
         addParam(outLevel);
+        mpc::Param gateGr = mpc::floatParam("gate_gr", "Gate GR", 0.0f, 80.0f, 0.0f, "dB", 1);
+        gateGr.automatable = false; gateGr.transient = true; addParam(gateGr);
+        addParam(mpc::boolParam("drive_bypass", "Drive Bypass", false));
+        addParam(mpc::boolParam("warmth_bypass", "Warmth Bypass", false));
+        addParam(mpc::boolParam("clarity_bypass", "Clarity Bypass", false));
+        addParam(mpc::boolParam("circuit_bypass", "Circuit Bypass", false));
+        addParam(mpc::boolParam("sampler_bypass", "Sampler Bypass", false));
+        addParam(mpc::boolParam("tape_bypass", "Tape Bypass", false));
+        addParam(mpc::boolParam("valve_bypass", "Valve Bypass", false));
+        addParam(mpc::boolParam("velvet_bypass", "Velvet Bypass", false));
+        addParam(mpc::boolParam("colour_bypass", "Colour Bypass", false));
         addProgram("Clean", {
             0, 0, 0, 0, -100, 100,
             20, 22000, -80, 60, 1, 120,
@@ -567,7 +578,8 @@ public:
             0, 0, 0, 0, 0, 0,
             0, 0, 0, 0, 0, 0.0f,
             0, 0, 100, 0, 0, 0,
-            0, 0, 0, -120.0f
+            0, 0, 0, -120.0f,
+            0.0f, 0, 0, 0, 0, 0, 0, 0, 0, 0
         });
         // Lookup data is immutable and built before the host can start process().
         buildCompressorTables();
@@ -581,6 +593,8 @@ public:
             const float level=finiteClamp(plainValue,-120.0f,24.0f,-120.0f);
             if(level<=-120.0f) std::snprintf(buffer,sizeof(buffer),"-inf dB");
             else std::snprintf(buffer,sizeof(buffer),"%.1f dB",level);
+        } else if(index==kGateGR) {
+            std::snprintf(buffer,sizeof(buffer),"%.1f dB",finiteClamp(plainValue,0.0f,80.0f,0.0f));
         } else return false;
         out=buffer;
         return true;
@@ -646,6 +660,11 @@ public:
         toneWarmth_.snap(finiteClamp(get(kToneWarmth),0,100,0)*0.01f);
         toneClarity_.snap(finiteClamp(get(kToneClarity),0,100,0)*0.01f);
         velvetColor_.snap(finiteClamp(get(kVelvetColor),0,100,0)*0.01f);
+        driveEnable_.snap(getBool(kDriveBypass)?0.0f:1.0f); warmthEnable_.snap(getBool(kWarmthBypass)?0.0f:1.0f);
+        clarityEnable_.snap(getBool(kClarityBypass)?0.0f:1.0f); circuitEnable_.snap(getBool(kCircuitBypass)?0.0f:1.0f);
+        samplerEnable_.snap(getBool(kSamplerBypass)?0.0f:1.0f); tapeEnable_.snap(getBool(kTapeBypass)?0.0f:1.0f);
+        valveEnable_.snap(getBool(kValveBypass)?0.0f:1.0f); velvetEnable_.snap(getBool(kVelvetBypass)?0.0f:1.0f);
+        colourEnable_.snap(getBool(kColourBypass)?0.0f:1.0f);
         samplerTaste_.snap(finiteClamp(get(kSamplerTaste),0,100,0)*0.01f);
         samplerModel_.snap(finiteClamp(static_cast<float>(getInt(kSamplerModel)),0,3,0));
         tape_.snap(finiteClamp(get(kTape),0,100,0)*0.01f);
@@ -690,6 +709,11 @@ public:
         const float cmix=finiteClamp(get(kCircuitMix)*0.01f,0,1,0);
         const float samplerTasteTarget=finiteClamp(get(kSamplerTaste),0,100,0)*0.01f;
         const float tapeTarget=finiteClamp(get(kTape),0,100,0)*0.01f;
+        const float driveEnableTarget=getBool(kDriveBypass)?0.0f:1.0f, warmthEnableTarget=getBool(kWarmthBypass)?0.0f:1.0f;
+        const float clarityEnableTarget=getBool(kClarityBypass)?0.0f:1.0f, circuitEnableTarget=getBool(kCircuitBypass)?0.0f:1.0f;
+        const float samplerEnableTarget=getBool(kSamplerBypass)?0.0f:1.0f, tapeEnableTarget=getBool(kTapeBypass)?0.0f:1.0f;
+        const float valveEnableTarget=getBool(kValveBypass)?0.0f:1.0f, velvetEnableTarget=getBool(kVelvetBypass)?0.0f:1.0f;
+        const float colourEnableTarget=getBool(kColourBypass)?0.0f:1.0f;
         const bool phaseTargetL=getBool(kPhaseL), phaseTargetR=getBool(kPhaseR);
         const float hpTarget=finiteClamp(get(kHpFreq),20,1000,20);
         const float lpTarget=finiteClamp(get(kLpFreq),1000,22000,22000);
@@ -719,7 +743,16 @@ public:
             const float ratio=compRatio_.next(finiteClamp(get(kCompRatio),1,20,2),filterSmooth);
             const float compDetectorMode=compDetectorMode_.next(finiteClamp(static_cast<float>(getInt(kCompDetector)),0,1,0),filterSmooth);
             const float makeup=db(compMakeupDb_.next(finiteClamp(get(kCompMakeup),0,24,0),filterSmooth));
-            const float drive=drive_.next(finiteClamp(get(kDrive)*0.01f,0,1,0),filterSmooth);
+            const float colourEnable=colourEnable_.next(colourEnableTarget,filterSmooth);
+            const float driveEnable=driveEnable_.next(driveEnableTarget,filterSmooth)*colourEnable;
+            const float warmthEnable=warmthEnable_.next(warmthEnableTarget,filterSmooth)*colourEnable;
+            const float clarityEnable=clarityEnable_.next(clarityEnableTarget,filterSmooth)*colourEnable;
+            const float circuitEnable=circuitEnable_.next(circuitEnableTarget,filterSmooth)*colourEnable;
+            const float samplerEnable=samplerEnable_.next(samplerEnableTarget,filterSmooth)*colourEnable;
+            const float tapeEnable=tapeEnable_.next(tapeEnableTarget,filterSmooth)*colourEnable;
+            const float valveEnable=valveEnable_.next(valveEnableTarget,filterSmooth)*colourEnable;
+            const float velvetEnable=velvetEnable_.next(velvetEnableTarget,filterSmooth)*colourEnable;
+            const float drive=drive_.next(finiteClamp(get(kDrive)*0.01f,0,1,0),filterSmooth)*driveEnable;
             const float driveModel=driveModel_.next(finiteClamp(static_cast<float>(getInt(kDriveModel)),0,5,0),filterSmooth);
             const float driveBassProtect=driveBassProtect_.next(finiteClamp(get(kDriveBassProtect)*0.01f,0,1,0),filterSmooth);
             const float midDriveWeight=finiteClamp(1.0f-std::fabs(driveModel-3.0f),0.0f,1.0f,0.0f);
@@ -758,9 +791,9 @@ public:
             float graphicEqQValues[16];
             // Warmth adds restrained low-body and softens the top; Clarity trims
             // low-mid masking while adding a broad presence lift. Both are neutral at 0.
-            const float warmth=toneWarmth_.next(finiteClamp(get(kToneWarmth),0,100,0)*0.01f,filterSmooth);
-            const float clarity=toneClarity_.next(finiteClamp(get(kToneClarity),0,100,0)*0.01f,filterSmooth);
-            const float velvetColor=velvetColor_.next(finiteClamp(get(kVelvetColor),0,100,0)*0.01f,filterSmooth);
+            const float warmth=toneWarmth_.next(finiteClamp(get(kToneWarmth),0,100,0)*0.01f,filterSmooth)*warmthEnable;
+            const float clarity=toneClarity_.next(finiteClamp(get(kToneClarity),0,100,0)*0.01f,filterSmooth)*clarityEnable;
+            const float velvetColor=velvetColor_.next(finiteClamp(get(kVelvetColor),0,100,0)*0.01f,filterSmooth)*velvetEnable;
             // Tone coloration coefficients depend only on the smoothed controls and
             // sample rate. Rebuild them only when a control actually moves; keep the
             // per-channel filter memories untouched between coefficient updates.
@@ -824,7 +857,7 @@ public:
             const float csLpMix=csLpEnable_.next(csLpEnabledTarget?1.0f:0.0f,sampleSmooth);
             const float csHpOrderMix=csHpOrderFade_.next(1.0f,sampleSmooth);
             const float csLpOrderMix=csLpOrderFade_.next(1.0f,sampleSmooth);
-            const float mix=circuitMix_.next(cmix,sampleSmooth);
+            const float mix=circuitMix_.next(cmix,sampleSmooth)*circuitEnable;
             const float consoleFader=consoleFader_.next(consoleTarget,consoleSmoothing);
             const float l=(ctx.inputs&&ctx.numInputs>0&&ctx.inputs[0])?ctx.inputs[0][i]:0.0f;
             const float r=(ctx.numInputs<2 || ctx.inputs==nullptr || ctx.inputs[1]==nullptr)?l:ctx.inputs[1][i];
@@ -970,15 +1003,17 @@ public:
             // Adaptive Clarity is stereo-linked: the louder 3.2 kHz band controls
             // equal attenuation in both channels, preventing channel-balance movement.
             clarityDynamics_.process(*samples[0],*samples[1],clarity);
-            const float samplerTaste=samplerTaste_.next(samplerTasteTarget,sampleSmooth);
-            const float tapeAmount=tape_.next(tapeTarget,sampleSmooth);
+            const float samplerTaste=samplerTaste_.next(samplerTasteTarget,sampleSmooth)*samplerEnable;
+            const float tapeAmount=tape_.next(tapeTarget,sampleSmooth)*tapeEnable;
             for(int ch=0;ch<2;++ch) {
                 *samples[ch]=ch_[ch].samplerTaste.process(*samples[ch],samplerTaste,samplerModel);
                 *samples[ch]=ch_[ch].tape.process(*samples[ch],tapeAmount);
                 // The permanent low-level ADAA Valve follows Sampler Taste. Its transfer
                 // remains unchanged; this insertion only adds the optional
                 // converter-style colour immediately ahead of that stage.
-                *samples[ch]=ch_[ch].tubeStage(*samples[ch],valveDcCoef_,tubeHfAlpha_);
+                const float valveDry=*samples[ch];
+                const float valveWet=ch_[ch].tubeStage(valveDry,valveDcCoef_,tubeHfAlpha_);
+                *samples[ch]=stratt::dsp::linearBlend(valveDry,valveWet,valveEnable);
                 *samples[ch]=ch_[ch].velvetStage(*samples[ch],velvetColor,velvetHfAlpha_,valveDcCoef_);
             }
             // Rebuild L/R from the processed audio channels before output balance.
@@ -1014,6 +1049,7 @@ public:
             // Publish linear compressor gain only; all logarithms and host/UI
             // notifications run on the 30 Hz worker, never on the audio thread.
             compGainOut_.store(compGain_,std::memory_order_relaxed);
+            gateGainOut_.store(gateGain_,std::memory_order_relaxed);
         }
     }
 private:
@@ -1054,6 +1090,12 @@ private:
     }
     // Dedicated Peak display path: consume only the read-only peak snapshot,
     // convert to dB off the audio thread, and notify only when the display changes.
+    void publishGateGainReductionMeter(std::unique_lock<std::mutex>& lock,int& lastTenths) {
+        const float gain=finiteClamp(gateGainOut_.load(std::memory_order_relaxed),1.0e-4f,1.0f,1.0f);
+        const int tenths=mpc::clamp(static_cast<int>(std::lround(-200.0f*std::log10(gain))),0,800);
+        if(tenths==lastTenths) return; lastTenths=tenths; lock.unlock();
+        set(kGateGR,static_cast<float>(tenths)*0.1f); notifyHostParameterChanged(kGateGR); lock.lock();
+    }
     void publishPeakMeter(std::unique_lock<std::mutex>& lock,int& lastTenths) {
         const float peak=finiteClamp(outputPeakOut_.load(std::memory_order_relaxed),0.0f,16.0f,0.0f);
         const float level=peak<=1.0e-6f?-120.0f:
@@ -1069,6 +1111,7 @@ private:
     void meterLoop() {
         int lastTenths=-1;
         int lastPeakTenths=-1201;
+        int lastGateTenths=-1;
         std::unique_lock<std::mutex> lock(meterMutex_);
         while(!stopMeter_.load(std::memory_order_acquire)) {
             meterWake_.wait_for(lock,std::chrono::milliseconds(33),[this] {
@@ -1076,12 +1119,13 @@ private:
             });
             if(stopMeter_.load(std::memory_order_acquire)) break;
             publishGainReductionMeter(lock,lastTenths);
+            publishGateGainReductionMeter(lock,lastGateTenths);
             publishPeakMeter(lock,lastPeakTenths);
         }
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1962;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1963;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2;
         // Sampler Taste's 63-tap decimator + interpolator contributes 31+31
         // samples. Its dry path is latency-aligned even at 0% colour.
@@ -1122,6 +1166,7 @@ private:
     }
     Channel ch_[2]; float sr_=44100;
     std::atomic<float> compGainOut_{1.0f};
+    std::atomic<float> gateGainOut_{1.0f};
     std::atomic<float> outputPeakOut_{0.0f};
     float outputPeakHold_=0.0f; // Audio-thread-only state; never read by the UI worker.
     std::atomic<bool> stopMeter_{false};
@@ -1138,6 +1183,7 @@ private:
     bool phaseFallback_[2]={false,false};
     Smooth invertLR_;
     Smooth toneWarmth_,toneClarity_,velvetColor_,samplerTaste_,tape_;
+    Smooth driveEnable_,warmthEnable_,clarityEnable_,circuitEnable_,samplerEnable_,tapeEnable_,valveEnable_,velvetEnable_,colourEnable_;
     stratt::dsp::ClarityDynamics clarityDynamics_;
     float toneWarmthCached_=0.0f,toneClarityCached_=0.0f;
     bool toneCoefficientsValid_=false;
