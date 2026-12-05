@@ -646,7 +646,7 @@ public:
         clarityDynamics_.prepare(sr_);
         hpFreq_.snap(finiteClamp(get(kHpFreq),20,1000,20));
         lpFreq_.snap(finiteClamp(get(kLpFreq),1000,22000,22000));
-        for(int i=0;i<16;++i) graphicEqGain_[i].snap(finiteClamp(get(kGraphicEq01+i),-12.0f,12.0f,0.0f));
+        for(int i=0;i<16;++i) { graphicEqGain_[i].snap(finiteClamp(get(kGraphicEq01+i),-12.0f,12.0f,0.0f)); graphicEqAppliedValid_[i]=false; }
         csHpEnable_.snap(getBool(kCsHpEnable)?1.0f:0.0f);
         csHpFreq_.snap(finiteClamp(get(kCsHpFreq),20,11000,20));
         csLpEnable_.snap(getBool(kCsLpEnable)?1.0f:0.0f);
@@ -789,6 +789,18 @@ public:
                     const float bandwidth=graphicEqBandwidth(graphicEqGains[band],band,sr_,bandFrequency);
                     graphicEqQValues[band]=graphicEqQ(sr_,bandFrequency,bandwidth);
                 }
+                // Graphic-EQ centres and sample rate are fixed between prepare()
+                // calls. Redesign a band's two biquads only when its smoothed gain
+                // changes; steady-state playback avoids 32 redundant pow/trig designs
+                // per 64-frame control quantum without changing filter memory.
+                if(!graphicEqAppliedValid_[band] ||
+                   graphicEqAppliedGain_[band]!=graphicEqGains[band]) {
+                    for(int c=0;c<2;++c)
+                        ch_[c].graphic[band].bell(sr_,nominalFrequency,
+                            graphicEqQValues[band],graphicEqGains[band]);
+                    graphicEqAppliedGain_[band]=graphicEqGains[band];
+                    graphicEqAppliedValid_[band]=true;
+                }
             }
             const float hp=smoothLog(hpFreq_.v,hpTarget,filterSmooth); hpFreq_.snap(hp);
             const float lp=smoothLog(lpFreq_.v,lpTarget,filterSmooth); lpFreq_.snap(lp);
@@ -796,7 +808,6 @@ public:
             const float csLp=smoothLog(csLpFreq_.v,csLpTarget,filterSmooth); csLpFreq_.snap(csLp);
             for(int c=0;c<2;++c) {
                 ch_[c].hp.setCutoff(sr_,hp); ch_[c].lp.setCutoff(sr_,lp);
-                for(int band=0;band<16;++band) ch_[c].graphic[band].bell(sr_,kGraphicEqFrequencies[band],graphicEqQValues[band],graphicEqGains[band]);
                 if(csHpOrderChanged) ch_[c].csHpOld=ch_[c].csHp;
                 if(csLpOrderChanged) ch_[c].csLpOld=ch_[c].csLp;
                 ch_[c].csHp.set(sr_,csHp,csHpAppliedOrder); ch_[c].csLp.set(sr_,csLp,csLpAppliedOrder);
@@ -1138,6 +1149,8 @@ private:
     bool toneCoefficientsValid_=false;
     Smooth hpFreq_,lpFreq_;
     Smooth graphicEqGain_[16];
+    float graphicEqAppliedGain_[16]{};
+    bool graphicEqAppliedValid_[16]{};
     Smooth ptLowFreq_,ptLowBoost_,ptLowAtten_,ptHighFreq_,ptHighBoost_,ptBandwidth_,ptHighAttenFreq_,ptHighAtten_;
     // Linked dynamics state is separate from per-channel filter/colour state.
     float detector_=0.0f, compRmsDetector_=0.0f, compRmsEnvelope_=0.0f, gateDetector_=0.0f, gateGain_=1.0f, compGain_=1.0f;
