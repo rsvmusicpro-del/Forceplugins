@@ -51,7 +51,8 @@ for i in range(1000):
 
 checked = 0
 for branch, plugin, ui_name, param_count, ver in [
-    ("feature/stratttrack", "StrattTrack", "Input", 64, "1.9.61"),
+    # Keep the integration-branch contract aligned with the 1.9.62 telemetry build.
+    ("feature/stratttrack", "StrattTrack", "Input", 64, "1.9.62"),
     ("feature/strattpultek", "StrattPultek", "CONSOLE", 17, "1.9.9"),
 ]:
     project=root/"plugins"/plugin
@@ -72,7 +73,7 @@ for branch, plugin, ui_name, param_count, ver in [
     assert "dsp/airwindows_console7.h" in source
     assert "Console7" in manifest["description"]
 stratt_source = (root / "plugins/StrattTrack/src/StrattTrack.cpp").read_text()
-assert "x.version=1961;" in stratt_source
+assert "x.version=1962;" in stratt_source
 assert "ptLfF*10.0f" in stratt_source  # Pultec LF interaction contour follows the measured decade-above centre.
 
 assert checked == 1

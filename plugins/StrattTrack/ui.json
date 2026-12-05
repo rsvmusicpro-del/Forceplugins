@@ -374,7 +374,7 @@
       "name": "Output",
       "controls": [
         {
-          "param": "Out Level",
+          "param": "Peak",
           "widget": "readout"
         },
         {
