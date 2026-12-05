@@ -373,7 +373,10 @@
     {
       "name": "Output",
       "controls": [
-        "empty",
+        {
+          "param": "Out Level",
+          "widget": "readout"
+        },
         {
           "param": "Out Pan",
           "widget": "knob",
