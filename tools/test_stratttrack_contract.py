@@ -20,12 +20,12 @@ expected_controls = {
     "Graphic EQ": ["250 Hz", "315 Hz", "400 Hz", "500 Hz", "630 Hz", "800 Hz", "1 kHz", "1.25 kHz", "1.6 kHz", "2 kHz", "2.5 kHz", "3.15 kHz", "4 kHz", "5 kHz", "6.3 kHz", "8 kHz"],
     "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp Detector", "Comp GR", "Comp Makeup"],
     "Colour": ["Drive", "Drive Model", "Drive Bass", "Warmth", "Clarity", "Circuit Mix", "Sampler Taste", "Sampler Model", "Tape", "Velvet"],
-    "Output": ["Peak", "Out Pan", "Output"],
+    "Output": ["Out Pan", "Output"],
 }
 assert [p["name"] for p in ui["pages"]] == expected_pages
 assert ui["qlinkGroups"] == "rows"
 row_counts = {"Input": [4, 3, 0, 0], "Filters": [4, 4, 0, 0], "Pultec EQ": [4, 4, 0, 0],
-              "Graphic EQ": [4, 4, 4, 4], "Dynamics": [4, 1, 4, 3], "Colour": [4, 4, 2, 0], "Output": [3, 0, 0, 0]}
+              "Graphic EQ": [4, 4, 4, 4], "Dynamics": [4, 1, 4, 3], "Colour": [4, 4, 2, 0], "Output": [2, 0, 0, 0]}
 for page in ui["pages"]:
     assert len(page["controls"]) == 16, (page["name"], len(page["controls"]))
     visible = [c["param"] for c in page["controls"] if isinstance(c, dict) and "param" in c]
@@ -44,7 +44,6 @@ for page in ui["pages"]:
 
 ids = re.findall(r'addParam\(mpc::(?:floatParam|boolParam|logParam|choiceParam)\("([^"]+)"', src)
 ids.insert(52, "comp_gr")  # transient host telemetry is declared separately.
-ids.append("out_level")  # appended read-only output telemetry preserves existing parameter indices.
 expected_ids = [
     "output", "preamp", "phase_l", "phase_r", "pan_l", "pan_r", "hp_freq", "lp_freq",
     "gate_thresh", "gate_range", "gate_attack", "gate_release", "comp_thresh", "comp_ratio",
@@ -55,10 +54,10 @@ expected_ids = [
     "eq_80", "eq_125", "eq_200", "eq_315", "eq_500", "eq_800", "eq_1250", "eq_2000",
     "eq_3150", "eq_5000", "eq_8000", "eq_12500", "eq_20000", "comp_gr", "tone_warmth",
     "tone_clarity", "gate_hold", "velvet_color", "sampler_taste", "tape", "drive_model",
-    "drive_bass_protect", "sampler_model", "comp_detector", "out_level",
+    "drive_bass_protect", "sampler_model", "comp_detector",
 ]
 assert ids == expected_ids, (len(ids), ids)
-assert len(ids) == 64
+assert len(ids) == 63
 assert "addParam(mpc::boolParam(\"invert_lr\",\"Invert L-R\",false))" in src
 assert "invertLR_.next(getBool(kInvertLR)?1.0f:0.0f,filterSmooth)" in src
 assert "stratt::dsp::decodeMidSide(swapMid,swapSide,invertL,invertR);" in src
@@ -77,7 +76,6 @@ assert "s.ptLowBoostState=stratt::dsp::flushDenormal(" in src
 assert "s.ptLowAttenState=stratt::dsp::flushDenormal(" in src
 assert "s.ptHighAttenState=stratt::dsp::flushDenormal(" in src
 assert "detector_=stratt::dsp::flushDenormal(" in src
-assert "outputPeakHold_=stratt::dsp::flushDenormal(" in src
 
 # Stateful colour modules clear their wet memories only on the active-to-bypass
 # transition, avoiding repeated per-sample resets while preserving clean bypass.
@@ -90,13 +88,9 @@ assert "if(active_) reset();" in clarity and "bool active_=false;" in clarity
 assert "if (!p.automatable[(size_t)i]) { ++skipped; continue; }" in host_sim
 assert "bool  transient = false;" in framework
 assert "compGr.transient = true;" in src
-assert "outLevel.automatable = false;" in src and "outLevel.transient = true;" in src
-assert "outputPeakOut_.store(outputPeakHold_,std::memory_order_relaxed);" in src
 process_start = src.index("void process(")
 process_end = src.index("\nprivate:", process_start)
 assert "publishPeakMeter(" not in src[process_start:process_end]
-assert "notifyHostParameterChanged(kOutLevel);" in src
-assert "outputBlockPeak=std::fmax(outputBlockPeak,std::fabs(outputL));" in src
 reset_start = src.index("void reset() override")
 reset_end = src.index("\n    void process(", reset_start)
 assert "clarityDynamics_.reset();" in src[reset_start:reset_end]
@@ -120,4 +114,7 @@ assert [(x["parameter"], x["label"]) for x in manifest["shiftKnobs"]] == [(1, "P
 programs = re.findall(r'addProgram\("([^"]+)",\s*\{([^}]*)\}\)', src)
 assert [name for name, _ in programs] == ["Clean"]
 assert all(len(values.split(",")) == len(ids) for _, values in programs)
-print("StrattTrack seven-page UI, 64-parameter ABI, Input inversion, DSP bypass and MPC Sample Q-Link contract OK")
+assert "Peak" not in expected_controls["Output"]
+assert "kOutLevel" not in src and "outputPeak" not in src and "publishPeakMeter" not in src
+assert "Comp GR" in expected_controls["Dynamics"]
+print("StrattTrack seven-page UI, 63-parameter contract, Input inversion, DSP bypass and MPC Sample Q-Link contract OK")

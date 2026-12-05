@@ -4,12 +4,25 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include "dsp_numerics.h"
 
 namespace stratt { namespace dsp {
 
 class SamplerTaste {
 public:
+    // Symmetric round-to-nearest (ties away from zero) for signed PCM codes.
+    // floor(x + 0.5) biases negative half-way values toward zero and can add
+    // a small DC component to otherwise symmetric material.
+    static int roundToNearest(double value) {
+        if (!std::isfinite(value)) return 0;
+        const double lo=static_cast<double>(std::numeric_limits<int>::min());
+        const double hi=static_cast<double>(std::numeric_limits<int>::max());
+        if (value<=lo) return std::numeric_limits<int>::min();
+        if (value>=hi) return std::numeric_limits<int>::max();
+        return static_cast<int>(std::round(value));
+    }
+
     void prepare(float sampleRate) {
         const double sr=(std::isfinite(sampleRate)&&sampleRate>=8000.0f)?sampleRate:44100.0;
         ratio_ = sr >= 128000.0 ? 8 : (sr > 64000.0 ? 4 : 2);
@@ -65,7 +78,7 @@ public:
                 if (index<0) index+=kTaps;
                 decimated+=inputHistory_[index]*decimator_[i];
             }
-            const int pcm=static_cast<int>(std::floor(decimated*32767.0f+0.5f));
+            const int pcm=roundToNearest(static_cast<double>(decimated)*32767.0);
             const int16_t decoded=decodeIma(encodeIma(clamp16(pcm)));
             pushLowRate(static_cast<float>(decoded)*(1.0f/32768.0f));
         }
@@ -82,7 +95,7 @@ public:
         // 0 retains the original 12->8 bit control law for preset compatibility.
         const float scale=quantizerScale_[modelLo][intensity]+
             (quantizerScale_[modelHi][intensity]-quantizerScale_[modelLo][intensity])*modelMix;
-        const float pcm=std::floor(reconstructed*scale+0.5f)/scale;
+        const float pcm=static_cast<float>(roundToNearest(static_cast<double>(reconstructed)*scale))/scale;
         const SvfCoefficients& c0=svf_[modelLo][intensity];
         const SvfCoefficients& c1=svf_[modelHi][intensity];
         const float a1=c0.a1+(c1.a1-c0.a1)*modelMix;

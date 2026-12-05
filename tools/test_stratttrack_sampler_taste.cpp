@@ -4,6 +4,23 @@
 #include "sampler_taste.h"
 
 int main() {
+    // Signed PCM quantization must be odd-symmetric, including exact half steps.
+    // This guards against a DC bias from floor(x + 0.5) on negative samples.
+    using stratt::dsp::SamplerTaste;
+    if (SamplerTaste::roundToNearest(0.5) != 1 ||
+        SamplerTaste::roundToNearest(-0.5) != -1 ||
+        SamplerTaste::roundToNearest(1.49) != 1 ||
+        SamplerTaste::roundToNearest(-1.49) != -1 ||
+        SamplerTaste::roundToNearest(2.5) != 3 ||
+        SamplerTaste::roundToNearest(-2.5) != -3 ||
+        SamplerTaste::roundToNearest(std::numeric_limits<double>::infinity()) != 0)
+        return 21;
+    for (int code=-32767; code<=32767; ++code) {
+        if (SamplerTaste::roundToNearest(static_cast<double>(code)+0.5) !=
+            -SamplerTaste::roundToNearest(-static_cast<double>(code)-0.5))
+            return 22;
+    }
+
     const double pi=3.14159265358979323846;
     const int count=96000;
     double input[count],wet[count];

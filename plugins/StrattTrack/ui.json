@@ -374,10 +374,6 @@
       "name": "Output",
       "controls": [
         {
-          "param": "Peak",
-          "widget": "readout"
-        },
-        {
           "param": "Out Pan",
           "widget": "knob",
           "polarity": "bipolar"
@@ -386,6 +382,7 @@
           "param": "Output",
           "widget": "knob"
         },
+        "empty",
         "empty",
         "empty",
         "empty",
