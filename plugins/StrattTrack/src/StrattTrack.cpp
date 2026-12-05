@@ -1004,8 +1004,8 @@ public:
             outputBlockPeak=std::fmax(outputBlockPeak,std::fabs(outputL));
             if(ctx.numOutputs>1) outputBlockPeak=std::fmax(outputBlockPeak,std::fabs(outputR));
             }
-            // A short 500 ms linear peak release keeps transients visible between
-            // UI refreshes; the telemetry calculation does not alter audio.
+            // A short 500 ms exponential peak release keeps transients visible
+            // between UI refreshes; the telemetry calculation does not alter audio.
             const float peakRelease=mpc::clamp(1.0f-static_cast<float>(blockFrames)/(0.5f*std::fmax(sr_,1.0f)),0.0f,1.0f);
             outputPeakHold_=std::fmax(outputBlockPeak,outputPeakHold_*peakRelease);
             outputPeakOut_.store(outputPeakHold_,std::memory_order_relaxed);
