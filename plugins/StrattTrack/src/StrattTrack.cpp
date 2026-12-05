@@ -552,7 +552,7 @@ public:
         // Peak remains the compatibility default; RMS is a selectable power-domain detector.
         addParam(mpc::choiceParam("comp_detector","Comp Detector",{"Peak","RMS"},0));
         // Appended read-only telemetry preserves every existing parameter index and preset mapping.
-        mpc::Param outLevel = mpc::floatParam("out_level", "Out Level", -120.0f, 24.0f, -120.0f, "dB", 1);
+        mpc::Param outLevel = mpc::floatParam("out_level", "Peak", -120.0f, 24.0f, -120.0f, "dB", 1);
         outLevel.automatable = false;
         outLevel.transient = true;
         addParam(outLevel);
@@ -1004,7 +1004,7 @@ public:
             outputBlockPeak=std::fmax(outputBlockPeak,std::fabs(outputL));
             if(ctx.numOutputs>1) outputBlockPeak=std::fmax(outputBlockPeak,std::fabs(outputR));
             }
-            // A short 500 ms exponential peak release keeps transients visible
+            // A short 500 ms peak-release approximation keeps transients visible
             // between UI refreshes; the telemetry calculation does not alter audio.
             const float peakRelease=mpc::clamp(1.0f-static_cast<float>(blockFrames)/(0.5f*std::fmax(sr_,1.0f)),0.0f,1.0f);
             outputPeakHold_=std::fmax(outputBlockPeak,outputPeakHold_*peakRelease);
@@ -1039,41 +1039,49 @@ private:
             stopMeter_.store(true,std::memory_order_release);
         }
     }
+    // Dynamics and output peak have independent publication paths but share
+    // this single low-priority worker: no extra thread or audio-thread callback.
+    void publishGainReductionMeter(std::unique_lock<std::mutex>& lock,int& lastTenths) {
+        const float gain=finiteClamp(compGainOut_.load(std::memory_order_relaxed),1.0e-7f,1.0f,1.0f);
+        const float reading=finiteClamp(-20.0f*std::log10(gain),0.0f,kCompGainDbMax,0.0f);
+        const int tenths=mpc::clamp(static_cast<int>(std::lround(reading*10.0f)),0,1320);
+        if(tenths==lastTenths) return;
+        lastTenths=tenths;
+        lock.unlock();
+        set(kCompGR,static_cast<float>(tenths)*0.1f);
+        notifyHostParameterChanged(kCompGR);
+        lock.lock();
+    }
+    // Dedicated Peak display path: consume only the read-only peak snapshot,
+    // convert to dB off the audio thread, and notify only when the display changes.
+    void publishPeakMeter(std::unique_lock<std::mutex>& lock,int& lastTenths) {
+        const float peak=finiteClamp(outputPeakOut_.load(std::memory_order_relaxed),0.0f,16.0f,0.0f);
+        const float level=peak<=1.0e-6f?-120.0f:
+            finiteClamp(20.0f*std::log10(peak),-120.0f,24.0f,-120.0f);
+        const int tenths=mpc::clamp(static_cast<int>(std::lround(level*10.0f)),-1200,240);
+        if(tenths==lastTenths) return;
+        lastTenths=tenths;
+        lock.unlock();
+        set(kOutLevel,static_cast<float>(tenths)*0.1f);
+        notifyHostParameterChanged(kOutLevel);
+        lock.lock();
+    }
     void meterLoop() {
         int lastTenths=-1;
-        int lastOutputTenths=-1201;
+        int lastPeakTenths=-1201;
         std::unique_lock<std::mutex> lock(meterMutex_);
         while(!stopMeter_.load(std::memory_order_acquire)) {
             meterWake_.wait_for(lock,std::chrono::milliseconds(33),[this] {
                 return stopMeter_.load(std::memory_order_acquire);
             });
             if(stopMeter_.load(std::memory_order_acquire)) break;
-            const float gain=finiteClamp(compGainOut_.load(std::memory_order_relaxed),1.0e-7f,1.0f,1.0f);
-            const float reading=finiteClamp(-20.0f*std::log10(gain),0.0f,kCompGainDbMax,0.0f);
-            const int tenths=mpc::clamp(static_cast<int>(std::lround(reading*10.0f)),0,1320);
-            if(tenths!=lastTenths) {
-                lastTenths=tenths;
-                lock.unlock();
-                set(kCompGR,static_cast<float>(tenths)*0.1f);
-                notifyHostParameterChanged(kCompGR);
-                lock.lock();
-            }
-            const float peak=finiteClamp(outputPeakOut_.load(std::memory_order_relaxed),0.0f,16.0f,0.0f);
-            const float level=peak<=1.0e-6f?-120.0f:
-                finiteClamp(20.0f*std::log10(peak),-120.0f,24.0f,-120.0f);
-            const int outputTenths=mpc::clamp(static_cast<int>(std::lround(level*10.0f)),-1200,240);
-            if(outputTenths!=lastOutputTenths) {
-                lastOutputTenths=outputTenths;
-                lock.unlock();
-                set(kOutLevel,static_cast<float>(outputTenths)*0.1f);
-                notifyHostParameterChanged(kOutLevel);
-                lock.lock();
-            }
+            publishGainReductionMeter(lock,lastTenths);
+            publishPeakMeter(lock,lastPeakTenths);
         }
     }
     static mpc::PluginInfo makeInfo() {
         mpc::PluginInfo x; x.name="StrattTrack"; x.vendor="Stratt";
-        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1961;
+        x.uniqueId=MPC_FOURCC('S','4','X','3'); x.version=1962;
         x.isInstrument=false; x.numInputs=2; x.numOutputs=2;
         // Sampler Taste's 63-tap decimator + interpolator contributes 31+31
         // samples. Its dry path is latency-aligned even at 0% colour.

@@ -1,3 +1,17 @@
+## StrattTrack 1.9.62 — dedicated Peak meter and project cleanup
+
+- Give Output Peak its own read-only publication function, independent from Dynamics Gain Reduction, while retaining one shared low-priority 30 Hz worker.
+- Keep peak measurement read-only in the audio path; dB conversion and host/UI notifications remain outside the real-time callback and are sent only when the displayed value changes.
+- Preserve the existing parameter IDs/order and seven-page MPC/FORCE UI. Peak is displayed in dB with 0.1 dB resolution.
+- Remove two unused legacy background images that were copied into Plugin Skins despite not being referenced by the UI, plus the obsolete 1.5.3 upgrade-assessment note.
+- Retain active DSP regressions and package/host validation checks; these are development-only and are not included in the installed plugin folder.
+
+## StrattTrack 1.9.61 — Output Peak telemetry
+
+- Add read-only output peak telemetry after the final output gain and pan, using the maximum absolute sample across the stereo output.
+- Keep peak sampling atomic and lock-free in the audio callback; convert to dB and notify the host from the existing background meter worker.
+- Preserve existing parameter identities and keep telemetry non-automatable and transient.
+
 ## StrattTrack 1.9.60 — complete Imager removal
 
 - Remove the Imager page, all 12 associated parameters, stereo-imaging DSP, detector/filter state, helper headers and Imager-only tests.
