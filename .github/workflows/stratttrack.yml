@@ -1,0 +1,204 @@
+name: StrattTrack validation # PR38 1.7.8 recursive DSP state verification
+on:
+  push:
+    branches: ["main", "feature/stratttrack"]
+    paths:
+      - "plugins/StrattTrack/**"
+      - "framework/**"
+      - "tools/**"
+      - ".github/workflows/**"
+      - "AGENTS.md"
+      - "docs/STRATTTRACK-AI-WORKFLOW.md"
+  pull_request:
+    branches: ["main", "feature/stratttrack"]
+    paths:
+      - "plugins/StrattTrack/**"
+      - "framework/**"
+      - "tools/**"
+      - ".github/workflows/**"
+      - "AGENTS.md"
+      - "docs/STRATTTRACK-AI-WORKFLOW.md"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: stratttrack-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-test-package:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Verify core build and deployment path safety
+        run: python tools/test_core_path_safety.py
+      - name: Verify core archive and validator path safety
+        run: python tools/test_core_archive_validation.py
+      - name: Verify shared oscillator table and frequency bounds
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -Iframework tools/test_framework_oscillators.cpp -o /tmp/test_framework_oscillators
+          /tmp/test_framework_oscillators
+      - name: Verify DelayLine size and read boundaries
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -Iframework tools/test_framework_delay_line.cpp -o /tmp/test_framework_delay_line
+          /tmp/test_framework_delay_line
+      - name: Verify WAV RIFF chunk length boundaries
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -Iframework tools/test_framework_wav_parser.cpp -o /tmp/test_framework_wav_parser
+          /tmp/test_framework_wav_parser
+      - name: Verify MPCP state chunk parser bounds and versions
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -Iframework tools/test_framework_state_chunk.cpp -o /tmp/test_framework_state_chunk
+          /tmp/test_framework_state_chunk
+      - name: Verify framework parameter and program declarations
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -Iframework tools/test_framework_declarations.cpp -o /tmp/test_framework_declarations
+          /tmp/test_framework_declarations
+      - name: Verify process callback block and buffer bounds
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -Iframework tools/test_framework_process_bounds.cpp -o /tmp/test_framework_process_bounds
+          /tmp/test_framework_process_bounds
+      - name: Verify StrattTrack partial stereo output buffers
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -pthread -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_partial_output.cpp -o /tmp/test_stratttrack_partial_output
+          /tmp/test_stratttrack_partial_output
+      - name: Static parameter and DSP contract
+        run: python tools/test_stratttrack_contract.py
+      - name: Run key DSP regressions with AddressSanitizer and UBSan
+        run: |
+          set -euo pipefail
+          cxx="${CXX:-c++}"
+          flags=(-std=c++11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all -Iframework -Iplugins/StrattTrack/src)
+          "$cxx" "${flags[@]}" tools/test_stratttrack_summing.cpp -o /tmp/test_stratttrack_summing_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_summing_asan
+          "$cxx" "${flags[@]}" tools/test_stratttrack_circuit_adaa.cpp -o /tmp/test_stratttrack_circuit_adaa_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_circuit_adaa_asan
+          "$cxx" "${flags[@]}" tools/test_stratttrack_filter_denormals.cpp -o /tmp/test_stratttrack_filter_denormals_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_filter_denormals_asan
+          "$cxx" "${flags[@]}" tools/test_stratttrack_adaa_spectrum.cpp -o /tmp/test_stratttrack_adaa_spectrum_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_adaa_spectrum_asan
+          "$cxx" "${flags[@]}" tools/test_stratttrack_input_stage.cpp -o /tmp/test_stratttrack_input_stage_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_input_stage_asan
+          "$cxx" "${flags[@]}" tools/test_stratttrack_sampler_taste.cpp -o /tmp/test_stratttrack_sampler_taste_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_sampler_taste_asan
+          "$cxx" "${flags[@]}" tools/test_stratttrack_clarity_dynamics.cpp -o /tmp/test_stratttrack_clarity_dynamics_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_clarity_dynamics_asan
+          "$cxx" "${flags[@]}" tools/test_stratttrack_tape.cpp -o /tmp/test_stratttrack_tape_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_tape_asan
+          "$cxx" "${flags[@]}" tools/test_stratttrack_tube_colour.cpp -o /tmp/test_stratttrack_tube_colour_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_tube_colour_asan
+      - name: Verify StrattTrack denormal flush boundaries
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_biquad_denormals.cpp -o /tmp/test_stratttrack_biquad_denormals
+          /tmp/test_stratttrack_biquad_denormals
+      - name: Verify recursive filter denormal tails
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_filter_denormals.cpp -o /tmp/test_stratttrack_filter_denormals
+          /tmp/test_stratttrack_filter_denormals
+      - name: Verify read-only UI telemetry isolation and Q-Link layout
+        run: python tools/test_ui_readout.py
+      - name: Verify StrattTrack Input DC conditioning and bass transparency
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iplugins/StrattTrack/src tools/test_stratttrack_input_stage.cpp -o /tmp/test_stratttrack_input_stage
+          /tmp/test_stratttrack_input_stage
+      - name: Verify StrattTrack precision summing
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iplugins/StrattTrack/src tools/test_stratttrack_summing.cpp -o /tmp/test_stratttrack_summing
+          /tmp/test_stratttrack_summing
+      - name: Verify live compressor gain-reduction telemetry
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -pthread -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_gain_reduction.cpp -o /tmp/test_stratttrack_gain_reduction
+          /tmp/test_stratttrack_gain_reduction
+      - name: Verify selectable Peak and RMS compressor detection
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -pthread -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_compressor_detector.cpp -o /tmp/test_stratttrack_compressor_detector
+          /tmp/test_stratttrack_compressor_detector
+      - name: Verify StrattTrack gate attack and release in the audio path
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -pthread -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_gate_runtime.cpp -o /tmp/test_stratttrack_gate_runtime
+          /tmp/test_stratttrack_gate_runtime
+      - name: Verify Airwindows Console7 transfer, ADAA and integration
+        run: python tools/test_airwindows_console7.py
+      - name: Verify Console7 stability, malformed-sample recovery and sample-rate range
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework tools/test_stratttrack_console7_stability.cpp -o /tmp/test_stratttrack_console7_stability
+          /tmp/test_stratttrack_console7_stability
+      - name: Verify StrattTrack Cleansweep Butterworth orders and corner response
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_cleansweep.cpp -o /tmp/test_stratttrack_cleansweep
+          /tmp/test_stratttrack_cleansweep
+      - name: Verify shared valve transfer and short-interval ADAA math
+        run: python tools/test_strattpultek_valve.py
+      - name: Verify StrattTrack hybrid triode ADAA and antiderivative stability
+        run: python tools/test_stratttrack_valve.py
+      - name: Verify Drive/Circuit antiderivative ADAA and numerical stability
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_circuit_adaa.cpp -o /tmp/test_stratttrack_circuit_adaa
+          /tmp/test_stratttrack_circuit_adaa
+      - name: Measure Drive/Circuit ADAA spectral alias rejection
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_adaa_spectrum.cpp -o /tmp/test_stratttrack_adaa_spectrum
+          /tmp/test_stratttrack_adaa_spectrum
+      - name: Verify stereo-linked adaptive Clarity dynamics
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iplugins/StrattTrack/src tools/test_stratttrack_clarity_dynamics.cpp -o /tmp/test_stratttrack_clarity_dynamics
+          /tmp/test_stratttrack_clarity_dynamics
+      - name: Verify Valve residual-only voicing and transparent dry path
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_tube_colour.cpp -o /tmp/test_stratttrack_tube_colour
+          /tmp/test_stratttrack_tube_colour
+      - name: Verify polyphase resampling, IMA ADPCM and TPT SVF Sampler Taste
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_sampler_taste.cpp -o /tmp/test_stratttrack_sampler_taste
+          /tmp/test_stratttrack_sampler_taste
+      - name: Verify Tape saturation, magnetic memory, bypass and sample-rate stability
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_tape.cpp -o /tmp/test_stratttrack_tape
+          /tmp/test_stratttrack_tape
+      - name: Verify Velvet residual-only coloration and clean-path invariance
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_velvet.cpp -o /tmp/test_stratttrack_velvet
+          /tmp/test_stratttrack_velvet
+      - name: Verify shared second-order Butterworth HP/LP response and stability
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework tools/test_strattpultek_filters.cpp -o /tmp/test_shared_filters
+          /tmp/test_shared_filters
+      - name: Verify StrattTrack EQ and colour near-Nyquist bypass
+        run: |
+          c++ -std=c++11 -O2 -Wall -Wextra -Werror -pthread -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_high_frequency_bypass.cpp -o /tmp/test_stratttrack_high_frequency_bypass
+          /tmp/test_stratttrack_high_frequency_bypass
+      - name: Build native, ARM32 and ARM64; generate UI and validate
+        run: python tools/build.py plugins/StrattTrack
+      - name: Exercise host simulator across sample rates and block sizes
+        shell: bash
+        run: |
+          set -euo pipefail
+          plugin="plugins/StrattTrack/build/native/stratttrack.so"
+          for sr in 8000 44100 48000 96000; do
+            # MPC OS supported sizes: 32, 64, 96, 128, 192, 256 and 512.
+          # 1024–4096 are additional defensive stress tests, not MPC settings.
+          for block in 32 64 96 128 192 256 512 1024 2048 4096; do
+              .sdk-tools/host_sim "$plugin" test --seconds 1 --sr "$sr" --block "$block"
+            done
+          done
+      - name: Validate deployable MPC folder
+        run: python tools/validate.py plugins/StrattTrack
+      - name: Render stereo reference WAV
+        run: .sdk-tools/host_sim plugins/StrattTrack/build/native/stratttrack.so test --seconds 5 --sr 44100 --block 128 --wav plugins/StrattTrack/build/test.wav
+      - name: Inspect rendered stereo audio quality after Imager removal
+        run: python tools/test_stratttrack_audio_simulation.py --render plugins/StrattTrack/build/test.wav
+      - name: Package installable ZIP
+        run: python tools/package.py plugins/StrattTrack
+      - name: Verify package checksums, layout and ARM binaries
+        run: python tools/test_stratttrack_package.py plugins/StrattTrack
+      - uses: actions/upload-artifact@v7
+        with:
+          name: StrattTrack-MPC
+          path: |
+            plugins/StrattTrack/dist/*.zip
+            plugins/StrattTrack/build/test.wav
+            plugins/StrattTrack/build/audio-simulation/*.json
+          if-no-files-found: error

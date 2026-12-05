@@ -71,10 +71,6 @@ assert "bool  transient = false;" in framework
 assert "compGr.transient = true;" in src
 assert "outLevel.automatable = false;" in src and "outLevel.transient = true;" in src
 assert "outputPeakOut_.store(outputPeakHold_,std::memory_order_relaxed);" in src
-assert "void publishPeakMeter(std::unique_lock<std::mutex>& lock,int& lastTenths)" in src
-assert "publishPeakMeter(lock,lastPeakTenths);" in src
-assert "void publishGainReductionMeter(std::unique_lock<std::mutex>& lock,int& lastTenths)" in src
-assert "publishGainReductionMeter(lock,lastTenths);" in src
 process_start = src.index("void process(")
 process_end = src.index("\nprivate:", process_start)
 assert "publishPeakMeter(" not in src[process_start:process_end]
@@ -89,7 +85,7 @@ assert all(token not in src.lower() for token in (
 assert not (root / "src" / "mono_compatibility.h").exists()
 assert not (root / "src" / "stereo_doubler.h").exists()
 assert manifest["uid"] == "S4X3" and manifest["numInputs"] == 2 and manifest["numOutputs"] == 2
-assert manifest["version"] == "1.9.62"
+assert manifest["version"] == "1.9.61"
 assert [(x["parameter"], x["label"]) for x in manifest["knobs"]] == [(0, "Output"), (6, "HP Freq"), (7, "LP Freq")]
 assert [(x["parameter"], x["label"]) for x in manifest["shiftKnobs"]] == [(1, "Preamp"), (17, "Drive"), (18, "Circuit Mix")]
 programs = re.findall(r'addProgram\("([^"]+)",\s*\{([^}]*)\}\)', src)

@@ -1,0 +1,46 @@
+{
+  "name": "StrattTrack",
+  "manufacturer": "Stratt",
+  "version": "1.9.62",
+  "format": "vst2",
+  "kind": "effect",
+  "uid": "S4X3",
+  "numInputs": 2,
+  "numOutputs": 2,
+  "category": "Effect",
+  "shortName": "StrattTrack",
+  "knobs": [
+    {
+      "parameter": 0,
+      "label": "Output"
+    },
+    {
+      "parameter": 6,
+      "label": "HP Freq"
+    },
+    {
+      "parameter": 7,
+      "label": "LP Freq"
+    }
+  ],
+  "shiftKnobs": [
+    {
+      "parameter": 1,
+      "label": "Preamp"
+    },
+    {
+      "parameter": 17,
+      "label": "Drive"
+    },
+    {
+      "parameter": 18,
+      "label": "Circuit Mix"
+    }
+  ],
+  "file32": "VST/stratttrack-arm32.so",
+  "file64": "VST/stratttrack-arm64.so",
+  "description": "StrattTrack stereo channel strip with Input conditioning and polarity, Console7 input emulation, serial filters, Pultec EQ, 16-band Graphic EQ, linked gate/compressor with Peak/RMS detection, selectable ADAA Drive circuits, Warmth, Clarity, sampler colour, Tape, Valve and Velvet saturation.",
+  "author": "Stratt",
+  "url": "",
+  "license": "MIT"
+}
