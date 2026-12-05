@@ -76,7 +76,7 @@ assert "publishPeakMeter(lock,lastPeakTenths);" in src
 assert "void publishGainReductionMeter(std::unique_lock<std::mutex>& lock,int& lastTenths)" in src
 assert "publishGainReductionMeter(lock,lastTenths);" in src
 process_start = src.index("void process(")
-process_end = src.index("\\nprivate:", process_start)
+process_end = src.index("\nprivate:", process_start)
 assert "publishPeakMeter(" not in src[process_start:process_end]
 assert "notifyHostParameterChanged(kOutLevel);" in src
 assert "outputBlockPeak=std::fmax(outputBlockPeak,std::fabs(outputL));" in src
