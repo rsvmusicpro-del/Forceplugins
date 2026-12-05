@@ -73,7 +73,7 @@ for branch, plugin, ui_name, param_count, ver in [
     assert "dsp/airwindows_console7.h" in source
     assert "Console7" in manifest["description"]
 stratt_source = (root / "plugins/StrattTrack/src/StrattTrack.cpp").read_text()
-assert "x.version=1962;" in stratt_source
+assert "x.version=1963;" in stratt_source
 assert "ptLfF*10.0f" in stratt_source  # Pultec LF interaction contour follows the measured decade-above centre.
 
 assert checked == 1
