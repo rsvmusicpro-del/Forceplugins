@@ -122,6 +122,7 @@ struct Smooth {
         c=finiteClamp(c,0.0f,1.0f,0.0f);
         v += c*(target-v);
         if(!std::isfinite(v)) v=target;
+        v=stratt::dsp::flushDenormal(v);
         return v;
     }
     void snap(float x) { v=std::isfinite(x)?x:0.0f; }
