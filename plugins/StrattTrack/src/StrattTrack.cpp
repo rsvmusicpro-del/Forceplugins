@@ -732,8 +732,8 @@ public:
                 ch_[c].ptHighBoost.resonantBoost(sr_,ptHfF,ptHfQ,ptHfBoost*(0.5f+0.5f*(1.0f-ptBandwidth*0.01f)));
                 ch_[c].ptLfInteraction.bell(sr_,finiteClamp(ptLfF*10.0f,100.0f,sr_*0.45f,1000.0f),0.70f,-ptInteractionDb);
             }
-            // Refresh stereo-image controls every 64 frames, not once per host callback.
-            // This keeps pan, width and M/S inversion automation smooth at large block sizes.
+            // Refresh input/output pan and Input-page L/R inversion every 64 frames.
+            // Elapsed-frame smoothing keeps automation independent of host block size.
             const float inL=panL_.next(finiteClamp(get(kPanL)*0.01f,-1,1,-1),filterSmooth);
             const float inR=panR_.next(finiteClamp(get(kPanR)*0.01f,-1,1,1),filterSmooth);
             const float ilL=panL(inL), ilR=panR(inL), irL=panL(inR), irR=panR(inR);
@@ -955,7 +955,7 @@ public:
                 *samples[ch]=stratt::dsp::linearBlend(cleanTone,driveTone,mix);
             }
             // Adaptive Clarity is stereo-linked: the louder 3.2 kHz band controls
-            // equal attenuation in both channels, preventing image movement.
+            // equal attenuation in both channels, preventing channel-balance movement.
             clarityDynamics_.process(*samples[0],*samples[1],clarity);
             const float samplerTaste=samplerTaste_.next(samplerTasteTarget,sampleSmooth);
             const float tapeAmount=tape_.next(tapeTarget,sampleSmooth);
@@ -971,10 +971,10 @@ public:
             // Rebuild L/R from the processed audio channels before output balance.
             xL=*samples[0];
             xR=*samples[1];
-            // Output balance and independent channel-local colour histories can
+            // Output balance follows channel-local colour processing.
             xL*=oL;
             xR*=oR;
-            // The final master Output gain follows the mono-safe output balance.
+            // The final master Output gain follows the output balance.
             float outputL=0.0f,outputR=0.0f;
             if(ctx.numOutputs==1) {
                 outputL=stratt::dsp::finiteAudioOutput(stratt::dsp::monoFoldDown(xL,xR)*og);

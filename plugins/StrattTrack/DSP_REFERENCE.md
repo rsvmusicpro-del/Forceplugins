@@ -74,7 +74,7 @@ The Input-page Invert L-R control reverses the Side polarity while preserving Mi
 
 \[
 M=\frac{L+R}{2},\quad S=\frac{L-R}{2},\qquad
-L'=M-gS,\quad R'=M+gS
+L'=M+gS,\quad R'=M-gS
 \]
 
 The smoothed polarity coefficient moves from \(g=1\) (normal) to \(g=-1\) (channels exchanged). The mono fold-down remains \((L'+R')/2=M\). This is an input polarity operation; it does not create stereo width or add a stereo-imaging processor.
