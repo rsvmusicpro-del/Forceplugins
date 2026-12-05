@@ -35,6 +35,20 @@ int main() {
     }
     assert(outEnergy<inEnergy*0.90);
     assert(active.envelope()>0.0);
+    stratt::dsp::ClarityDynamics resetCase,freshReset;
+    resetCase.prepare(48000.0); freshReset.prepare(48000.0);
+    for(int i=0;i<4096;++i) {
+        float l=0.7f*std::sin(2.0*pi*3200.0*i/48000.0),r=l;
+        resetCase.process(l,r,1.0f);
+    }
+    assert(resetCase.envelope()>0.0);
+    resetCase.reset();
+    assert(resetCase.envelope()==0.0);
+    float resetL=0.42f,resetR=-0.31f,freshResetL=resetL,freshResetR=resetR;
+    resetCase.process(resetL,resetR,1.0f);
+    freshReset.process(freshResetL,freshResetR,1.0f);
+    assert(resetL==freshResetL && resetR==freshResetR);
+    assert(resetCase.envelope()==freshReset.envelope());
     float bypassL=0.25f,bypassR=-0.125f;
     active.process(bypassL,bypassR,0.0f);
     assert(bypassL==0.25f && bypassR==-0.125f);
