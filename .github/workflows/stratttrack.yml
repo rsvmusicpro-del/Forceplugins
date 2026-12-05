@@ -92,6 +92,16 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_tape_asan
           "$cxx" "${flags[@]}" tools/test_stratttrack_tube_colour.cpp -o /tmp/test_stratttrack_tube_colour_asan
           ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_tube_colour_asan
+          "$cxx" "${flags[@]}" tools/test_stratttrack_input_stage.cpp -o /tmp/test_stratttrack_input_stage_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_input_stage_asan
+          "$cxx" "${flags[@]}" tools/test_stratttrack_cleansweep.cpp -o /tmp/test_stratttrack_cleansweep_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_cleansweep_asan
+          "$cxx" "${flags[@]}" -pthread tools/test_stratttrack_compressor_detector.cpp -o /tmp/test_stratttrack_compressor_detector_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_compressor_detector_asan
+          "$cxx" "${flags[@]}" -pthread tools/test_stratttrack_gate_runtime.cpp -o /tmp/test_stratttrack_gate_runtime_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_gate_runtime_asan
+          "$cxx" "${flags[@]}" tools/test_stratttrack_velvet.cpp -o /tmp/test_stratttrack_velvet_asan
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/test_stratttrack_velvet_asan
       - name: Verify StrattTrack denormal flush boundaries
         run: |
           c++ -std=c++11 -O2 -Wall -Wextra -Werror -Iframework -Iplugins/StrattTrack/src tools/test_stratttrack_biquad_denormals.cpp -o /tmp/test_stratttrack_biquad_denormals
