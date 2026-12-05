@@ -8,6 +8,7 @@ namespace stratt { namespace dsp {
 class VelvetColour {
 public:
     void reset() {
+        active_=false;
         circuit_.reset();
         residualLowpass_=dcInput_=dcOutput_=previousInput_=0.0f;
         hasPreviousInput_=false;
@@ -15,7 +16,13 @@ public:
     float process(float input,float amount,float lowpassAlpha,float dcPole) {
         if(!std::isfinite(input)) { reset(); return 0.0f; }
         amount=std::isfinite(amount)?std::max(0.0f,std::min(1.0f,amount)):0.0f;
-        if(amount<=1.0e-6f) { reset(); return input; }
+        if(amount<=1.0e-6f) {
+            // Reset once when leaving the wet path; repeated resets while
+            // continuously bypassed do not affect output or future activation.
+            if(active_) reset();
+            return input;
+        }
+        active_=true;
         const float bounded=std::max(-64.0f,std::min(64.0f,input));
         // First-order ADAA also averages the identity path between adjacent
         // samples. Subtract that same midpoint, not the current sample, so the
@@ -42,5 +49,6 @@ private:
     CircuitAdaa circuit_;
     float residualLowpass_=0.0f,dcInput_=0.0f,dcOutput_=0.0f,previousInput_=0.0f;
     bool hasPreviousInput_=false;
+    bool active_=false;
 };
 }} // namespace stratt::dsp
