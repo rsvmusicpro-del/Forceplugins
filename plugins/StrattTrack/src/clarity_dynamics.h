@@ -47,6 +47,7 @@ public:
         release_=std::exp(-1.0/(0.090*sr));
         if(!std::isfinite(attack_)||attack_<0.0||attack_>=1.0) attack_=0.0;
         if(!std::isfinite(release_)||release_<0.0||release_>=1.0) release_=0.0;
+        active_=false;
         resetEnvelope();
     }
 
