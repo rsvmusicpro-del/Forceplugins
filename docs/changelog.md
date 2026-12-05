@@ -1,3 +1,9 @@
+## StrattTrack 1.9.64 — smoother adaptive Clarity detection
+
+- Replace the stereo-linked peak follower in Clarity with a power-domain RMS detector. A threshold recalibration preserves the former steady-sine attenuation while isolated peaks cause less abrupt gain modulation and a smoother presence response.
+- Retain the 3.2 kHz band, 1.5 ms attack, 90 ms release, 22% maximum reduction, stereo linking and exact zero-amount bypass.
+- Add a steady-sine RMS-envelope calibration regression. Preserve UID `S4X3`, all 64 parameter IDs/indices, seven MPC/FORCE pages, Clean program, 62-sample latency, and MPC Sample 3+3 mapping. No controls or settings are added or removed.
+
 ## StrattTrack 1.9.63 — expanded sanitizer coverage
 
 - Bump the plugin/host version while preserving UID `S4X3`, all 64 parameter IDs and indices, the seven MPC/FORCE pages, Clean program, 62-sample latency and MPC Sample 3+3 mapping.

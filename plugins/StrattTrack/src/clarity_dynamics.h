@@ -1,6 +1,6 @@
 // Stereo-linked adaptive clarity control for StrattTrack.
 // A restrained dynamic bell-band attenuator follows the 3.2 kHz presence region.
-// The detector is peak-linked across L/R; attack/release coefficients are prepared
+// The detector is stereo-linked RMS (power-domain); attack/release coefficients are prepared
 // outside the audio callback. At zero amount this stage is sample-transparent.
 // SPDX-License-Identifier: MIT
 #pragma once
@@ -45,6 +45,7 @@ public:
         right_.design(sr,centre,0.80);
         attack_=std::exp(-1.0/(0.0015*sr));
         release_=std::exp(-1.0/(0.090*sr));
+        powerAverageAlpha_=1.0-std::exp(-1.0/(0.005*sr));
         if(!std::isfinite(attack_)||attack_<0.0||attack_>=1.0) attack_=0.0;
         if(!std::isfinite(release_)||release_<0.0||release_>=1.0) release_=0.0;
         active_=false;
@@ -76,14 +77,21 @@ public:
         active_=true;
         const double bandL=left_.process(static_cast<double>(left));
         const double bandR=right_.process(static_cast<double>(right));
-        const double detector=std::max(std::fabs(bandL),std::fabs(bandR));
-        const double coefficient=detector>envelope_?attack_:release_;
-        envelope_=coefficient*envelope_+(1.0-coefficient)*detector;
+        const double detectorPower=std::max(bandL*bandL,bandR*bandR);
+        // Average power over several cycles before taking its square root; an
+        // attack/release follower alone would track sine-wave peaks, not RMS.
+        powerAverage_+=powerAverageAlpha_*(detectorPower-powerAverage_);
+        if(!std::isfinite(powerAverage_)||powerAverage_<0.0) powerAverage_=0.0;
+        const double detectorRms=std::sqrt(powerAverage_);
+        const double coefficient=detectorRms>envelope_?attack_:release_;
+        envelope_=coefficient*envelope_+(1.0-coefficient)*detectorRms;
         if(!std::isfinite(envelope_)||envelope_<0.0) envelope_=0.0;
-        // A -15.9 dBFS band threshold avoids changing ordinary low-level detail.
+        // Match the former 0.16-peak threshold in RMS units. The power-domain
+        // detector is less sensitive to isolated peaks and avoids grainy gain chatter.
         // Reduction asymptotes to 22% (about 2.15 dB) at high level.
-        const double over=std::max(0.0,envelope_-0.16);
-        const double normalized=over/(envelope_+0.16+1.0e-20);
+        constexpr double thresholdRms=0.1131370849898476;
+        const double over=std::max(0.0,envelope_-thresholdRms);
+        const double normalized=over/(envelope_+thresholdRms+1.0e-20);
         const double reduction=0.22*static_cast<double>(amount)*normalized;
         const double outL=static_cast<double>(left)-reduction*bandL;
         const double outR=static_cast<double>(right)-reduction*bandR;
@@ -101,9 +109,9 @@ private:
         const double limit=static_cast<double>(std::numeric_limits<float>::max());
         return static_cast<float>(std::max(-limit,std::min(limit,value)));
     }
-    void resetEnvelope() { envelope_=0.0; }
+    void resetEnvelope() { powerAverage_=envelope_=0.0; }
     Bandpass left_,right_;
-    double attack_=0.0,release_=0.0,envelope_=0.0;
+    double attack_=0.0,release_=0.0,powerAverageAlpha_=0.0,powerAverage_=0.0,envelope_=0.0;
     bool active_=false;
 };
 

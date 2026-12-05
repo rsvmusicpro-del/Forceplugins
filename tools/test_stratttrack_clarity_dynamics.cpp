@@ -35,6 +35,8 @@ int main() {
     }
     assert(outEnergy<inEnergy*0.90);
     assert(active.envelope()>0.0);
+    // The stereo-linked power detector reports RMS, not the waveform peak.
+    assert(std::fabs(active.envelope()-(0.8/std::sqrt(2.0)))<0.01);
     stratt::dsp::ClarityDynamics resetCase,freshReset;
     resetCase.prepare(48000.0); freshReset.prepare(48000.0);
     for(int i=0;i<4096;++i) {
