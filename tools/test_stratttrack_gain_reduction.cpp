@@ -943,15 +943,21 @@ int main()
     }
     const std::string highDisplay=plugin.displayText(kCompGR);
     if(highDisplay.find("dB")==std::string::npos) {
-        std::fprintf(stderr,"high Comp GR readout lost its dB unit: %s\n",highDisplay.c_str());
+        std::fprintf(stderr,"high Comp GR readout lost its dB unit: %s\\n",highDisplay.c_str());
+        return 1;
+    }
+    const float loudOutputDb=static_cast<float>(20.0*std::log10(lastRenderedPeak));
+    if(!waitForOutputTelemetry(plugin,loudOutputDb,0.5f)) {
+        std::fprintf(stderr,"Output meter did not follow the louder processed signal: expected %.2f dB, got %.2f dB\\n",
+                     loudOutputDb,plugin.get(kOutLevel));
         return 1;
     }
 
     render(plugin, 0.0f, 500, phase);
-    if (!waitForOutputBelow(plugin,expectedOutputDb-10.0f,500) ||
+    if (!waitForOutputBelow(plugin,loudOutputDb-10.0f,500) ||
         plugin.displayText(kOutLevel).find("dB")==std::string::npos) {
         std::fprintf(stderr, "Output meter did not release by at least 10 dB: start %.2f dB, now %.2f dB\\n",
-                     expectedOutputDb,plugin.get(kOutLevel));
+                     loudOutputDb,plugin.get(kOutLevel));
         return 1;
     }
     if (!waitForTelemetry(plugin,0.2f,0.0f)) {
