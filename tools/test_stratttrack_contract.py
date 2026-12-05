@@ -75,6 +75,9 @@ assert "void publishPeakMeter(std::unique_lock<std::mutex>& lock,int& lastTenths
 assert "publishPeakMeter(lock,lastPeakTenths);" in src
 assert "void publishGainReductionMeter(std::unique_lock<std::mutex>& lock,int& lastTenths)" in src
 assert "publishGainReductionMeter(lock,lastTenths);" in src
+process_start = src.index("void process(")
+process_end = src.index("\\nprivate:", process_start)
+assert "publishPeakMeter(" not in src[process_start:process_end]
 assert "notifyHostParameterChanged(kOutLevel);" in src
 assert "outputBlockPeak=std::fmax(outputBlockPeak,std::fabs(outputL));" in src
 assert "x.latencySamples=62;" in src
@@ -92,4 +95,4 @@ assert [(x["parameter"], x["label"]) for x in manifest["shiftKnobs"]] == [(1, "P
 programs = re.findall(r'addProgram\("([^"]+)",\s*\{([^}]*)\}\)', src)
 assert [name for name, _ in programs] == ["Clean"]
 assert all(len(values.split(",")) == len(ids) for _, values in programs)
-print("StrattTrack seven-page UI, 63-parameter ABI, Input inversion, DSP bypass and MPC Sample Q-Link contract OK")
+print("StrattTrack seven-page UI, 64-parameter ABI, Input inversion, DSP bypass and MPC Sample Q-Link contract OK")
