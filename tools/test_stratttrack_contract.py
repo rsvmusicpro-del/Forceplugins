@@ -12,20 +12,21 @@ src = (root / "src" / "StrattTrack.cpp").read_text(encoding="utf-8")
 framework = (root.parents[1] / "framework" / "mpc_plugin.h").read_text(encoding="utf-8")
 host_sim = (root.parents[1] / "tools" / "host-sim" / "host_sim.cpp").read_text(encoding="utf-8")
 
-expected_pages = ["Input", "Filters", "Pultec EQ", "Graphic EQ", "Dynamics", "Colour", "Output"]
+expected_pages = ["Input", "Filters", "Pultec EQ", "Graphic EQ", "Dynamics", "Colour", "Colour 2", "Output"]
 expected_controls = {
     "Input": ["Preamp", "Phase L", "Phase R", "Invert L-R", "Pan L", "Pan R", "Console Fader"],
     "Filters": ["HP Freq", "LP Freq", "CS HP On", "CS HP Freq", "CS HP Ord", "CS LP On", "CS LP Freq", "CS LP Ord"],
     "Pultec EQ": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
     "Graphic EQ": ["250 Hz", "315 Hz", "400 Hz", "500 Hz", "630 Hz", "800 Hz", "1 kHz", "1.25 kHz", "1.6 kHz", "2 kHz", "2.5 kHz", "3.15 kHz", "4 kHz", "5 kHz", "6.3 kHz", "8 kHz"],
-    "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp Detector", "Comp GR", "Comp Makeup"],
-    "Colour": ["Drive", "Drive Model", "Drive Bass", "Warmth", "Clarity", "Circuit Mix", "Sampler Taste", "Sampler Model", "Tape", "Velvet"],
+    "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate GR", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp Detector", "Comp GR", "Comp Makeup"],
+    "Colour": ["Drive", "Drive Model", "Drive Bass", "Warmth", "Clarity", "Circuit Mix", "Sampler Taste", "Sampler Model", "Tape", "Velvet", "Drive Bypass", "Warmth Bypass", "Clarity Bypass", "Circuit Bypass", "Sampler Bypass", "Tape Bypass"],
+    "Colour 2": ["Valve Bypass", "Velvet Bypass", "Colour Bypass"],
     "Output": ["Peak", "Out Pan", "Output"],
 }
 assert [p["name"] for p in ui["pages"]] == expected_pages
 assert ui["qlinkGroups"] == "rows"
 row_counts = {"Input": [4, 3, 0, 0], "Filters": [4, 4, 0, 0], "Pultec EQ": [4, 4, 0, 0],
-              "Graphic EQ": [4, 4, 4, 4], "Dynamics": [4, 1, 4, 3], "Colour": [4, 4, 2, 0], "Output": [3, 0, 0, 0]}
+              "Graphic EQ": [4, 4, 4, 4], "Dynamics": [4, 2, 4, 3], "Colour": [4, 4, 4, 4], "Colour 2": [3, 0, 0, 0], "Output": [3, 0, 0, 0]}
 for page in ui["pages"]:
     assert len(page["controls"]) == 16, (page["name"], len(page["controls"]))
     visible = [c["param"] for c in page["controls"] if isinstance(c, dict) and "param" in c]
@@ -45,6 +46,8 @@ for page in ui["pages"]:
 ids = re.findall(r'addParam\(mpc::(?:floatParam|boolParam|logParam|choiceParam)\("([^"]+)"', src)
 ids.insert(52, "comp_gr")  # transient host telemetry is declared separately.
 ids.append("out_level")  # appended read-only output telemetry preserves existing parameter indices.
+ids.append("gate_gr")
+ids.extend(["drive_bypass", "warmth_bypass", "clarity_bypass", "circuit_bypass", "sampler_bypass", "tape_bypass", "valve_bypass", "velvet_bypass", "colour_bypass"])
 expected_ids = [
     "output", "preamp", "phase_l", "phase_r", "pan_l", "pan_r", "hp_freq", "lp_freq",
     "gate_thresh", "gate_range", "gate_attack", "gate_release", "comp_thresh", "comp_ratio",
@@ -58,7 +61,7 @@ expected_ids = [
     "drive_bass_protect", "sampler_model", "comp_detector", "out_level",
 ]
 assert ids == expected_ids, (len(ids), ids)
-assert len(ids) == 64
+assert len(ids) == 74
 assert "addParam(mpc::boolParam(\"invert_lr\",\"Invert L-R\",false))" in src
 assert "invertLR_.next(getBool(kInvertLR)?1.0f:0.0f,filterSmooth)" in src
 assert "stratt::dsp::decodeMidSide(swapMid,swapSide,invertL,invertR);" in src
@@ -69,6 +72,9 @@ assert "for(int blockStart=0;blockStart<n;blockStart+=64)" in src
 assert "if (!p.automatable[(size_t)i]) { ++skipped; continue; }" in host_sim
 assert "bool  transient = false;" in framework
 assert "compGr.transient = true;" in src
+assert "gateGr.transient = true;" in src
+assert "publishGateGainReductionMeter(" in src
+assert "gateGainOut_.store(gateGain_,std::memory_order_relaxed);" in src
 assert "outLevel.automatable = false;" in src and "outLevel.transient = true;" in src
 assert "outputPeakOut_.store(outputPeakHold_,std::memory_order_relaxed);" in src
 process_start = src.index("void process(")
@@ -85,7 +91,7 @@ assert all(token not in src.lower() for token in (
 assert not (root / "src" / "mono_compatibility.h").exists()
 assert not (root / "src" / "stereo_doubler.h").exists()
 assert manifest["uid"] == "S4X3" and manifest["numInputs"] == 2 and manifest["numOutputs"] == 2
-assert manifest["version"] == "1.9.62"
+assert manifest["version"] == "1.9.63"
 assert [(x["parameter"], x["label"]) for x in manifest["knobs"]] == [(0, "Output"), (6, "HP Freq"), (7, "LP Freq")]
 assert [(x["parameter"], x["label"]) for x in manifest["shiftKnobs"]] == [(1, "Preamp"), (17, "Drive"), (18, "Circuit Mix")]
 programs = re.findall(r'addProgram\("([^"]+)",\s*\{([^}]*)\}\)', src)
