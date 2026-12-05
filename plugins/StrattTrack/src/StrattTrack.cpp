@@ -584,6 +584,9 @@ public:
         // Lookup data is immutable and built before the host can start process().
         buildCompressorTables();
     }
+    float gateGainDebug() const { return gateGain_; }
+    float gateFloorDebug() const { return db(-gateRangeDb_.v); }
+    bool gateOpenDebug() const { return gateOpen_; }
     // Host-facing text formatter; called by the UI, not the real-time audio callback.
     bool formatValue(int index,float plainValue,std::string& out) override {
         char buffer[24];
