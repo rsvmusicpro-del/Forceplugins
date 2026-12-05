@@ -872,6 +872,9 @@ public:
                     // per channel/sample in the common neutral-EQ configuration.
                     if(graphicEqGains[band]!=0.0f) x=s.graphic[band].run(x);
                 }
+                // Preserve the inactive-biquad path's finite-sample guard even
+                // when every graphic band is bypassed.
+                if(!std::isfinite(x)) x=0.0f;
                 *samples[ch]=x;
             }
             // One linked-stereo dynamics detector/gain computer: both channels
