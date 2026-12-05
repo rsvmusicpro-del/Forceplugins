@@ -68,7 +68,25 @@ assert "const int n=ctx.numFrames>0?ctx.numFrames:0;" in src
 assert "for(int blockStart=0;blockStart<n;blockStart+=64)" in src
 assert "graphicEqActiveBands[graphicEqActiveCount++]=band;" in src
 assert "x=s.graphic[graphicEqActiveBands[active]].run(x);" in src
+assert "if(graphicEqActiveCount==0 || graphicEqActiveBands[0]>0)" in src
+assert "x=std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;" in src
 assert "if(!std::isfinite(x)) x=0.0f;" in src
+assert "v=stratt::dsp::flushDenormal(v);" in src
+# Recursive Pultec and Peak-detector memories must not linger in subnormal range.
+assert "s.ptLowBoostState=stratt::dsp::flushDenormal(" in src
+assert "s.ptLowAttenState=stratt::dsp::flushDenormal(" in src
+assert "s.ptHighAttenState=stratt::dsp::flushDenormal(" in src
+assert "detector_=stratt::dsp::flushDenormal(" in src
+assert "outputPeakHold_=stratt::dsp::flushDenormal(" in src
+
+# Stateful colour modules clear their wet memories only on the active-to-bypass
+# transition, avoiding repeated per-sample resets while preserving clean bypass.
+tape = (root / "src" / "tape_colour.h").read_text(encoding="utf-8")
+velvet = (root / "src" / "velvet_colour.h").read_text(encoding="utf-8")
+assert "if (active_) reset();" in tape and "bool active_ = false;" in tape
+assert "if(active_) reset();" in velvet and "bool active_=false;" in velvet
+clarity = (root / "src" / "clarity_dynamics.h").read_text(encoding="utf-8")
+assert "if(active_) reset();" in clarity and "bool active_=false;" in clarity
 assert "if (!p.automatable[(size_t)i]) { ++skipped; continue; }" in host_sim
 assert "bool  transient = false;" in framework
 assert "compGr.transient = true;" in src
@@ -79,6 +97,9 @@ process_end = src.index("\nprivate:", process_start)
 assert "publishPeakMeter(" not in src[process_start:process_end]
 assert "notifyHostParameterChanged(kOutLevel);" in src
 assert "outputBlockPeak=std::fmax(outputBlockPeak,std::fabs(outputL));" in src
+reset_start = src.index("void reset() override")
+reset_end = src.index("\n    void process(", reset_start)
+assert "clarityDynamics_.reset();" in src[reset_start:reset_end]
 assert "x.latencySamples=62;" in src
 assert "x.tailSamples=0;" in src
 assert all(token not in src.lower() for token in (

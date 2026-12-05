@@ -22,6 +22,17 @@ int main(){
     // One instance's stereo partner cannot alter its recursive history.
     stratt::dsp::VelvetColour left,right,reference;
     for(int i=0;i<4096;++i){float x=static_cast<float>(.4*std::sin(i*.071)),y=static_cast<float>(.3*std::cos(i*.053));float a=left.process(x,.7f,alpha,pole);right.process(y,.4f,alpha,pole);if(a!=reference.process(x,.7f,alpha,pole))return 5;}
+    // Repeated dry bypass is transparent; reactivation starts from cleared ADAA
+    // and residual-filter memories, exactly like a newly prepared instance.
+    stratt::dsp::VelvetColour reengaged,fresh;
+    for(int i=0;i<4096;++i) reengaged.process(static_cast<float>(.55*std::sin(i*.037)),.8f,alpha,pole);
+    for(int i=0;i<2048;++i) {
+        const float dry=static_cast<float>(.25*std::cos(i*.09));
+        if(reengaged.process(dry,0.0f,alpha,pole)!=dry)return 8;
+    }
+    const float first=reengaged.process(.12f,.8f,alpha,pole);
+    const float cleanStart=fresh.process(.12f,.8f,alpha,pole);
+    if(first!=cleanStart)return 9;
     if(colour.process(std::numeric_limits<float>::quiet_NaN(),1,alpha,pole)!=0)return 6;
     if(!std::isfinite(colour.process(.25f,.8f,alpha,pole)))return 7;
     std::puts("Velvet residual-only colour, clean-path invariance, harmonic generation and state isolation OK");return 0;

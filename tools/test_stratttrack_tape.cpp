@@ -157,6 +157,17 @@ int main() {
     history.reset(); fresh.reset();
     if(history.process(0.12f,0.9f)!=fresh.process(0.12f,0.9f)) return 6;
 
+    // Active -> bypass clears the magnetic/head history once; repeated bypass
+    // samples must remain transparent and reactivation must match a fresh unit.
+    stratt::dsp::TapeColour reengaged,referenceUnit;
+    reengaged.prepare(48000.0f); referenceUnit.prepare(48000.0f);
+    for(int i=0;i<4096;++i) reengaged.process(0.6f,0.9f);
+    for(int i=0;i<2048;++i) {
+        const float dry=0.2f*std::sin(0.11f*i);
+        if(reengaged.process(dry,0.0f)!=dry) return 14;
+    }
+    if(reengaged.process(0.12f,0.9f)!=referenceUnit.process(0.12f,0.9f)) return 15;
+
     stratt::dsp::TapeColour subnormal,clean;
     subnormal.prepare(48000.0f); clean.prepare(48000.0f);
     if(subnormal.process(1.0e-40f,0.9f)!=0.0f) return 7;

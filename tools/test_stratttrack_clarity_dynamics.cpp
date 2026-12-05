@@ -35,6 +35,20 @@ int main() {
     }
     assert(outEnergy<inEnergy*0.90);
     assert(active.envelope()>0.0);
+    stratt::dsp::ClarityDynamics resetCase,freshReset;
+    resetCase.prepare(48000.0); freshReset.prepare(48000.0);
+    for(int i=0;i<4096;++i) {
+        float l=0.7f*std::sin(2.0*pi*3200.0*i/48000.0),r=l;
+        resetCase.process(l,r,1.0f);
+    }
+    assert(resetCase.envelope()>0.0);
+    resetCase.reset();
+    assert(resetCase.envelope()==0.0);
+    float resetL=0.42f,resetR=-0.31f,freshResetL=resetL,freshResetR=resetR;
+    resetCase.process(resetL,resetR,1.0f);
+    freshReset.process(freshResetL,freshResetR,1.0f);
+    assert(resetL==freshResetL && resetR==freshResetR);
+    assert(resetCase.envelope()==freshReset.envelope());
     float bypassL=0.25f,bypassR=-0.125f;
     active.process(bypassL,bypassR,0.0f);
     assert(bypassL==0.25f && bypassR==-0.125f);
@@ -43,6 +57,21 @@ int main() {
     float reengageL=0.0f,reengageR=0.0f;
     active.process(reengageL,reengageR,1.0f);
     assert(reengageL==0.0f && reengageR==0.0f && active.envelope()==0.0);
+    // Repeated dry bypass calls must remain equivalent to a freshly cleared
+    // instance; the bypass path should not need to clear the same state again.
+    stratt::dsp::ClarityDynamics fresh;
+    fresh.prepare(48000.0);
+    for(int i=0;i<1024;++i) {
+        float l=0.3f*std::sin(0.13f*i),r=-0.2f*std::cos(0.17f*i);
+        const float originalL=l,originalR=r;
+        active.process(l,r,0.0f);
+        assert(l==originalL && r==originalR);
+    }
+    float activeL=0.42f,activeR=-0.31f,freshL=activeL,freshR=activeR;
+    active.process(activeL,activeR,1.0f);
+    fresh.process(freshL,freshR,1.0f);
+    assert(activeL==freshL && activeR==freshR);
+    assert(active.envelope()==fresh.envelope());
     // The stronger left channel must not drive a different gain on the right.
     assert(std::fabs(outLeft/inLeft-outRight/inRight)<1.0e-3);
 

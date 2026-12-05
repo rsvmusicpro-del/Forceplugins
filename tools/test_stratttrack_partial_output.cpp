@@ -42,6 +42,11 @@ bool changedAndFinite(const float* samples, const char* channel)
 
 int main()
 {
+    // Control smoothers must not retain subnormal tails after automation settles.
+    Smooth tinySmoother;
+    tinySmoother.snap(1.0e-31f);
+    if(tinySmoother.next(0.0f,0.5f)!=0.0f) return 3;
+
     StrattTrack metadata;
     if (metadata.info().latencySamples != 62) {
         std::fprintf(stderr, "StrattTrack must advertise its fixed 62-sample DSP latency\n");

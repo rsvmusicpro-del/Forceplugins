@@ -40,6 +40,7 @@ public:
     }
 
     void reset() {
+        active_ = false;
         magnetisation_ = 0.0f;
         hfState_ = 0.0f;
         headState_ = 0.0f;
@@ -55,9 +56,13 @@ public:
         amount = std::isfinite(amount)
             ? std::max(0.0f, std::min(1.0f, amount)) : 0.0f;
         if (amount <= 1.0e-6f) {
-            reset();
+            // Clear the colour memory once on the active-to-bypass edge. The
+            // bypassed steady state is already zero, so resetting every sample
+            // only repeats stores without changing the signal or transition.
+            if (active_) reset();
             return input;
         }
+        active_ = true;
 
         // Calibrated drive rises with amount; feedback models short magnetic
         // memory without an unstable recursive feedback loop.
@@ -137,6 +142,7 @@ private:
     float headState_ = 0.0f;
     float previousRaw_ = 0.0f;
     bool hasPreviousRaw_ = false;
+    bool active_ = false;
 };
 
 }} // namespace stratt::dsp
