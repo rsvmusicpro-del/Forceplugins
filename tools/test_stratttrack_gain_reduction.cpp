@@ -16,12 +16,13 @@ constexpr int kFrames = 128;
 std::atomic<int> hostNotifications{0};
 std::atomic<bool> hostCallbackOnAudioThread{false};
 std::thread::id testMainThread;
+double lastRenderedPeak=0.0;
 
 VstIntPtr telemetryHostCallback(AEffect*, VstInt32 opcode, VstInt32 index,
                                 VstIntPtr, void*, float)
 {
     if(opcode==audioMasterAutomate) {
-        if(index!=kCompGR || std::this_thread::get_id()==testMainThread)
+        if((index!=kCompGR && index!=kOutLevel) || std::this_thread::get_id()==testMainThread)
             hostCallbackOnAudioThread.store(true,std::memory_order_relaxed);
         hostNotifications.fetch_add(1,std::memory_order_relaxed);
     }
@@ -34,6 +35,17 @@ bool waitForTelemetry(StrattTrack& plugin,float upperBound,float lowerBound,int 
     do {
         const float value=plugin.get(kCompGR);
         if(std::isfinite(value) && value>=lowerBound && value<=upperBound) return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    } while(std::chrono::steady_clock::now()<deadline);
+    return false;
+}
+
+bool waitForOutputTelemetry(StrattTrack& plugin,float expected,float tolerance=0.2f,int timeoutMs=500)
+{
+    const auto deadline=std::chrono::steady_clock::now()+std::chrono::milliseconds(timeoutMs);
+    do {
+        const float value=plugin.get(kOutLevel);
+        if(std::isfinite(value) && std::fabs(value-expected)<=tolerance) return true;
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
     } while(std::chrono::steady_clock::now()<deadline);
     return false;
@@ -65,6 +77,7 @@ bool nearDb(double actual, double expected, double tolerance=0.02)
 }
 void render(StrattTrack& plugin, float amplitude, int blocks, double& phase, double frequency=997.0)
 {
+    lastRenderedPeak=0.0;
     float inL[kFrames], inR[kFrames], outL[kFrames], outR[kFrames];
     const float* inputs[2] = {inL, inR};
     float* outputs[2] = {outL, outR};
@@ -85,6 +98,7 @@ void render(StrattTrack& plugin, float amplitude, int blocks, double& phase, dou
         context.sampleRate = 48000.0;
         plugin.process(context);
         for (int i = 0; i < kFrames; ++i) {
+            lastRenderedPeak=std::max(lastRenderedPeak,static_cast<double>(std::max(std::fabs(outL[i]),std::fabs(outR[i]))));
             if (!std::isfinite(outL[i]) || !std::isfinite(outR[i])) {
                 std::fprintf(stderr, "non-finite output at block %d frame %d\n", block, i);
                 std::exit(1);
@@ -849,16 +863,19 @@ int main()
     plugin.host_=&telemetryHostCallback;
     plugin.prepare(48000.0, kFrames);
     const mpc::Param& compGrParam=plugin.param(kCompGR);
-    if (plugin.numParams() != 63 || compGrParam.automatable || !compGrParam.transient || compGrParam.max != 132.0f) {
-        std::fprintf(stderr, "Comp GR telemetry contract: params=%d index=%d automatable=%d transient=%d\n", plugin.numParams(), kCompGR, compGrParam.automatable?1:0, compGrParam.transient?1:0);
+    const mpc::Param& outLevelParam=plugin.param(kOutLevel);
+    if (plugin.numParams() != 64 || compGrParam.automatable || !compGrParam.transient || compGrParam.max != 132.0f ||
+        outLevelParam.automatable || !outLevelParam.transient || outLevelParam.min != -120.0f || outLevelParam.max != 24.0f) {
+        std::fprintf(stderr, "Telemetry contract: params=%d CompGR-index=%d OutLevel-index=%d\n", plugin.numParams(), kCompGR, kOutLevel);
         return 1;
     }
     if (plugin.get(kToneWarmth) != 0.0f || plugin.get(kToneClarity) != 0.0f) {
         std::fprintf(stderr, "Warmth and Clarity must default to neutral\n");
         return 1;
     }
-    if (std::fabs(plugin.get(kCompGR)) > 1.0e-6f) {
-        std::fprintf(stderr, "Comp GR must reset to 0 dB\n");
+    if (std::fabs(plugin.get(kCompGR)) > 1.0e-6f || plugin.get(kOutLevel) != -120.0f ||
+        plugin.displayText(kOutLevel).find("dB")==std::string::npos) {
+        std::fprintf(stderr, "Telemetry defaults or dB display are invalid\n");
         return 1;
     }
     plugin.set(kCompThresh, -24.0f);
@@ -869,6 +886,11 @@ int main()
     plugin.set(kPreamp, 0.0f);
     double phase = 0.0;
     render(plugin, 0.01f, 100, phase);
+    const float expectedOutputDb=static_cast<float>(20.0*std::log10(lastRenderedPeak));
+    if (!waitForOutputTelemetry(plugin,expectedOutputDb,0.4f) || plugin.displayText(kOutLevel).find("dB")==std::string::npos) {
+        std::fprintf(stderr, "Output peak readout mismatch: expected %.2f dB, got %.2f dB\n",expectedOutputDb,plugin.get(kOutLevel));
+        return 1;
+    }
     if (!waitForTelemetry(plugin,0.1f,0.0f) || !waitForHostNotifications(1)) {
         std::fprintf(stderr, "idle Comp GR telemetry was not published to the host\n");
         return 1;
@@ -915,6 +937,10 @@ int main()
     }
 
     render(plugin, 0.0f, 500, phase);
+    if (!waitForOutputTelemetry(plugin,-120.0f,0.01f,1000)) {
+        std::fprintf(stderr, "Output meter did not release to silence: %.2f dB\n",plugin.get(kOutLevel));
+        return 1;
+    }
     if (!waitForTelemetry(plugin,0.2f,0.0f)) {
         std::fprintf(stderr, "compressor release telemetry did not return to zero\n");
         return 1;
@@ -932,8 +958,8 @@ int main()
         std::fprintf(stderr, "host automation callback ran on the audio/test thread\n");
         return 1;
     }
-    if (std::fabs(plugin.get(kCompGR)) > 1.0e-6f) {
-        std::fprintf(stderr, "Comp GR reset must clear telemetry\n");
+    if (std::fabs(plugin.get(kCompGR)) > 1.0e-6f || plugin.get(kOutLevel) != -120.0f) {
+        std::fprintf(stderr, "Reset must clear both telemetry readouts\n");
         return 1;
     }
     std::puts("StrattTrack live telemetry and full-path Warmth/Clarity/Velvet audio regressions OK");
