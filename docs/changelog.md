@@ -1,3 +1,9 @@
+## StrattTrack 1.9.63 — expanded sanitizer coverage
+
+- Bump the plugin/host version while preserving UID `S4X3`, all 64 parameter IDs and indices, the seven MPC/FORCE pages, Clean program, 62-sample latency and MPC Sample 3+3 mapping.
+- Extend CI AddressSanitizer/UBSan execution to the input conditioning, Cleansweep cascade, compressor detector, gate runtime and Velvet colour tests. Existing regression and package checks remain active.
+- This is validation hardening only: no controls, DSP stages or sound-shaping defaults change.
+
 ## StrattTrack 1.9.60 — complete Imager removal
 
 Remove the Imager page, all associated parameter registrations, DSP stages, state, helpers and dedicated tests. The remaining seven MPC pages and all non-Imager channel-strip controls remain active. The parameter list and Clean preset are compacted to 63 active parameters; the MPC Sample 3+3 mapping remains Output, HP Freq, LP Freq, Preamp, Drive and Circuit Mix.
