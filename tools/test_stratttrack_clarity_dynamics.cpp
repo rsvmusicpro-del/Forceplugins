@@ -39,6 +39,10 @@ int main() {
     active.process(bypassL,bypassR,0.0f);
     assert(bypassL==0.25f && bypassR==-0.125f);
     assert(active.envelope()==0.0);
+    // Re-engagement must not inherit the detector history from before bypass.
+    float reengageL=0.0f,reengageR=0.0f;
+    active.process(reengageL,reengageR,1.0f);
+    assert(reengageL==0.0f && reengageR==0.0f && active.envelope()==0.0);
     // Repeated dry bypass calls must remain equivalent to a freshly cleared
     // instance; the bypass path should not need to clear the same state again.
     stratt::dsp::ClarityDynamics fresh;
@@ -54,10 +58,6 @@ int main() {
     fresh.process(freshL,freshR,1.0f);
     assert(activeL==freshL && activeR==freshR);
     assert(active.envelope()==fresh.envelope());
-    // Re-engagement must not inherit the detector history from before bypass.
-    float reengageL=0.0f,reengageR=0.0f;
-    active.process(reengageL,reengageR,1.0f);
-    assert(reengageL==0.0f && reengageR==0.0f && active.envelope()==0.0);
     // The stronger left channel must not drive a different gain on the right.
     assert(std::fabs(outLeft/inLeft-outRight/inRight)<1.0e-3);
 
