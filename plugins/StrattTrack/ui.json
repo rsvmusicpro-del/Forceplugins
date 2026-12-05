@@ -276,7 +276,10 @@
           "param": "Gate Hold",
           "widget": "knob"
         },
-        "empty",
+        {
+          "param": "Gate GR",
+          "widget": "readout"
+        },
         {
           "param": "Gate Release",
           "widget": "knob"
@@ -359,16 +362,62 @@
           "widget": "knob"
         },
         {
-          "param": "Velvet",
-          "widget": "knob"
+          "param": "Drive Bypass",
+          "widget": "switch"
+        },
+        {
+          "param": "Warmth Bypass",
+          "widget": "switch"
+        },
+        {
+          "param": "Clarity Bypass",
+          "widget": "switch"
+        },
+        {
+          "param": "Circuit Bypass",
+          "widget": "switch"
+        },
+        {
+          "param": "Sampler Bypass",
+          "widget": "switch"
+        },
+        {
+          "param": "Tape Bypass",
+          "widget": "switch"
+        }
+      ],
+      "background": "Fond.png"
+    },
+    {
+      "name": "Colour 2",
+      "background": "Fond.png",
+      "controls": [
+        {
+          "param": "Valve Bypass",
+          "widget": "switch"
+        },
+        {
+          "param": "Velvet Bypass",
+          "widget": "switch"
+        },
+        {
+          "param": "Colour Bypass",
+          "widget": "switch"
         },
         "empty",
         "empty",
         "empty",
         "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
         "empty"
-      ],
-      "background": "Fond.png"
+      ]
     },
     {
       "name": "Output",
