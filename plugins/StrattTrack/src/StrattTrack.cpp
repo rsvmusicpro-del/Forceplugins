@@ -1093,7 +1093,9 @@ private:
     void publishGateGainReductionMeter(std::unique_lock<std::mutex>& lock,int& lastTenths) {
         const float gain=finiteClamp(gateGainOut_.load(std::memory_order_relaxed),1.0e-4f,1.0f,1.0f);
         const int tenths=mpc::clamp(static_cast<int>(std::lround(-200.0f*std::log10(gain))),0,800);
-        if(tenths==lastTenths) return; lastTenths=tenths; lock.unlock();
+        if(tenths==lastTenths) return;
+        lastTenths=tenths;
+        lock.unlock();
         set(kGateGR,static_cast<float>(tenths)*0.1f); notifyHostParameterChanged(kGateGR); lock.lock();
     }
     void publishPeakMeter(std::unique_lock<std::mutex>& lock,int& lastTenths) {
