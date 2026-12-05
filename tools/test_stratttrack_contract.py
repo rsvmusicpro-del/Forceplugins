@@ -18,7 +18,7 @@ expected_controls = {
     "Filters": ["HP Freq", "LP Freq", "CS HP On", "CS HP Freq", "CS HP Ord", "CS LP On", "CS LP Freq", "CS LP Ord"],
     "Pultec EQ": ["Low Frequency", "LF Boost", "LF Attenuation", "High Frequency", "HF Boost", "HF Bandwidth (Q)", "HF Attenuation Frequency", "HF Attenuation"],
     "Graphic EQ": ["250 Hz", "315 Hz", "400 Hz", "500 Hz", "630 Hz", "800 Hz", "1 kHz", "1.25 kHz", "1.6 kHz", "2 kHz", "2.5 kHz", "3.15 kHz", "4 kHz", "5 kHz", "6.3 kHz", "8 kHz"],
-    "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate GR", "Gate Release", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp Detector", "Comp GR", "Comp Makeup"],
+    "Dynamics": ["Gate Thresh", "Gate Range", "Gate Attack", "Gate Hold", "Gate Release", "Gate GR", "Comp Thresh", "Comp Ratio", "Comp Attack", "Comp Release", "Comp Detector", "Comp GR", "Comp Makeup"],
     "Colour": ["Drive", "Drive Model", "Drive Bass", "Warmth", "Clarity", "Circuit Mix", "Sampler Taste", "Sampler Model", "Drive Bypass", "Tape", "Velvet", "Warmth Bypass", "Clarity Bypass", "Circuit Bypass", "Sampler Bypass", "Tape Bypass"],
     "Colour 2": ["Valve Bypass", "Velvet Bypass", "Colour Bypass"],
     "Output": ["Peak", "Out Pan", "Output"],
