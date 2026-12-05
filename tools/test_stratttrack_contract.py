@@ -76,6 +76,8 @@ tape = (root / "src" / "tape_colour.h").read_text(encoding="utf-8")
 velvet = (root / "src" / "velvet_colour.h").read_text(encoding="utf-8")
 assert "if (active_) reset();" in tape and "bool active_ = false;" in tape
 assert "if(active_) reset();" in velvet and "bool active_=false;" in velvet
+clarity = (root / "src" / "clarity_dynamics.h").read_text(encoding="utf-8")
+assert "if(active_) reset();" in clarity and "bool active_=false;" in clarity
 assert "if (!p.automatable[(size_t)i]) { ++skipped; continue; }" in host_sim
 assert "bool  transient = false;" in framework
 assert "compGr.transient = true;" in src
