@@ -567,7 +567,7 @@ public:
             0, 0, 0, 0, 0, 0,
             0, 0, 0, 0, 0, 0.0f,
             0, 0, 100, 0, 0, 0,
-            0, 0, 0 
+            0, 0, 0, -120.0f
         });
         // Lookup data is immutable and built before the host can start process().
         buildCompressorTables();
