@@ -1326,11 +1326,10 @@ assert signal_stage_positions == sorted(signal_stage_positions), (
 )
 print("StrattTrack requested end-to-end DSP signal order checks OK")
 
-# The mono doubler remains the final host parameter and is first in the Imager UI layout.
+# Keep the legacy parameter slots registered, but do not expose any retired Imager controls.
 assert "kImagerHighWidth, kStereoDoubler, kTape, kDriveModel, kDriveBassProtect, kSamplerModel, kCompDetector, kCount" in src
 assert 'addParam(mpc::boolParam("stereo_doubler","Stereo Doubler",false));' in src
-assert ui["pages"][1]["name"]=="Imager"
-assert [x["param"] for x in ui["pages"][1]["controls"] if isinstance(x,dict)]==["Stereo Doubler","Rotation","Bass Mono","Correlation","Mono Compatibility","Mono Threshold","Width","Low Width","Mid Width","High Width","Center","Depth"]
+assert all(not (isinstance(control,dict) and control.get("param") in {"Stereo Doubler","Rotation","Bass Mono","Correlation","Mono Compatibility","Mono Threshold","Width","Low Width","Mid Width","High Width","Center","Depth"}) for page in ui["pages"] for control in page["controls"])
 assert 'const bool monoInputBus=ctx.numInputs<2 || ctx.inputs==nullptr || ctx.inputs[1]==nullptr;' in src
 assert 'const float r=monoInputBus?l:' in src
 assert 'channelBalance>0.98f && fullBandRho>0.999f' in src
