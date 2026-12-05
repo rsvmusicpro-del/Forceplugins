@@ -383,12 +383,15 @@ struct Channel {
     float driveBassLowState=0.0f;
     float previousTubeInput=0.0f;
     bool hasPreviousTubeInput=false;
+    bool drivePathActive=false;
+    bool driveMidActive=false;
     stratt::dsp::TubeColour tubeColour;
     void reset(){inputDc.reset();console.reset();circuit.reset();velvet.reset();samplerTaste.reset();tape.reset();hp.reset();lp.reset();csHp.reset();csHpOld.reset();csLp.reset();csLpOld.reset();for(int i=0;i<16;++i) graphic[i].reset();
         ptHighBoost.reset();ptLfInteraction.reset();
         toneWarmthLow.reset();toneWarmthHigh.reset();toneClarityLow.reset();toneClarityPresence.reset();
         driveToneWarmthLow.reset();driveToneWarmthHigh.reset();driveToneClarityLow.reset();driveToneClarityPresence.reset();
         driveMidHp.reset();driveMidLp.reset();
+        drivePathActive=driveMidActive=false;
         ptLowBoostState=ptLowAttenState=ptHighAttenState=0;
         driveBassLowState=0.0f;
         previousTubeInput=0.0f;
@@ -964,13 +967,30 @@ public:
                 // controls while the blend remains after both tone stages.
                 float driven=clean;
                 if(mix>0.0f && drive>0.0f) {
+                    tone.drivePathActive=true;
                     float driveInput=clean-protectedLow;
                     if(midDriveWeight>0.0f) {
+                        tone.driveMidActive=true;
                         const float midBand=tone.driveMidLp.run(tone.driveMidHp.run(driveInput));
                         driveInput=stratt::dsp::linearBlend(driveInput,midBand,midDriveWeight);
-                    } else { tone.driveMidHp.reset(); tone.driveMidLp.reset(); }
+                    } else if(tone.driveMidActive) {
+                        // Clear the mid-band memories once when leaving this model.
+                        tone.driveMidHp.reset(); tone.driveMidLp.reset();
+                        tone.driveMidActive=false;
+                    }
                     driven=tone.circuit.process(driveInput,drive,driveModel)+protectedLow;
-                } else { tone.circuit.reset(); tone.driveMidHp.reset(); tone.driveMidLp.reset(); }
+                } else {
+                    // The dry Drive path is the common default. Reset nonlinear
+                    // and mid-band memories only on the active-to-bypass edge.
+                    if(tone.drivePathActive) {
+                        tone.circuit.reset();
+                        tone.drivePathActive=false;
+                    }
+                    if(tone.driveMidActive) {
+                        tone.driveMidHp.reset(); tone.driveMidLp.reset();
+                        tone.driveMidActive=false;
+                    }
+                }
                 float cleanTone=clean;
                 cleanTone=tone.toneWarmthLow.run(cleanTone);
                 cleanTone=tone.toneWarmthHigh.run(cleanTone);
