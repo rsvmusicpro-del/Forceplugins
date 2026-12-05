@@ -82,7 +82,7 @@ assert all(token not in src.lower() for token in (
 assert not (root / "src" / "mono_compatibility.h").exists()
 assert not (root / "src" / "stereo_doubler.h").exists()
 assert manifest["uid"] == "S4X3" and manifest["numInputs"] == 2 and manifest["numOutputs"] == 2
-assert manifest["version"] == "1.9.60"
+assert manifest["version"] == "1.9.61"
 assert [(x["parameter"], x["label"]) for x in manifest["knobs"]] == [(0, "Output"), (6, "HP Freq"), (7, "LP Freq")]
 assert [(x["parameter"], x["label"]) for x in manifest["shiftKnobs"]] == [(1, "Preamp"), (17, "Drive"), (18, "Circuit Mix")]
 programs = re.findall(r'addProgram\("([^"]+)",\s*\{([^}]*)\}\)', src)
