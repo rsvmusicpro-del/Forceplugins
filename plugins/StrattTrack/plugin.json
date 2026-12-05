@@ -39,7 +39,7 @@
   ],
   "file32": "VST/stratttrack-arm32.so",
   "file64": "VST/stratttrack-arm64.so",
-  "description": "StrattTrack stereo channel strip: Input conditioning and polarity, serial filters, Pultec EQ, 16-band Graphic EQ, linked gate/compressor with Peak/RMS detection, selectable ADAA Drive circuits, Warmth, Clarity, sampler colour, Tape, Valve and Velvet saturation.",
+  "description": "StrattTrack stereo channel strip with Input conditioning and polarity, Console7 input emulation, serial filters, Pultec EQ, 16-band Graphic EQ, linked gate/compressor with Peak/RMS detection, selectable ADAA Drive circuits, Warmth, Clarity, sampler colour, Tape, Valve and Velvet saturation.",
   "author": "Stratt",
   "url": "",
   "license": "MIT"
