@@ -45,8 +45,8 @@ for page in ui["pages"]:
 
 ids = re.findall(r'addParam\(mpc::(?:floatParam|boolParam|logParam|choiceParam)\("([^"]+)"', src)
 ids.insert(52, "comp_gr")  # transient host telemetry is declared separately.
-ids.append("out_level")  # appended read-only output telemetry preserves existing parameter indices.
-ids.append("gate_gr")
+ids.insert(63, "out_level")  # read-only output telemetry precedes the appended controls.
+ids.insert(64, "gate_gr")  # gate telemetry follows the existing output meter.
 # Appended bypass IDs are already captured by the addParam(boolParam(...)) scan.
 expected_ids = [
     "output", "preamp", "phase_l", "phase_r", "pan_l", "pan_r", "hp_freq", "lp_freq",
