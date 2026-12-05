@@ -69,6 +69,13 @@ assert "for(int blockStart=0;blockStart<n;blockStart+=64)" in src
 assert "graphicEqActiveBands[graphicEqActiveCount++]=band;" in src
 assert "x=s.graphic[graphicEqActiveBands[active]].run(x);" in src
 assert "if(!std::isfinite(x)) x=0.0f;" in src
+
+# Stateful colour modules clear their wet memories only on the active-to-bypass
+# transition, avoiding repeated per-sample resets while preserving clean bypass.
+tape = (root / "src" / "tape_colour.h").read_text(encoding="utf-8")
+velvet = (root / "src" / "velvet_colour.h").read_text(encoding="utf-8")
+assert "if (active_) reset();" in tape and "bool active_ = false;" in tape
+assert "if(active_) reset();" in velvet and "bool active_=false;" in velvet
 assert "if (!p.automatable[(size_t)i]) { ++skipped; continue; }" in host_sim
 assert "bool  transient = false;" in framework
 assert "compGr.transient = true;" in src
