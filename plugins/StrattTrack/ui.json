@@ -365,8 +365,8 @@
           "widget": "knob"
         },
         {
-          "param": "Drive Bypass",
-          "widget": "switch"
+          "param": "Velvet",
+          "widget": "knob"
         },
         {
           "param": "Warmth Bypass",
