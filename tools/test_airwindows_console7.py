@@ -74,7 +74,9 @@ for branch, plugin, ui_name, param_count, ver in [
     assert "Console7" in manifest["description"]
 stratt_source = (root / "plugins/StrattTrack/src/StrattTrack.cpp").read_text()
 manifest_version = json.loads((root / "plugins/StrattTrack/plugin.json").read_text())["version"]
-assert re.search(r"x\\.version=(\\d+);", stratt_source).group(1) == manifest_version.replace(".", "")
+version_match = re.search(r"x\.version=(\d+);", stratt_source)
+assert version_match is not None, "StrattTrack C++ version declaration not found"
+assert version_match.group(1) == manifest_version.replace(".", "")
 assert "ptLfF*10.0f" in stratt_source  # Pultec LF interaction contour follows the measured decade-above centre.
 
 assert checked == 1
