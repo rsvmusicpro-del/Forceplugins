@@ -865,10 +865,10 @@ public:
                     csLpWet=stratt::dsp::linearBlend(old,csLpWet,csLpOrderMix);
                 }
                 x = stratt::dsp::linearBlend(x,csLpWet,csLpMix);
-                s.ptLowBoostState+=ptLowBoostAlpha*(x-s.ptLowBoostState); x+=(ptLowBoostGain-1.0f)*s.ptLowBoostState;
-                s.ptLowAttenState+=ptLowAttenAlpha*(x-s.ptLowAttenState); x+=(ptLowAttenGain-1.0f)*s.ptLowAttenState;
+                s.ptLowBoostState=stratt::dsp::flushDenormal(s.ptLowBoostState+ptLowBoostAlpha*(x-s.ptLowBoostState)); x+=(ptLowBoostGain-1.0f)*s.ptLowBoostState;
+                s.ptLowAttenState=stratt::dsp::flushDenormal(s.ptLowAttenState+ptLowAttenAlpha*(x-s.ptLowAttenState)); x+=(ptLowAttenGain-1.0f)*s.ptLowAttenState;
                 x=s.ptLfInteraction.run(x); x=s.ptHighBoost.run(x);
-                s.ptHighAttenState+=ptHighAttenAlpha*(x-s.ptHighAttenState); x=s.ptHighAttenState+ptHighAttenGain*(x-s.ptHighAttenState);
+                s.ptHighAttenState=stratt::dsp::flushDenormal(s.ptHighAttenState+ptHighAttenAlpha*(x-s.ptHighAttenState)); x=s.ptHighAttenState+ptHighAttenGain*(x-s.ptHighAttenState);
                 // The active-band list is built once per 64-frame block, so
                 // neutral bands cost no per-sample branch or biquad call.
                 for(int active=0;active<graphicEqActiveCount;++active)
@@ -885,7 +885,7 @@ public:
             const float compR=finiteClamp(std::fabs(*samples[1]),0.0f,16.0f,0.0f);
             const float peak=std::fmax(compL,compR);
             const float peakCoef=peak>detector_?compAtk:compRel;
-            detector_=peakCoef*detector_+(1.0f-peakCoef)*peak;
+            detector_=stratt::dsp::flushDenormal(peakCoef*detector_+(1.0f-peakCoef)*peak);
             // Keep a parallel stereo-linked power envelope available so Peak/RMS
             // mode automation never has to reset or abruptly re-prime detector state.
             // Max-channel power preserves threshold calibration for hard-panned sources.
@@ -1016,7 +1016,7 @@ public:
             // A short 500 ms peak-release approximation keeps transients visible
             // between UI refreshes; the telemetry calculation does not alter audio.
             const float peakRelease=mpc::clamp(1.0f-static_cast<float>(blockFrames)/(0.5f*std::fmax(sr_,1.0f)),0.0f,1.0f);
-            outputPeakHold_=std::fmax(outputBlockPeak,outputPeakHold_*peakRelease);
+            outputPeakHold_=stratt::dsp::flushDenormal(std::fmax(outputBlockPeak,outputPeakHold_*peakRelease));
             outputPeakOut_.store(outputPeakHold_,std::memory_order_relaxed);
             // Publish once per 64-frame UI refresh, never inside the per-sample loop.
             // This is compressor-only reduction; gate attenuation and makeup are excluded.
