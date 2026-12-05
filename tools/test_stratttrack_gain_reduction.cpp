@@ -22,7 +22,7 @@ VstIntPtr telemetryHostCallback(AEffect*, VstInt32 opcode, VstInt32 index,
                                 VstIntPtr, void*, float)
 {
     if(opcode==audioMasterAutomate) {
-        if((index!=kCompGR && index!=kOutLevel) || std::this_thread::get_id()==testMainThread)
+        if((index!=kCompGR && index!=kOutLevel && index!=kGateGR) || std::this_thread::get_id()==testMainThread)
             hostCallbackOnAudioThread.store(true,std::memory_order_relaxed);
         hostNotifications.fetch_add(1,std::memory_order_relaxed);
     }
@@ -34,6 +34,17 @@ bool waitForTelemetry(StrattTrack& plugin,float upperBound,float lowerBound,int 
     const auto deadline=std::chrono::steady_clock::now()+std::chrono::milliseconds(timeoutMs);
     do {
         const float value=plugin.get(kCompGR);
+        if(std::isfinite(value) && value>=lowerBound && value<=upperBound) return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    } while(std::chrono::steady_clock::now()<deadline);
+    return false;
+}
+
+bool waitForGateTelemetry(StrattTrack& plugin,float upperBound,float lowerBound,int timeoutMs=500)
+{
+    const auto deadline=std::chrono::steady_clock::now()+std::chrono::milliseconds(timeoutMs);
+    do {
+        const float value=plugin.get(kGateGR);
         if(std::isfinite(value) && value>=lowerBound && value<=upperBound) return true;
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
     } while(std::chrono::steady_clock::now()<deadline);
@@ -877,8 +888,9 @@ int main()
     plugin.prepare(48000.0, kFrames);
     const mpc::Param& compGrParam=plugin.param(kCompGR);
     const mpc::Param& outLevelParam=plugin.param(kOutLevel);
-    if (plugin.numParams() != 64 || compGrParam.automatable || !compGrParam.transient || compGrParam.max != 132.0f ||
-        outLevelParam.automatable || !outLevelParam.transient || outLevelParam.min != -120.0f || outLevelParam.max != 24.0f) {
+    const mpc::Param& gateGrParam=plugin.param(kGateGR);
+    if (plugin.numParams() != 74 || compGrParam.automatable || !compGrParam.transient || compGrParam.max != 132.0f ||
+        outLevelParam.automatable || !outLevelParam.transient || outLevelParam.min != -120.0f || outLevelParam.max != 24.0f || gateGrParam.automatable || !gateGrParam.transient || gateGrParam.max != 80.0f) {
         std::fprintf(stderr, "Telemetry contract: params=%d CompGR-index=%d OutLevel-index=%d\n", plugin.numParams(), kCompGR, kOutLevel);
         return 1;
     }
@@ -886,7 +898,7 @@ int main()
         std::fprintf(stderr, "Warmth and Clarity must default to neutral\n");
         return 1;
     }
-    if (std::fabs(plugin.get(kCompGR)) > 1.0e-6f || plugin.get(kOutLevel) != -120.0f ||
+    if (std::fabs(plugin.get(kCompGR)) > 1.0e-6f || plugin.get(kGateGR) != 0.0f || plugin.get(kOutLevel) != -120.0f ||
         plugin.displayText(kOutLevel).find("dB")==std::string::npos) {
         std::fprintf(stderr, "Telemetry defaults or dB display are invalid\n");
         return 1;
@@ -970,6 +982,20 @@ int main()
         std::fprintf(stderr, "compressor release must return Comp GR near 0 dB: %.3f dB\n", plugin.get(kCompGR));
         return 1;
     }
+    // Gate GR is independently published from the gate envelope, not the compressor.
+    plugin.set(kCompThresh,0.0f); plugin.set(kCompRatio,1.0f); plugin.set(kPreamp,0.0f);
+    for(int band=0;band<16;++band) plugin.set(kGraphicEq01+band,0.0f);
+    plugin.set(kGateThresh,-20.0f); plugin.set(kGateRange,60.0f);
+    plugin.set(kGateAttack,1.0f); plugin.set(kGateRelease,5.0f); plugin.set(kGateHold,0.0f);
+    render(plugin,0.01f,400,phase);
+    if(!waitForGateTelemetry(plugin,80.0f,45.0f) || plugin.displayText(kGateGR).find("dB")==std::string::npos) {
+        std::fprintf(stderr,"closed Gate GR was not published: %.2f dB\n",plugin.get(kGateGR)); return 1;
+    }
+    render(plugin,0.8f,400,phase);
+    if(!waitForGateTelemetry(plugin,0.2f,0.0f)) {
+        std::fprintf(stderr,"open Gate GR did not return to zero: %.2f dB\n",plugin.get(kGateGR)); return 1;
+    }
+
     plugin.reset();
     if (!waitForOutputTelemetry(plugin,-120.0f,0.01f,500)) {
         std::fprintf(stderr, "Output meter reset was not published\\n");
@@ -983,7 +1009,7 @@ int main()
         std::fprintf(stderr, "host automation callback ran on the audio/test thread\n");
         return 1;
     }
-    if (std::fabs(plugin.get(kCompGR)) > 1.0e-6f || plugin.get(kOutLevel) != -120.0f) {
+    if (std::fabs(plugin.get(kCompGR)) > 1.0e-6f || plugin.get(kGateGR) > 0.2f || plugin.get(kOutLevel) != -120.0f) {
         std::fprintf(stderr, "Reset must clear both telemetry readouts\n");
         return 1;
     }
