@@ -108,13 +108,15 @@ void render(StrattTrack& plugin, float amplitude, int blocks, double& phase, dou
         context.numFrames = kFrames;
         context.sampleRate = 48000.0;
         plugin.process(context);
+        double blockPeak=0.0;
         for (int i = 0; i < kFrames; ++i) {
-            lastRenderedPeak=std::max(lastRenderedPeak,static_cast<double>(std::max(std::fabs(outL[i]),std::fabs(outR[i]))));
+            blockPeak=std::max(blockPeak,static_cast<double>(std::max(std::fabs(outL[i]),std::fabs(outR[i]))));
             if (!std::isfinite(outL[i]) || !std::isfinite(outR[i])) {
                 std::fprintf(stderr, "non-finite output at block %d frame %d\n", block, i);
                 std::exit(1);
             }
         }
+        lastRenderedPeak=blockPeak; // Recent block, matching the meter's live release envelope.
     }
 }
 
