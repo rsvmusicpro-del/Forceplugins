@@ -276,16 +276,16 @@
           "param": "Gate Hold",
           "widget": "knob"
         },
-        {
-          "param": "Gate GR",
-          "widget": "readout"
-        },
+        "empty",
         {
           "param": "Gate Release",
           "widget": "knob"
         },
         "empty",
-        "empty",
+        {
+          "param": "Gate GR",
+          "widget": "readout"
+        },
         {
           "param": "Comp Thresh",
           "widget": "knob"
