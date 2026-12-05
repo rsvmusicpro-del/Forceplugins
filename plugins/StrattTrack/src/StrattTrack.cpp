@@ -606,6 +606,7 @@ public:
     }
     void reset() override {
         for(auto &c:ch_) c.reset();
+        clarityDynamics_.reset();
         detector_=compRmsDetector_=compRmsEnvelope_=gateDetector_=0.0f; gateGain_=compGain_=1.0f; gateOpen_=true; gateHoldRemaining_=0;
         compGainOut_.store(1.0f,std::memory_order_relaxed);
         outputPeakHold_=0.0f;
