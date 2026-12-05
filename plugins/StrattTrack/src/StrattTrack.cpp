@@ -756,6 +756,8 @@ public:
             const float swapSideGain=std::cos(invertLR*kPi);
             float graphicEqGains[16];
             float graphicEqQValues[16];
+            int graphicEqActiveBands[16];
+            int graphicEqActiveCount=0;
             // Warmth adds restrained low-body and softens the top; Clarity trims
             // low-mid masking while adding a broad presence lift. Both are neutral at 0.
             const float warmth=toneWarmth_.next(finiteClamp(get(kToneWarmth),0,100,0)*0.01f,filterSmooth);
@@ -788,6 +790,7 @@ public:
                 // Keep saved values, but do not collapse unavailable upper bands onto
                 // the same Nyquist-clamped centre at low sample rates.
                 graphicEqGains[band]=nominalFrequency<=sr_*0.49f?smoothedGraphicGain:0.0f;
+                if(graphicEqGains[band]!=0.0f) graphicEqActiveBands[graphicEqActiveCount++]=band;
                 if(graphicEqGains[band]==0.0f) graphicEqQValues[band]=0.70710678f;
                 else {
                     const float bandwidth=graphicEqBandwidth(graphicEqGains[band],band,sr_,bandFrequency);
@@ -866,7 +869,13 @@ public:
                 s.ptLowAttenState+=ptLowAttenAlpha*(x-s.ptLowAttenState); x+=(ptLowAttenGain-1.0f)*s.ptLowAttenState;
                 x=s.ptLfInteraction.run(x); x=s.ptHighBoost.run(x);
                 s.ptHighAttenState+=ptHighAttenAlpha*(x-s.ptHighAttenState); x=s.ptHighAttenState+ptHighAttenGain*(x-s.ptHighAttenState);
-                for(int band=0;band<16;++band) x=s.graphic[band].run(x);
+                // The active-band list is built once per 64-frame block, so
+                // neutral bands cost no per-sample branch or biquad call.
+                for(int active=0;active<graphicEqActiveCount;++active)
+                    x=s.graphic[graphicEqActiveBands[active]].run(x);
+                // Preserve the inactive-biquad path's finite-sample guard even
+                // when every graphic band is bypassed.
+                if(!std::isfinite(x)) x=0.0f;
                 *samples[ch]=x;
             }
             // One linked-stereo dynamics detector/gain computer: both channels
