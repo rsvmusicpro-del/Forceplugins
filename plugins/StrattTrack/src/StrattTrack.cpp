@@ -643,10 +643,11 @@ public:
         samplerModel_.snap(finiteClamp(static_cast<float>(getInt(kSamplerModel)),0,3,0));
         tape_.snap(finiteClamp(get(kTape),0,100,0)*0.01f);
         toneCoefficientsValid_=false;
+        ptCoefficientsValid_=false;
         clarityDynamics_.prepare(sr_);
         hpFreq_.snap(finiteClamp(get(kHpFreq),20,1000,20));
         lpFreq_.snap(finiteClamp(get(kLpFreq),1000,22000,22000));
-        for(int i=0;i<16;++i) graphicEqGain_[i].snap(finiteClamp(get(kGraphicEq01+i),-12.0f,12.0f,0.0f));
+        for(int i=0;i<16;++i) { graphicEqGain_[i].snap(finiteClamp(get(kGraphicEq01+i),-12.0f,12.0f,0.0f)); graphicEqAppliedValid_[i]=false; }
         csHpEnable_.snap(getBool(kCsHpEnable)?1.0f:0.0f);
         csHpFreq_.snap(finiteClamp(get(kCsHpFreq),20,11000,20));
         csLpEnable_.snap(getBool(kCsLpEnable)?1.0f:0.0f);
@@ -733,9 +734,27 @@ public:
             // Keep the measured shelf split (sqrt(2)) and place the fitted interaction contour at that documented decade; no control or state mapping changes.
             const float ptInteractionDb=(ptLfBoost>0 && ptLfAtten>0)?5.0f*(1.0f-std::exp(-std::fmin(ptLfBoost,ptLfAtten)/5.0f)):0.0f;
             const float ptHfQ=1.60f-1.15f*(ptBandwidth*0.01f);
-            for(int c=0;c<2;++c) {
-                ch_[c].ptHighBoost.resonantBoost(sr_,ptHfF,ptHfQ,ptHfBoost*(0.5f+0.5f*(1.0f-ptBandwidth*0.01f)));
-                ch_[c].ptLfInteraction.bell(sr_,finiteClamp(ptLfF*10.0f,100.0f,sr_*0.45f,1000.0f),0.70f,-ptInteractionDb);
+            const float ptHfEffectiveBoost=ptHfBoost*(0.5f+0.5f*(1.0f-ptBandwidth*0.01f));
+            const float ptInteractionFrequency=finiteClamp(ptLfF*10.0f,100.0f,sr_*0.45f,1000.0f);
+            // Pultec coefficient design is expensive (pow/trig) and these
+            // controls are commonly static for entire sessions. Preserve filter
+            // memories while redesigning only when a smoothed input changes.
+            const bool ptCoefficientsChanged=!ptCoefficientsValid_ ||
+                ptHfF!=ptHighFrequencyCached_ || ptHfQ!=ptHighQCached_ ||
+                ptHfEffectiveBoost!=ptHighBoostCached_ ||
+                ptInteractionFrequency!=ptInteractionFrequencyCached_ ||
+                ptInteractionDb!=ptInteractionDepthCached_;
+            if(ptCoefficientsChanged) {
+                for(int c=0;c<2;++c) {
+                    ch_[c].ptHighBoost.resonantBoost(sr_,ptHfF,ptHfQ,ptHfEffectiveBoost);
+                    ch_[c].ptLfInteraction.bell(sr_,ptInteractionFrequency,0.70f,-ptInteractionDb);
+                }
+                ptHighFrequencyCached_=ptHfF;
+                ptHighQCached_=ptHfQ;
+                ptHighBoostCached_=ptHfEffectiveBoost;
+                ptInteractionFrequencyCached_=ptInteractionFrequency;
+                ptInteractionDepthCached_=ptInteractionDb;
+                ptCoefficientsValid_=true;
             }
             // Refresh input/output pan and Input-page L/R inversion every 64 frames.
             // Elapsed-frame smoothing keeps automation independent of host block size.
@@ -789,6 +808,18 @@ public:
                     const float bandwidth=graphicEqBandwidth(graphicEqGains[band],band,sr_,bandFrequency);
                     graphicEqQValues[band]=graphicEqQ(sr_,bandFrequency,bandwidth);
                 }
+                // Graphic-EQ centres and sample rate are fixed between prepare()
+                // calls. Redesign a band's two biquads only when its smoothed gain
+                // changes; steady-state playback avoids 32 redundant pow/trig designs
+                // per 64-frame control quantum without changing filter memory.
+                if(!graphicEqAppliedValid_[band] ||
+                   graphicEqAppliedGain_[band]!=graphicEqGains[band]) {
+                    for(int c=0;c<2;++c)
+                        ch_[c].graphic[band].bell(sr_,nominalFrequency,
+                            graphicEqQValues[band],graphicEqGains[band]);
+                    graphicEqAppliedGain_[band]=graphicEqGains[band];
+                    graphicEqAppliedValid_[band]=true;
+                }
             }
             const float hp=smoothLog(hpFreq_.v,hpTarget,filterSmooth); hpFreq_.snap(hp);
             const float lp=smoothLog(lpFreq_.v,lpTarget,filterSmooth); lpFreq_.snap(lp);
@@ -796,7 +827,6 @@ public:
             const float csLp=smoothLog(csLpFreq_.v,csLpTarget,filterSmooth); csLpFreq_.snap(csLp);
             for(int c=0;c<2;++c) {
                 ch_[c].hp.setCutoff(sr_,hp); ch_[c].lp.setCutoff(sr_,lp);
-                for(int band=0;band<16;++band) ch_[c].graphic[band].bell(sr_,kGraphicEqFrequencies[band],graphicEqQValues[band],graphicEqGains[band]);
                 if(csHpOrderChanged) ch_[c].csHpOld=ch_[c].csHp;
                 if(csLpOrderChanged) ch_[c].csLpOld=ch_[c].csLp;
                 ch_[c].csHp.set(sr_,csHp,csHpAppliedOrder); ch_[c].csLp.set(sr_,csLp,csLpAppliedOrder);
@@ -1136,8 +1166,13 @@ private:
     stratt::dsp::ClarityDynamics clarityDynamics_;
     float toneWarmthCached_=0.0f,toneClarityCached_=0.0f;
     bool toneCoefficientsValid_=false;
+    float ptHighFrequencyCached_=0.0f,ptHighQCached_=0.0f,ptHighBoostCached_=0.0f;
+    float ptInteractionFrequencyCached_=0.0f,ptInteractionDepthCached_=0.0f;
+    bool ptCoefficientsValid_=false;
     Smooth hpFreq_,lpFreq_;
     Smooth graphicEqGain_[16];
+    float graphicEqAppliedGain_[16]{};
+    bool graphicEqAppliedValid_[16]{};
     Smooth ptLowFreq_,ptLowBoost_,ptLowAtten_,ptHighFreq_,ptHighBoost_,ptBandwidth_,ptHighAttenFreq_,ptHighAtten_;
     // Linked dynamics state is separate from per-channel filter/colour state.
     float detector_=0.0f, compRmsDetector_=0.0f, compRmsEnvelope_=0.0f, gateDetector_=0.0f, gateGain_=1.0f, compGain_=1.0f;

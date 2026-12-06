@@ -67,6 +67,22 @@ assert "const int n=ctx.numFrames>0?ctx.numFrames:0;" in src
 assert "for(int blockStart=0;blockStart<n;blockStart+=64)" in src
 assert "graphicEqActiveBands[graphicEqActiveCount++]=band;" in src
 assert "x=s.graphic[graphicEqActiveBands[active]].run(x);" in src
+# Coefficient caches must key every smoothed Pultec control that affects the
+# transfer function and be invalidated on reset; filter memories stay intact.
+assert "const bool ptCoefficientsChanged=!ptCoefficientsValid_ ||" in src
+assert "ptHfF!=ptHighFrequencyCached_" in src
+assert "ptHfQ!=ptHighQCached_" in src
+assert "ptHfEffectiveBoost!=ptHighBoostCached_" in src
+assert "ptInteractionFrequency!=ptInteractionFrequencyCached_" in src
+assert "ptInteractionDb!=ptInteractionDepthCached_" in src
+assert "ptCoefficientsValid_=false;" in src
+assert "if(ptCoefficientsChanged) {" in src
+# The expensive Pultec designs must live exclusively inside the cache miss.
+pt_start = src.index("const bool ptCoefficientsChanged=")
+pt_end = src.index("// Refresh input/output pan", pt_start)
+pt_block = src[pt_start:pt_end]
+assert pt_block.count(".resonantBoost(") == 1
+assert pt_block.count(".bell(") == 1
 assert "if(graphicEqActiveCount==0 || graphicEqActiveBands[0]>0)" in src
 assert "x=std::isfinite(x)?stratt::dsp::flushDenormal(x):0.0f;" in src
 assert "if(!std::isfinite(x)) x=0.0f;" in src
