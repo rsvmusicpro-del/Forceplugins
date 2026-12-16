@@ -9,6 +9,30 @@
 
 namespace stratt { namespace dsp {
 
+namespace detail {
+// Fixed 63-tap symmetric FIR helpers shared by Sampler Taste and its regression.
+inline void symmetrizeFir63(double* coefficients) {
+    for (int i=0;i<31;++i) {
+        const double symmetric=0.5*(coefficients[i]+coefficients[62-i]);
+        coefficients[i]=coefficients[62-i]=symmetric;
+    }
+}
+inline float symmetricFir63(const float* history,int writeIndex,const float* coefficients) {
+    const int newest=writeIndex>0?writeIndex-1:62;
+    int centre=newest-31;
+    if (centre<0) centre+=63;
+    float output=history[centre]*coefficients[31];
+    for (int i=0;i<31;++i) {
+        int newer=newest-i;
+        int older=newest-(62-i);
+        if (newer<0) newer+=63;
+        if (older<0) older+=63;
+        output+=(history[newer]+history[older])*coefficients[i];
+    }
+    return output;
+}
+} // namespace detail
+
 class SamplerTaste {
 public:
     // Symmetric round-to-nearest (ties away from zero) for signed PCM codes.
@@ -72,22 +96,8 @@ public:
         pushInput(bounded);
 
         if (phase_==0) {
-            // The 63-tap windowed-sinc decimator is symmetric. Pair samples
-            // equidistant from its centre so 63 MACs become 32, a useful
-            // reduction on the MPC/Force ARM targets. The centre tap is handled
-            // once; ring indices need at most one wrap because the FIR is <2x
-            // the history length.
-            const int newest=inputWrite_>0?inputWrite_-1:kTaps-1;
-            int centre=newest-kTaps/2;
-            if (centre<0) centre+=kTaps;
-            float decimated=inputHistory_[centre]*decimator_[kTaps/2];
-            for (int i=0;i<kTaps/2;++i) {
-                int newer=newest-i;
-                int older=newest-(kTaps-1-i);
-                if (newer<0) newer+=kTaps;
-                if (older<0) older+=kTaps;
-                decimated+=(inputHistory_[newer]+inputHistory_[older])*decimator_[i];
-            }
+            // Paired symmetric FIR evaluation: 63 MACs become 32.
+            const float decimated=detail::symmetricFir63(inputHistory_,inputWrite_,decimator_);
             const int pcm=roundToNearest(static_cast<double>(decimated)*32767.0);
             const int16_t decoded=decodeIma(encodeIma(clamp16(pcm)));
             pushLowRate(static_cast<float>(decoded)*(1.0f/32768.0f));
@@ -187,13 +197,9 @@ private:
             sum+=h[i];
         }
         for (int i=0;i<kTaps;++i) h[i]/=sum;
-        // Make the mathematically even windowed-sinc kernel exactly symmetric
-        // after floating-point evaluation. This enables a paired FIR dot
-        // product in the decimator without changing its intended response.
-        for (int i=0;i<kTaps/2;++i) {
-            const double symmetric=0.5*(h[i]+h[kTaps-1-i]);
-            h[i]=h[kTaps-1-i]=symmetric;
-        }
+        // Make the mathematically even kernel exactly symmetric before
+        // quantization so the paired FIR dot product is response-preserving.
+        detail::symmetrizeFir63(h);
         for (int i=0;i<kTaps;++i)
             decimator_[i]=static_cast<float>(h[i]);
         phaseTaps_=(kTaps+ratio_-1)/ratio_;
