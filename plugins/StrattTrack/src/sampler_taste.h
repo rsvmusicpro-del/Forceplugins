@@ -78,7 +78,9 @@ public:
             // once; ring indices need at most one wrap because the FIR is <2x
             // the history length.
             const int newest=inputWrite_>0?inputWrite_-1:kTaps-1;
-            float decimated=inputHistory_[newest]*decimator_[kTaps/2];
+            int centre=newest-kTaps/2;
+            if (centre<0) centre+=kTaps;
+            float decimated=inputHistory_[centre]*decimator_[kTaps/2];
             for (int i=0;i<kTaps/2;++i) {
                 int newer=newest-i;
                 int older=newest-(kTaps-1-i);
