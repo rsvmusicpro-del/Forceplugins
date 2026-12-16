@@ -7,6 +7,37 @@ int main() {
     // Signed PCM quantization must be odd-symmetric, including exact half steps.
     // This guards against a DC bias from floor(x + 0.5) on negative samples.
     using stratt::dsp::SamplerTaste;
+
+    // The optimized 63-tap FIR must match the direct symmetric convolution
+    // for every circular write position, including the zero-index wrap case.
+    double symmetricCoefficients[63];
+    for(int i=0;i<63;++i)
+        symmetricCoefficients[i]=std::sin(0.19*i)+0.003*i;
+    stratt::dsp::detail::symmetrizeFir63(symmetricCoefficients);
+    float firCoefficients[63];
+    for(int i=0;i<63;++i) {
+        if(symmetricCoefficients[i]!=symmetricCoefficients[62-i]) return 23;
+        firCoefficients[i]=static_cast<float>(symmetricCoefficients[i]);
+    }
+    for(int trial=0;trial<128;++trial) {
+        float history[63];
+        for(int i=0;i<63;++i)
+            history[i]=static_cast<float>(std::sin(0.071*(i+trial*67))
+                                         +0.2*std::cos(0.037*(i*3+trial)));
+        for(int write=0;write<63;++write) {
+            const int newest=write>0?write-1:62;
+            float direct=0.0f;
+            for(int tap=0;tap<63;++tap) {
+                int index=newest-tap;
+                if(index<0) index+=63;
+                direct+=history[index]*firCoefficients[tap];
+            }
+            const float paired=stratt::dsp::detail::symmetricFir63(
+                history,write,firCoefficients);
+            if(!std::isfinite(paired)||std::fabs(direct-paired)>1.0e-5f)
+                return 24;
+        }
+    }
     if (SamplerTaste::roundToNearest(0.5) != 1 ||
         SamplerTaste::roundToNearest(-0.5) != -1 ||
         SamplerTaste::roundToNearest(1.49) != 1 ||

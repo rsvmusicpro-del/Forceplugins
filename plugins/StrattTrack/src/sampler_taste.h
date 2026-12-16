@@ -9,6 +9,30 @@
 
 namespace stratt { namespace dsp {
 
+namespace detail {
+// Fixed 63-tap symmetric FIR helpers shared by Sampler Taste and its regression.
+inline void symmetrizeFir63(double* coefficients) {
+    for (int i=0;i<31;++i) {
+        const double symmetric=0.5*(coefficients[i]+coefficients[62-i]);
+        coefficients[i]=coefficients[62-i]=symmetric;
+    }
+}
+inline float symmetricFir63(const float* history,int writeIndex,const float* coefficients) {
+    const int newest=writeIndex>0?writeIndex-1:62;
+    int centre=newest-31;
+    if (centre<0) centre+=63;
+    float output=history[centre]*coefficients[31];
+    for (int i=0;i<31;++i) {
+        int newer=newest-i;
+        int older=newest-(62-i);
+        if (newer<0) newer+=63;
+        if (older<0) older+=63;
+        output+=(history[newer]+history[older])*coefficients[i];
+    }
+    return output;
+}
+} // namespace detail
+
 class SamplerTaste {
 public:
     // Symmetric round-to-nearest (ties away from zero) for signed PCM codes.
@@ -72,12 +96,8 @@ public:
         pushInput(bounded);
 
         if (phase_==0) {
-            float decimated=0.0f;
-            for (int i=0;i<kTaps;++i) {
-                int index=inputWrite_-1-i;
-                if (index<0) index+=kTaps;
-                decimated+=inputHistory_[index]*decimator_[i];
-            }
+            // Paired symmetric FIR evaluation: 63 MACs become 32.
+            const float decimated=detail::symmetricFir63(inputHistory_,inputWrite_,decimator_);
             const int pcm=roundToNearest(static_cast<double>(decimated)*32767.0);
             const int16_t decoded=decodeIma(encodeIma(clamp16(pcm)));
             pushLowRate(static_cast<float>(decoded)*(1.0f/32768.0f));
@@ -176,10 +196,12 @@ private:
             h[i]=2.0*cutoff*sinc*window;
             sum+=h[i];
         }
-        for (int i=0;i<kTaps;++i) {
-            h[i]/=sum;
+        for (int i=0;i<kTaps;++i) h[i]/=sum;
+        // Make the mathematically even kernel exactly symmetric before
+        // quantization so the paired FIR dot product is response-preserving.
+        detail::symmetrizeFir63(h);
+        for (int i=0;i<kTaps;++i)
             decimator_[i]=static_cast<float>(h[i]);
-        }
         phaseTaps_=(kTaps+ratio_-1)/ratio_;
         std::memset(interpolator_,0,sizeof(interpolator_));
         for (int p=0;p<ratio_;++p)

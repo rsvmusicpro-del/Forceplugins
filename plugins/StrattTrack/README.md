@@ -1,3 +1,9 @@
+## StrattTrack 1.9.65 — symmetric Sampler Taste decimator
+
+- Exploit the exact symmetry of the 63-tap windowed-sinc decimation filter: pair equidistant history samples and share each coefficient, reducing the decimator from 63 multiplications to 32 per conversion.
+- Preserve the polyphase coefficients' normalized response, converter profiles, 62-sample fixed latency, automation, and the zero-amount dry path.
+- No parameter IDs/order, presets, UI, host state or plugin identity change.
+
 ## StrattTrack 1.9.64 — smoother adaptive Clarity detection
 
 - Change Clarity's stereo-linked detector from peak-following to power-domain RMS detection. Its threshold is recalibrated to preserve the previous steady-sine response, while isolated peaks produce less abrupt gain modulation and less grainy presence control.
