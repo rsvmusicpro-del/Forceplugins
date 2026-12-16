@@ -77,7 +77,7 @@ public:
             // reduction on the MPC/Force ARM targets. The centre tap is handled
             // once; ring indices need at most one wrap because the FIR is <2x
             // the history length.
-            const int newest=inputWrite_-1;
+            const int newest=inputWrite_>0?inputWrite_-1:kTaps-1;
             float decimated=inputHistory_[newest]*decimator_[kTaps/2];
             for (int i=0;i<kTaps/2;++i) {
                 int newer=newest-i;
