@@ -72,11 +72,19 @@ public:
         pushInput(bounded);
 
         if (phase_==0) {
-            float decimated=0.0f;
-            for (int i=0;i<kTaps;++i) {
-                int index=inputWrite_-1-i;
-                if (index<0) index+=kTaps;
-                decimated+=inputHistory_[index]*decimator_[i];
+            // The 63-tap windowed-sinc decimator is symmetric. Pair samples
+            // equidistant from its centre so 63 MACs become 32, a useful
+            // reduction on the MPC/Force ARM targets. The centre tap is handled
+            // once; ring indices need at most one wrap because the FIR is <2x
+            // the history length.
+            const int newest=inputWrite_-1;
+            float decimated=inputHistory_[newest]*decimator_[kTaps/2];
+            for (int i=0;i<kTaps/2;++i) {
+                int newer=newest-i;
+                int older=newest-(kTaps-1-i);
+                if (newer<0) newer+=kTaps;
+                if (older<0) older+=kTaps;
+                decimated+=(inputHistory_[newer]+inputHistory_[older])*decimator_[i];
             }
             const int pcm=roundToNearest(static_cast<double>(decimated)*32767.0);
             const int16_t decoded=decodeIma(encodeIma(clamp16(pcm)));
@@ -176,10 +184,16 @@ private:
             h[i]=2.0*cutoff*sinc*window;
             sum+=h[i];
         }
-        for (int i=0;i<kTaps;++i) {
-            h[i]/=sum;
-            decimator_[i]=static_cast<float>(h[i]);
+        for (int i=0;i<kTaps;++i) h[i]/=sum;
+        // Make the mathematically even windowed-sinc kernel exactly symmetric
+        // after floating-point evaluation. This enables a paired FIR dot
+        // product in the decimator without changing its intended response.
+        for (int i=0;i<kTaps/2;++i) {
+            const double symmetric=0.5*(h[i]+h[kTaps-1-i]);
+            h[i]=h[kTaps-1-i]=symmetric;
         }
+        for (int i=0;i<kTaps;++i)
+            decimator_[i]=static_cast<float>(h[i]);
         phaseTaps_=(kTaps+ratio_-1)/ratio_;
         std::memset(interpolator_,0,sizeof(interpolator_));
         for (int p=0;p<ratio_;++p)
