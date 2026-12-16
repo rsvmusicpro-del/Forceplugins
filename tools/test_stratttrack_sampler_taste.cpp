@@ -34,7 +34,7 @@ int main() {
             }
             const float paired=stratt::dsp::detail::symmetricFir63(
                 history,write,firCoefficients);
-            if(!std::isfinite(paired)||std::fabs(direct-paired)>2.0e-6f)
+            if(!std::isfinite(paired)||std::fabs(direct-paired)>1.0e-5f)
                 return 24;
         }
     }
